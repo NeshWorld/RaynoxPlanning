@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planning semaine – maquette</title>
+<meta name="description" content="Maquette statique RaynoxPlanning, données fictives. Support de discussion, pas l'application.">
+<style>
+/* ===== Jetons de couleur (mode clair) ===== */
+:root {
+  color-scheme: light dark;
+  --bg: #f4f5f7; --surface: #ffffff; --surface-2: #eef0f3; --border: #d3d8df; --border-strong: #7b8491;
+  --text: #191c21; --muted: #525a66; --focus: #1d4ed8;
+  --primary-bg: #1f2937; --primary-ink: #ffffff;
+  /* Rayons : teinte de fond, filet coloré, encre */
+  --cai: #1f5fa8; --cai-tint: #e4edf9; --cai-ink: #123f73;
+  --fl: #2e7d32;  --fl-tint: #e5f3e6;  --fl-ink: #1a4d1d;
+  --bou: #8e3a8a; --bou-tint: #f5e8f4; --bou-ink: #5e1f5b;
+  /* Alertes (jamais utilisées comme couleur de rayon) */
+  --warn-bg: #fff3d1; --warn-ink: #7a4100; --warn-line: #c27400;
+  --ok-ink: #24613b; --info-ink: #3d4652;
+  --hatch: rgba(80, 90, 105, .13);
+  --draft-ink: #4b3a00; --draft-bg: #fbf6e3;
+  --pub-ink: #24613b; --pub-bg: #e6f4ea;
+  --sel: #1d4ed8;
+  --banner-bg: #2b2f36; --banner-ink: #f1f3f5;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111317; --surface: #1a1d23; --surface-2: #232730; --border: #363c47; --border-strong: #6c7686;
+    --text: #e9ebef; --muted: #a7afbb; --focus: #8ab4ff;
+    --primary-bg: #e9ebef; --primary-ink: #111317;
+    --cai: #6ea8ee; --cai-tint: #1b2b42; --cai-ink: #cfe1f9;
+    --fl: #6cc070;  --fl-tint: #1a3320;  --fl-ink: #cdeccf;
+    --bou: #d487cf; --bou-tint: #36203a; --bou-ink: #f1d3ee;
+    --warn-bg: #3b2a05; --warn-ink: #ffd37a; --warn-line: #e3a21a;
+    --ok-ink: #8fd6a6; --info-ink: #c3cad4;
+    --hatch: rgba(200, 210, 225, .10);
+    --draft-ink: #f3dc8f; --draft-bg: #33290c;
+    --pub-ink: #8fd6a6; --pub-bg: #16301f;
+    --sel: #8ab4ff;
+    --banner-bg: #e9ebef; --banner-ink: #111317;
+  }
+}
+
+/* ===== Base ===== */
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+h1, h2, h3 { margin: 0; line-height: 1.2; }
+h1 { font-size: 20px; } h2 { font-size: 16px; } h3 { font-size: 14px; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.ic { width: 14px; height: 14px; flex: none; vertical-align: -2px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+kbd { font: 11px ui-monospace, Consolas, monospace; border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--surface); }
+a { color: inherit; }
+
+.mock-banner { background: var(--banner-bg); color: var(--banner-ink); font-size: 12px; text-align: center; padding: 4px 16px; letter-spacing: .02em; }
+
+/* ===== Boutons, pastilles ===== */
+.btn { font: inherit; font-size: 13px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); padding: 7px 12px; min-height: 36px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.btn.icon { min-width: 36px; justify-content: center; padding: 6px; font-size: 18px; line-height: 1; }
+.btn.ghost { border-color: transparent; background: transparent; }
+.btn.ghost:hover, .btn.secondary:hover { background: var(--surface-2); }
+.btn.primary { background: var(--primary-bg); color: var(--primary-ink); border-color: var(--primary-bg); font-weight: 600; padding-inline: 16px; }
+.btn.secondary { font-weight: 600; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.danger-txt { color: var(--warn-ink); }
+.pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 10px; text-transform: uppercase; letter-spacing: .04em; }
+.pill.draft { color: var(--draft-ink); background: var(--draft-bg); border: 1.5px dashed currentColor; }
+.pill.pub { color: var(--pub-ink); background: var(--pub-bg); border: 1.5px solid currentColor; }
+.chip { display: inline-flex; align-items: center; gap: 4px; font: inherit; font-size: 11px; font-weight: 600; border-radius: 6px; padding: 1px 6px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); position: relative; cursor: help; }
+.chip.ferie { background-image: repeating-linear-gradient(135deg, var(--hatch) 0 4px, transparent 4px 8px); }
+.tip { display: none; position: absolute; z-index: 20; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); width: 220px; padding: 8px 10px; border-radius: 8px; background: var(--primary-bg); color: var(--primary-ink); font-weight: 400; font-size: 12px; text-align: left; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+.chip:hover .tip, .chip:focus-visible .tip, .chip:focus .tip { display: block; }
+.dayh.is-ferie .tip { left: auto; right: 0; transform: none; }
+
+/* ===== En-tête de l'application ===== */
+.app-head { display: flex; align-items: center; gap: 24px; padding: 10px 20px; background: var(--surface); border-bottom: 1px solid var(--border); }
+.logo { font-size: 16px; letter-spacing: -.01em; }
+.main-nav { display: flex; gap: 4px; flex: 1; }
+.main-nav a { padding: 6px 10px; border-radius: 6px; color: var(--muted); text-decoration: none; cursor: pointer; }
+.main-nav a[aria-current] { color: var(--text); font-weight: 600; background: var(--surface-2); }
+.user { display: flex; align-items: center; gap: 8px; }
+.user > span:last-child { display: flex; flex-direction: column; line-height: 1.2; }
+.avatar { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); font-size: 12px; font-weight: 700; }
+
+main { padding: 12px 20px 40px; }
+
+/* ===== Barre d'outils ===== */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 8px 0 12px; }
+.weeknav { display: flex; align-items: center; gap: 6px; }
+.weektitle { display: flex; flex-direction: column; padding: 0 6px; }
+.state { display: flex; align-items: center; gap: 8px; flex: 1; flex-wrap: wrap; }
+.unsaved { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.dotlive { width: 8px; height: 8px; border-radius: 50%; background: var(--text); }
+.actions { display: flex; align-items: center; gap: 6px; }
+.sep { width: 1px; height: 24px; background: var(--border); margin: 0 4px; }
+
+.alertbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 12px; border-radius: 8px; background: var(--warn-bg); color: var(--warn-ink); border: 1px solid var(--warn-line); border-left-width: 5px; font-size: 13px; }
+.al-link { color: var(--warn-ink); text-decoration: underline; text-underline-offset: 2px; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: 12px; padding: 10px 2px; }
+.legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 18px; height: 12px; border-radius: 3px; display: inline-block; }
+.sw.r-cai { background: var(--cai-tint); border-left: 4px solid var(--cai); }
+.sw.r-fl { background: var(--fl-tint); border-left: 4px solid var(--fl); }
+.sw.r-bou { background: var(--bou-tint); border-left: 4px solid var(--bou); }
+.sw.temp-sw { border: 1.5px dashed var(--border-strong); }
+.sw.hatch { background: repeating-linear-gradient(135deg, var(--hatch) 0 4px, transparent 4px 8px); border: 1px solid var(--border); }
+
+/* ===== Grille ===== */
+.grid-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.grid { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 1120px; table-layout: fixed; }
+.grid th, .grid td { border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); vertical-align: top; text-align: left; }
+.grid col, .grid th.corner, .grid th.emp { width: 232px; }
+.grid thead th { position: sticky; top: 0; z-index: 3; background: var(--surface); padding: 8px; font-weight: 400; }
+.corner { font-weight: 700 !important; }
+.corner-sub { display: block; font-weight: 400; font-size: 11px; color: var(--muted); }
+.dname { font-size: 13px; } .dname b { font-size: 16px; }
+.dextra { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; min-height: 18px; }
+.dayh.is-ferie, .cell.is-ferie { background-image: repeating-linear-gradient(135deg, var(--hatch) 0 4px, transparent 4px 8px); }
+.grid th.emp { position: sticky; left: 0; z-index: 2; background: var(--surface); padding: 8px 10px; font-weight: 400; }
+.grid thead th.corner { left: 0; z-index: 4; }
+.emp-name { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+.emp-meta { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; margin-top: 1px; }
+.emp-totals { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 4px; font-size: 12px; }
+.emp-totals b { font-size: 13px; }
+.lbl { color: var(--muted); }
+.emp-ro { display: flex; gap: 4px; align-items: center; font-size: 11px; color: var(--muted); margin-top: 3px; }
+.gap { display: inline-flex; align-items: center; gap: 3px; font-weight: 700; }
+.gap.ok { color: var(--ok-ink); font-weight: 600; }
+.gap.warn { color: var(--warn-ink); background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 5px; padding: 0 5px; }
+.gap.info { color: var(--info-ink); font-weight: 600; }
+.count-alert { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--warn-ink); background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 999px; padding: 0 6px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.dot.r-cai { background: var(--cai); } .dot.r-fl { background: var(--fl); } .dot.r-bou { background: var(--bou); }
+
+.grp-h th { background: var(--surface-2) !important; padding: 7px 10px; position: sticky; left: 0; font-weight: 400; }
+.grp-h th > * { margin-right: 6px; vertical-align: middle; }
+.grp-name { font-weight: 700; font-size: 14px; }
+.ro-tag { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; color: var(--muted); }
+.grp.ro .cell .shift { opacity: .92; }
+.grp.ro th.emp .emp-name { font-weight: 600; }
+
+.cell { padding: 6px; height: 78px; position: relative; }
+.cell.empty .none { display: flex; height: 100%; align-items: center; justify-content: center; color: var(--muted); }
+.cell .add { display: none; font-size: 12px; font-weight: 600; color: var(--text); }
+.cell.can-add:hover .add { display: inline; } .cell.can-add:hover .dash { display: none; }
+.cell.can-add:hover { background-color: var(--surface-2); cursor: copy; }
+.cell.is-selected { outline: 3px solid var(--sel); outline-offset: -3px; }
+.cell.has-alert { box-shadow: inset 0 0 0 2px var(--warn-line); }
+
+.shift { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; border-radius: 5px; padding: 2px 6px; margin-bottom: 2px; border-left: 4px solid; font-variant-numeric: tabular-nums; }
+.shift .time { font-weight: 700; font-size: 13px; white-space: nowrap; }
+.shift.r-cai { background: var(--cai-tint); border-color: var(--cai); color: var(--cai-ink); }
+.shift.r-fl { background: var(--fl-tint); border-color: var(--fl); color: var(--fl-ink); }
+.shift.r-bou { background: var(--bou-tint); border-color: var(--bou); color: var(--bou-ink); }
+.shift.temp { outline: 1.5px dashed currentColor; outline-offset: -1.5px; }
+.tag { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
+.gap-line { display: flex; align-items: center; gap: 3px; font-size: 10px; color: var(--muted); margin: -1px 0 1px 4px; }
+.gap-line .ic { width: 12px; height: 12px; }
+.cell-foot { font-size: 12px; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.cell-foot > span:first-child { font-weight: 600; }
+.mini { position: relative; height: 4px; border-radius: 2px; background: var(--surface-2); margin: 3px 0 1px; }
+.mini .seg { position: absolute; top: 0; bottom: 0; border-radius: 2px; }
+.seg.r-cai { background: var(--cai); } .seg.r-fl { background: var(--fl); } .seg.r-bou { background: var(--bou); }
+.badge { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; border-radius: 5px; padding: 0 5px; margin-bottom: 3px; }
+.badge.warn { color: var(--warn-ink); background: var(--warn-bg); border: 1px solid var(--warn-line); }
+.abs-cell { vertical-align: middle !important; }
+.abs { border-radius: 6px; padding: 6px 10px; font-size: 13px; border: 1px solid var(--border-strong); background-image: repeating-linear-gradient(45deg, var(--hatch) 0 2px, transparent 2px 7px); }
+.abs.absent { border-style: dashed; }
+.ghost th.emp, .ghost td { background: var(--bg); }
+.ghost .emp-name { font-weight: 600; font-style: italic; }
+.ghost .cell { height: auto; }
+.ghost .cell.empty { text-align: center; color: var(--muted); vertical-align: middle; }
+tfoot .cell.foot, tfoot th.emp { height: auto; background: var(--surface-2); font-size: 13px; }
+tfoot .cell.foot { padding: 8px 6px; }
+
+/* ===== Sous la grille : panneau d'édition + publication ===== */
+.below { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 24px; margin-top: 24px; align-items: start; }
+.explain { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+.explain b { color: var(--text); }
+.editor, .dialog-prev { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; box-shadow: 0 8px 28px rgba(0,0,0,.08); }
+.ed-head { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+.ed-head p { margin: 2px 0 0; }
+.ed-rest { margin: 8px 0; display: flex; align-items: center; gap: 4px; }
+.ed-rest .ic { color: var(--ok-ink); }
+.ed-body { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 18px; }
+.tl { position: relative; margin-left: 44px; border-left: 1px solid var(--border-strong); }
+.tl-h { position: absolute; left: 0; right: 0; border-top: 1px solid var(--border); }
+.tl-h span { position: absolute; left: -44px; top: -8px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tl-block { position: absolute; left: 6px; right: 6px; border-radius: 6px; border-left: 5px solid; padding: 6px 8px; display: flex; flex-direction: column; justify-content: center; }
+.tl-block.r-cai { background: var(--cai-tint); border-color: var(--cai); color: var(--cai-ink); }
+.tl-block.focused { box-shadow: 0 0 0 3px var(--sel); }
+.tl-time { font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
+.tl-sub { font-size: 11px; }
+.handle { position: absolute; left: 50%; width: 36px; height: 8px; margin-left: -18px; border-radius: 4px; background: currentColor; opacity: .55; }
+.handle.top { top: -4px; } .handle.bottom { bottom: -4px; }
+.tl-gap { position: absolute; left: 6px; right: 6px; display: flex; align-items: center; justify-content: center; text-align: center; border: 1.5px dashed var(--border-strong); border-radius: 6px; background-image: repeating-linear-gradient(135deg, var(--hatch) 0 4px, transparent 4px 8px); font-size: 11px; color: var(--muted); padding: 4px; }
+.tl-snap { position: absolute; left: -2px; right: -10px; border-top: 2px dashed var(--sel); }
+.tl-snap span { position: absolute; right: 0; top: 2px; font-size: 10px; color: var(--sel); font-weight: 700; }
+.ed-form { display: flex; flex-direction: column; gap: 10px; }
+.ed-shift { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px 10px; display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: end; margin: 0; }
+.ed-shift.focused { border-color: var(--sel); box-shadow: 0 0 0 1px var(--sel); }
+.ed-shift legend { font-size: 12px; font-weight: 700; padding: 0 4px; }
+.ed-shift label { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); gap: 2px; }
+.ed-shift input, .ed-shift select { font: inherit; font-size: 14px; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 6px; padding: 5px 6px; min-height: 34px; }
+.ed-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; padding: 10px; border-radius: 8px; background: var(--surface-2); font-size: 13px; }
+.ed-step { font-size: 13px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.seg-ctl { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 8px; overflow: hidden; }
+.seg-ctl span { padding: 3px 9px; font-size: 12px; }
+.seg-ctl span.on { background: var(--primary-bg); color: var(--primary-ink); font-weight: 700; }
+.kbd-help { margin: 0; line-height: 1.8; }
+.dialog-prev h2 { margin-bottom: 10px; }
+.recap { margin: 0 0 14px; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.warn-line { list-style: none; margin-left: -18px; display: flex; gap: 6px; align-items: start; padding: 6px 8px; border-radius: 6px; color: var(--warn-ink); background: var(--warn-bg); border-left: 4px solid var(--warn-line); }
+.warn-line .ic { margin-top: 2px; }
+.dlg-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+/* ===== Vue téléphone ===== */
+.mobile { display: none; }
+@media (max-width: 767px) {
+  .desktop { display: none; }
+  .mobile { display: block; padding: 0 16px 84px; max-width: 560px; margin: 0 auto; }
+  .m-top { display: flex; justify-content: space-between; align-items: center; padding: 12px 0 8px; }
+  .m-state { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); }
+  .m-strip { display: grid; grid-template-columns: 28px repeat(7, minmax(0, 1fr)) 28px; gap: 4px; margin: 12px 0; position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 6px 0; }
+  .m-arrow { font: inherit; font-size: 20px; border: 0; background: transparent; color: var(--text); min-height: 48px; padding: 0; }
+  .m-dbtn { font: inherit; min-height: 54px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px 0; font-size: 11px; cursor: pointer; }
+  .m-dbtn b { font-size: 16px; }
+  .m-dbtn[aria-pressed="true"] { background: var(--primary-bg); color: var(--primary-ink); border-color: var(--primary-bg); }
+  .m-dbtn.is-ferie:not([aria-pressed="true"]) { background-image: repeating-linear-gradient(135deg, var(--hatch) 0 4px, transparent 4px 8px); }
+  .m-f, .m-n { font-size: 9px; line-height: 1; text-transform: uppercase; }
+  .m-dayhead { display: flex; justify-content: space-between; align-items: baseline; margin: 4px 0 8px; }
+  .m-dayhead h2 { font-size: 20px; }
+  .m-chips { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+  .bubble summary { list-style: none; cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+  .bubble summary::-webkit-details-marker { display: none; }
+  .bubble .chip { font-size: 13px; padding: 6px 10px; }
+  .bubble p { margin: 4px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--primary-bg); color: var(--primary-ink); font-size: 14px; }
+  .m-day h3 { margin: 14px 0 6px; font-size: 15px; }
+  .m-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .m-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+  .m-card.has-alert { border-color: var(--warn-line); box-shadow: inset 4px 0 0 var(--warn-line); }
+  .m-who { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+  .m-times { display: flex; flex-direction: column; gap: 3px; margin: 6px 0 4px; }
+  .m-times .shift .time { font-size: 17px; }
+  .m-gap { font-size: 11px; color: var(--muted); padding-left: 8px; }
+  .m-foot { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .m-foot .badge { margin: 0; }
+  .m-abs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+  .m-abs li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .m-others { margin-top: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 0 12px; }
+  .m-others summary { min-height: 48px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+  .m-list.compact { padding-bottom: 10px; gap: 6px; }
+  .m-list.compact li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px; }
+  .m-list.compact .time { font-variant-numeric: tabular-nums; font-weight: 600; margin-left: auto; }
+  .m-tabs { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--surface); border-top: 1px solid var(--border); padding-bottom: env(safe-area-inset-bottom); z-index: 10; }
+  .m-tabs a { min-height: 56px; display: grid; place-items: center; font-size: 13px; color: var(--muted); text-decoration: none; }
+  .m-tabs a[aria-current] { color: var(--text); font-weight: 700; box-shadow: inset 0 3px 0 var(--text); }
+  .mock-banner { font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+</style>
+</head>
+<body>
+<div class="mock-banner" role="note">Maquette — données fictives · support de discussion, ce n'est pas l'application · généré le 22/10/2026</div>
+<div class="desktop">
+<header class="app-head">
+<span class="logo">Raynox<b>Planning</b></span>
+<nav class="main-nav" aria-label="Navigation principale"><a aria-current="page">Planning</a><a>Congés et absences</a><a>Équipe</a></nav>
+<span class="user"><span class="avatar" aria-hidden="true">CM</span><span><b>Claire Montel</b><span class="muted small">Manager · Caisses</span></span></span>
+</header>
+<main>
+<div class="toolbar" role="toolbar" aria-label="Semaine et enregistrement">
+<div class="weeknav">
+<button type="button" class="btn icon" aria-label="Semaine précédente (S43)">‹</button>
+<div class="weektitle"><h1>Semaine 44 <span class="muted">· 2026</span></h1><span class="muted small">lun. 26 oct. → dim. 1 nov. · 1 jour férié</span></div>
+<button type="button" class="btn icon" aria-label="Semaine suivante (S45)">›</button>
+<button type="button" class="btn ghost">Cette semaine</button>
+</div>
+<div class="state" aria-live="polite">
+<span class="pill draft">Brouillon</span>
+<span class="small"><b>Caisses</b> · non visible des salariés</span>
+<span class="unsaved small"><span class="dotlive" aria-hidden="true"></span>2 modifications non sauvegardées · dernière sauvegarde 10:42</span>
+</div>
+<div class="actions">
+<button type="button" class="btn icon" aria-label="Annuler (Ctrl+Z) : déplacement du créneau de Noé Garnier" title="Annuler · Ctrl+Z"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3 2 6l3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.5 6H10a4 4 0 0 1 0 8H7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+<button type="button" class="btn icon" aria-label="Rétablir (Ctrl+Y)" title="Rétablir · Ctrl+Y" disabled><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="m11 3 3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.5 6H6a4 4 0 0 0 0 8h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+<span class="sep" aria-hidden="true"></span>
+<button type="button" class="btn ghost">Dupliquer la semaine…</button>
+<button type="button" class="btn secondary">Sauvegarder</button>
+<button type="button" class="btn primary">Publier…</button>
+</div>
+</div>
+<div class="alertbar" role="region" aria-label="Alertes">
+<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 6v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="12" r=".9" fill="currentColor"/></svg><span><b>2 alertes à vérifier</b> · non bloquantes :</span>
+<a href="#" class="al-link">Repos de 9 h pour Noé Garnier (ven. 21:00 → sam. 06:00, référence 11 h)</a>
+<a href="#" class="al-link">Yasmine Corbière : +1 h au-dessus du contrat</a>
+</div>
+<div class="legend" aria-label="Légende">
+<span><span class="sw r-cai" aria-hidden="true"></span>Caisses</span>
+<span><span class="sw r-fl" aria-hidden="true"></span>Fruits et légumes</span>
+<span><span class="sw r-bou" aria-hidden="true"></span>Boucherie</span>
+<span><span class="sw temp-sw" aria-hidden="true"></span>Bordure pointillée + « Renfort » = affectation temporaire</span>
+<span><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 6v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="12" r=".9" fill="currentColor"/></svg> = alerte non bloquante</span>
+<span><span class="sw hatch" aria-hidden="true"></span>Jour férié</span>
+<span class="muted">Pause = 3 min par heure travaillée (paramétrable)</span>
+</div>
+<div class="grid-wrap" tabindex="0" aria-label="Grille du planning, défilement horizontal si nécessaire">
+<table class="grid">
+<caption class="sr">Planning de la semaine 44 de 2026, salariés en lignes, jours du lundi 26 octobre au dimanche 1er novembre en colonnes</caption>
+<thead><tr><th scope="col" class="corner">Salarié<span class="corner-sub">trié par rayon puis heure de début</span></th><th scope="col" class="dayh"><div class="dname">Lun. <b>26</b> <span class="muted">oct.</span></div><div class="dextra"></div></th><th scope="col" class="dayh"><div class="dname">Mar. <b>27</b> <span class="muted">oct.</span></div><div class="dextra"></div></th><th scope="col" class="dayh"><div class="dname">Mer. <b>28</b> <span class="muted">oct.</span></div><div class="dextra"></div></th><th scope="col" class="dayh"><div class="dname">Jeu. <b>29</b> <span class="muted">oct.</span></div><div class="dextra"><button type="button" class="chip note" aria-describedby="tip-note-3"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2.5h12v8H6l-3.5 3v-3H2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span>Note</span><span role="tooltip" id="tip-note-3" class="tip">Livraison exceptionnelle fruits et légumes à 7 h : renfort d’une caissière de 7 h à 10 h.</span></button></div></th><th scope="col" class="dayh"><div class="dname">Ven. <b>30</b> <span class="muted">oct.</span></div><div class="dextra"></div></th><th scope="col" class="dayh"><div class="dname">Sam. <b>31</b> <span class="muted">oct.</span></div><div class="dextra"></div></th><th scope="col" class="dayh is-ferie"><div class="dname">Dim. <b>1</b> <span class="muted">nov.</span></div><div class="dextra"><span class="chip ferie" tabindex="0" aria-describedby="tip-ferie">Férié · Toussaint<span role="tooltip" id="tip-ferie" class="tip">Jour férié : 1er novembre, Toussaint. Magasin ouvert le matin (hypothèse).</span></span></div></th></tr></thead>
+<tbody class="grp grp-cai"><tr class="grp-h"><th scope="rowgroup" colspan="8"><span class="dot r-cai" aria-hidden="true"></span><span class="grp-name">Caisses</span><span class="muted"> · 5 salariés</span><span class="pill draft">Brouillon</span><span class="muted small">jamais publié · modifiable</span></th></tr><tr><th scope="row" class="emp"><div class="emp-name">Sarah Lemonnier</div>
+<div class="emp-meta"><span class="dot r-cai" aria-hidden="true"></span>Caisses · contrat 30 h</div>
+<div class="emp-totals"><span class="tot"><span class="lbl">Planifié</span> <b>30 h</b></span><span class="tot"><span class="lbl">Pauses</span> 1 h 30</span><span class="gap ok"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>= contrat</span></span></div></th><td class="cell"><span class="sr">Sarah Lemonnier, lundi 26 : </span><div class="shift r-cai"><span class="time">08:30–14:30</span></div><div class="mini" aria-hidden="true"><span class="seg r-cai" style="left:16.67%;width:40.00%"></span></div><div class="cell-foot"><span>6 h</span><span class="muted"> · pause 18 min</span></div></td><td class="cell"><span class="sr">Sarah Lemonnier, mardi 27 : </span><div class="shift r-cai"><span class="time">08:30–14:30</span></div><div class="mini" aria-hidden="true"><span class="seg r-cai" style="left:16.67%;width:40.00%"></span></div><div class="cell-foot"><span>6 h</span><span class="muted"> · pause 18 min</span></div></td><td class="cell"><span class="sr">Sarah Lemonnier, mercredi 28 : </span><div class="shift r-cai"><span class="time">14:00–20:40</span></div><div class="mini" aria-hidden="true"><span class="seg r-cai" style="left:53.33%;width:44.44%"></span></div><div class="cell-foot"><span>6 h 40</span><span class="muted"> · pause 20 min</span></div></td><td class="cell empty can-add"><span class="sr">Sarah Lemonnier, jeudi 29 : </span><span class="none"><span class="add">+ Ajouter</span><span class="dash" aria-hidden="true">—</span><span class="sr">aucun créneau</span></span></td><td class="cell"><span class="sr">Sarah Lemonnier, vendredi 30 : </span><div class="shift r-cai"><span class="time">14:00–20:40</span></div><div class="mini" aria-hidden="true"><span class="seg r-cai" style="left:53.33%;width:44.44%"></span></div><div class="cell-foot"><span>6 h 40</span><span class="muted"> · pause 20 min</span></div></td><td class="cell"><span class="sr">Sarah Lemonnier, samedi 31 : </span><div class="shift r-cai"><span class="time">08:30–13:10</span></div><div class="mini" aria-hidden="true"><span class="seg r-cai" style="left:16.67%;width:31.11%"></span></div><div class="cell-foot"><span>4 h 40</span><span class="muted"> · pause 14 min</span></div></td><td class="cell is-ferie empty can-add"><span class="sr">Sarah Lemonnier, dimanche 1 : </span><span class="none"><span class="add">+ Ajouter</span><span class="dash" aria-hidden="true">—</span><span class="sr">aucun créneau</span></span></td></tr><tr><th scope="row" class="emp"><div class="emp-name">Théo Bellanger</div>
+<div class="emp-meta"><span class="dot r-cai" aria-hidden="true"></span>Caisses · contrat 24 h</div>
+<div class="emp-totals"><span class="tot"><span class="lbl">Planifié</span> <b>24 h</b></span><span class="tot"><span class="lbl">Pauses</span> 1 h 12</span><span class="gap ok"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>= contrat</span></span></div></th><td class="cell empty can-add"><span class="sr">Théo Bellanger, lundi 26 : </span><span class="none"><span class="add">+ Ajouter</span><span class="dash" aria-hidden="true">—</span><span class="sr">aucun créneau</span></span></td><td class="cell"><span class="sr">Théo Bellanger, mardi 27 : </span><div class="shift r-cai"><span class="time">09:00–12:00</span></div><div class="gap-line"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h3M11 8h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M7 8h2" stroke="currentColor" stroke-width="1.6" stroke-dasharray="1 1.5"/></svg><span>coupure 4 h</span></div><div class="shift r-cai"><span class="time">16:00–20:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-cai" style="left:20.00%;width:20.00%"></span><span class="seg r-cai" style="left:66.67%;width:26.67%"></span></div><div class="cell-foot"><span>7 h</span><span class="muted"> · pause 21 min</span></div></td><td class="cell empty can-add"><span class="sr">Théo Bellanger, mercredi 28 : </span><span class="none"><span class="add">+ Ajouter</span><span class="dash" aria-hidden="true">—</span><span class="sr">aucun créneau</span></span></td><td class="cell is-selected"><span class="sr">Théo Bellanger, jeudi 29 : </span><div class="shift r-cai"><span class="time">09:00–12:00</span></div><div class="gap-line"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h3M11 8h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M7 8h2" stroke="currentColor" stroke-width="1.6" stroke-dasharray="1 1.5"/></svg><span>coupure 4 h</span></div><div class="shift r-cai"><span class="time">16:00–20:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-cai" style="left:20.00%;width:20.00%"></span><span class="seg r-cai" style="left:66.67%;width:26.67%"></span></div><div class="cell-foot"><span>7 h</span><span class="muted"> · pause 21 min</span></div></td><td class="cell empty can-add"><span class="sr">Théo Bellanger, vendredi 30 : </span><span class="none"><span class="add">+ Ajouter</span><span class="dash" aria-hidden="true">—</span><span class="sr">aucun créneau</span></span></td><td class="cell"><span class="sr">Théo Bellanger, samedi 31 : </span><div class="shift r-cai"><span class="time">12:00–18:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-cai" style="left:40.00%;width:40.00%"></span></div><div class="cell-foot"><span>6 h</span><span class="muted"> · pause 18 min</span></div></td><td class="cell is-ferie"><span class="sr">Théo Bellanger, dimanche 1 : </span><div class="shift r-cai"><span class="time">08:30–12:30</span></div><div class="mini" aria-hidden="true"><span class="seg r-cai" style="left:16.67%;width:26.67%"></span></div><div class="cell-foot"><span>4 h</span><span class="muted"> · pause 12 min</span></div></td></tr><tr><th scope="row" class="emp"><div class="emp-name">Yasmine Corbière</div>
+<div class="emp-meta"><span class="dot r-cai" aria-hidden="true"></span>Caisses · contrat 20 h</div>
+<div class="emp-totals"><span class="tot"><span class="lbl">Planifié</span> <b>21 h</b></span><span class="tot"><span class="lbl">Pauses</span> 1 h 03</span><span class="gap warn"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 6v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="12" r=".9" fill="currentColor"/></svg><span>+1 h</span><span class="sr"> par rapport au contrat</span></span></div></th><td class="cell empty can-add"><span class="sr">Yasmine Corbière, lundi 26 : </span><span class="none"><span class="add">+ Ajouter</span><span class="dash" aria-hidden="true">—</span><span class="sr">aucun créneau</span></span></td><td class="cell empty can-add"><span class="sr">Yasmine Corbière, mardi 27 : </span><span class="none"><span class="add">+ Ajouter</span><span class="dash" aria-hidden="true">—</span><span class="sr">aucun créneau</span></span></td><td class="cell"><span class="sr">Yasmine Corbière, mercredi 28 : </span><div class="shift r-cai"><span class="time">08:30–14:30</span></div><div class="mini" aria-hidden="true"><span class="seg r-cai" style="left:16.67%;width:40.00%"></span></div><div class="cell-foot"><span>6 h</span><span class="muted"> · pause 18 min</span></div></td><td class="cell"><span class="sr">Yasmine Corbière, jeudi 29 : </span><div class="shift r-fl temp"><span class="time">07:00–10:00</span><span class="tag">Renfort F&amp;L</span></div><div class="gap-line"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h3M11 8h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M7 8h2" stroke="currentColor" stroke-width="1.6" stroke-dasharray="1 1.5"/></svg><span>coupure 0 h</span></div><div class="shift r-cai"><span class="time">10:00–14:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-fl" style="left:6.67%;width:20.00%"></span><span class="seg r-cai" style="left:26.67%;width:26.67%"></span></div><div class="cell-foot"><span>7 h</span><span class="muted"> · pause 21 min</span></div></td><td class="cell empty can-add"><span class="sr">Yasmine Corbière, vendredi 30 : </span><span class="none"><span class="add">+ Ajouter</span><span class="dash" aria-hidden="true">—</span><span class="sr">aucun créneau</span></span></td><td class="cell"><span class="sr">Yasmine Corbière, samedi 31 : </span><div class="shift r-cai"><span class="time">12:00–20:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-cai" style="left:40.00%;width:53.33%"></span></div><div class="cell-foot"><span>8 h</span><span class="muted"> · pause 24 min</span></div></td><td class="cell is-ferie empty can-add"><span class="sr">Yasmine Corbière, dimanche 1 : </span><span class="none"><span class="add">+ Ajouter</span><span class="dash" aria-hidden="true">—</span><span class="sr">aucun créneau</span></span></td></tr><tr><th scope="row" class="emp"><div class="emp-name">Noé Garnier <span class="count-alert" title="1 alerte"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 6v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="12" r=".9" fill="currentColor"/></svg><span class="sr">1 alerte</span><span aria-hidden="true">1</span></span></div>
+<div class="emp-meta"><span class="dot r-cai" aria-hidden="true"></span>Caisses · contrat 35 h</div>
+<div class="emp-totals"><span class="tot"><span class="lbl">Planifié</span> <b>35 h</b></span><span class="tot"><span class="lbl">Pauses</span> 1 h 45</span><span class="gap ok"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>= contrat</span></span></div></th><td class="cell"><span class="sr">Noé Garnier, lundi 26 : </span><div class="shift r-cai"><span class="time">13:00–20:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-cai" style="left:46.67%;width:46.67%"></span></div><div class="cell-foot"><span>7 h</span><span class="muted"> · pause 21 min</span></div></td><td class="cell empty can-add"><span class="sr">Noé Garnier, mardi 27 : </span><span class="none"><span class="add">+ Ajouter</span><span class="dash" aria-hidden="true">—</span><span class="sr">aucun créneau</span></span></td><td class="cell"><span class="sr">Noé Garnier, mercredi 28 : </span><div class="shift r-cai"><span class="time">13:00–20:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-cai" style="left:46.67%;width:46.67%"></span></div><div class="cell-foot"><span>7 h</span><span class="muted"> · pause 21 min</span></div></td><td class="cell"><span class="sr">Noé Garnier, jeudi 29 : </span><div class="shift r-cai"><span class="time">13:00–20:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-cai" style="left:46.67%;width:46.67%"></span></div><div class="cell-foot"><span>7 h</span><span class="muted"> · pause 21 min</span></div></td><td class="cell"><span class="sr">Noé Garnier, vendredi 30 : </span><div class="shift r-cai"><span class="time">14:00–21:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-cai" style="left:53.33%;width:46.67%"></span></div><div class="cell-foot"><span>7 h</span><span class="muted"> · pause 21 min</span></div></td><td class="cell has-alert"><span class="sr">Noé Garnier, samedi 31 : </span><div class="badge warn"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 6v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="12" r=".9" fill="currentColor"/></svg><span>Repos 9 h</span><span class="sr"> : moins de 11 h depuis vendredi 21:00</span></div><div class="shift r-cai"><span class="time">06:00–13:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-cai" style="left:0.00%;width:46.67%"></span></div><div class="cell-foot"><span>7 h</span><span class="muted"> · pause 21 min</span></div></td><td class="cell is-ferie empty can-add"><span class="sr">Noé Garnier, dimanche 1 : </span><span class="none"><span class="add">+ Ajouter</span><span class="dash" aria-hidden="true">—</span><span class="sr">aucun créneau</span></span></td></tr><tr><th scope="row" class="emp"><div class="emp-name">Inès Valadier</div>
+<div class="emp-meta"><span class="dot r-cai" aria-hidden="true"></span>Caisses · contrat 30 h</div>
+<div class="emp-totals"><span class="tot"><span class="lbl">Planifié</span> <b>0 h</b></span><span class="tot"><span class="lbl">Pauses</span> 0 min</span><span class="gap info">Congé · écart non calculé</span></div></th><td class="cell abs-cell" colspan="6"><div class="abs conge"><strong>Congé payé</strong><span> · lun. 26 → sam. 31 oct.</span></div></td><td class="cell is-ferie empty can-add"><span class="sr">Inès Valadier, dimanche 1 : </span><span class="none"><span class="add">+ Ajouter</span><span class="dash" aria-hidden="true">—</span><span class="sr">aucun créneau</span></span></td></tr></tbody>
+<tbody class="grp grp-fl ro"><tr class="grp-h"><th scope="rowgroup" colspan="8"><span class="dot r-fl" aria-hidden="true"></span><span class="grp-name">Fruits et légumes</span><span class="muted"> · 2 salariés</span><span class="pill pub"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Publié</span><span class="muted small">publié le mer. 21 oct. · lecture seule</span><span class="ro-tag"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Lecture seule</span></th></tr><tr><th scope="row" class="emp"><div class="emp-name">Lina Marchetti</div><div class="emp-meta"><span class="dot r-fl" aria-hidden="true"></span>Fruits et légumes</div><div class="emp-ro"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Contrat et totaux : réservés au manager du rayon</span></div></th><td class="cell"><span class="sr">Lina Marchetti, lundi 26 : </span><div class="shift r-fl"><span class="time">06:00–13:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-fl" style="left:0.00%;width:46.67%"></span></div><div class="cell-foot"><span>7 h</span><span class="muted"> · pause 21 min</span></div></td><td class="cell"><span class="sr">Lina Marchetti, mardi 27 : </span><div class="shift r-fl"><span class="time">06:00–13:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-fl" style="left:0.00%;width:46.67%"></span></div><div class="cell-foot"><span>7 h</span><span class="muted"> · pause 21 min</span></div></td><td class="cell empty"><span class="sr">Lina Marchetti, mercredi 28 : </span><span class="none"><span class="dash" aria-hidden="true">—</span><span class="sr">aucun créneau</span></span></td><td class="cell"><span class="sr">Lina Marchetti, jeudi 29 : </span><div class="shift r-fl"><span class="time">06:00–13:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-fl" style="left:0.00%;width:46.67%"></span></div><div class="cell-foot"><span>7 h</span><span class="muted"> · pause 21 min</span></div></td><td class="cell"><span class="sr">Lina Marchetti, vendredi 30 : </span><div class="shift r-fl"><span class="time">06:00–13:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-fl" style="left:0.00%;width:46.67%"></span></div><div class="cell-foot"><span>7 h</span><span class="muted"> · pause 21 min</span></div></td><td class="cell"><span class="sr">Lina Marchetti, samedi 31 : </span><div class="shift r-fl"><span class="time">06:00–13:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-fl" style="left:0.00%;width:46.67%"></span></div><div class="cell-foot"><span>7 h</span><span class="muted"> · pause 21 min</span></div></td><td class="cell is-ferie empty"><span class="sr">Lina Marchetti, dimanche 1 : </span><span class="none"><span class="dash" aria-hidden="true">—</span><span class="sr">aucun créneau</span></span></td></tr><tr><th scope="row" class="emp"><div class="emp-name">Hugo Ferrand</div><div class="emp-meta"><span class="dot r-fl" aria-hidden="true"></span>Fruits et légumes</div><div class="emp-ro"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Contrat et totaux : réservés au manager du rayon</span></div></th><td class="cell empty"><span class="sr">Hugo Ferrand, lundi 26 : </span><span class="none"><span class="dash" aria-hidden="true">—</span><span class="sr">aucun créneau</span></span></td><td class="cell"><span class="sr">Hugo Ferrand, mardi 27 : </span><div class="shift r-fl"><span class="time">13:00–20:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-fl" style="left:46.67%;width:46.67%"></span></div><div class="cell-foot"><span>7 h</span><span class="muted"> · pause 21 min</span></div></td><td class="cell"><span class="sr">Hugo Ferrand, mercredi 28 : </span><div class="shift r-fl"><span class="time">13:00–20:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-fl" style="left:46.67%;width:46.67%"></span></div><div class="cell-foot"><span>7 h</span><span class="muted"> · pause 21 min</span></div></td><td class="cell empty"><span class="sr">Hugo Ferrand, jeudi 29 : </span><span class="none"><span class="dash" aria-hidden="true">—</span><span class="sr">aucun créneau</span></span></td><td class="cell empty"><span class="sr">Hugo Ferrand, vendredi 30 : </span><span class="none"><span class="dash" aria-hidden="true">—</span><span class="sr">aucun créneau</span></span></td><td class="cell"><span class="sr">Hugo Ferrand, samedi 31 : </span><div class="shift r-fl"><span class="time">13:00–20:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-fl" style="left:46.67%;width:46.67%"></span></div><div class="cell-foot"><span>7 h</span><span class="muted"> · pause 21 min</span></div></td><td class="cell is-ferie"><span class="sr">Hugo Ferrand, dimanche 1 : </span><div class="shift r-fl"><span class="time">08:00–11:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-fl" style="left:13.33%;width:20.00%"></span></div><div class="cell-foot"><span>3 h</span><span class="muted"> · pause 9 min</span></div></td></tr><tr class="ghost"><th scope="row" class="emp"><div class="emp-name">Yasmine Corbière</div><div class="emp-meta"><span class="dot r-cai" aria-hidden="true"></span>Renfort venant de : Caisses</div><div class="emp-ro">Non compté dans les totaux du rayon</div></th><td class="cell empty"><span class="dash" aria-hidden="true">—</span></td><td class="cell empty"><span class="dash" aria-hidden="true">—</span></td><td class="cell empty"><span class="dash" aria-hidden="true">—</span></td><td class="cell"><div class="shift r-fl temp"><span class="time">07:00–10:00</span><span class="tag">Renfort</span></div></td><td class="cell empty"><span class="dash" aria-hidden="true">—</span></td><td class="cell empty"><span class="dash" aria-hidden="true">—</span></td><td class="cell empty is-ferie"><span class="dash" aria-hidden="true">—</span></td></tr></tbody>
+<tbody class="grp grp-bou ro"><tr class="grp-h"><th scope="rowgroup" colspan="8"><span class="dot r-bou" aria-hidden="true"></span><span class="grp-name">Boucherie</span><span class="muted"> · 3 salariés</span><span class="pill pub"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Publié</span><span class="muted small">publié le mar. 20 oct. · lecture seule</span><span class="ro-tag"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Lecture seule</span></th></tr><tr><th scope="row" class="emp"><div class="emp-name">Bastien Rouvière</div><div class="emp-meta"><span class="dot r-bou" aria-hidden="true"></span>Boucherie</div><div class="emp-ro"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Contrat et totaux : réservés au manager du rayon</span></div></th><td class="cell"><span class="sr">Bastien Rouvière, lundi 26 : </span><div class="shift r-bou"><span class="time">07:00–14:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-bou" style="left:6.67%;width:46.67%"></span></div><div class="cell-foot"><span>7 h</span><span class="muted"> · pause 21 min</span></div></td><td class="cell"><span class="sr">Bastien Rouvière, mardi 27 : </span><div class="shift r-bou"><span class="time">07:00–14:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-bou" style="left:6.67%;width:46.67%"></span></div><div class="cell-foot"><span>7 h</span><span class="muted"> · pause 21 min</span></div></td><td class="cell"><span class="sr">Bastien Rouvière, mercredi 28 : </span><div class="shift r-bou"><span class="time">07:00–14:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-bou" style="left:6.67%;width:46.67%"></span></div><div class="cell-foot"><span>7 h</span><span class="muted"> · pause 21 min</span></div></td><td class="cell"><span class="sr">Bastien Rouvière, jeudi 29 : </span><div class="shift r-bou"><span class="time">07:00–14:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-bou" style="left:6.67%;width:46.67%"></span></div><div class="cell-foot"><span>7 h</span><span class="muted"> · pause 21 min</span></div></td><td class="cell empty"><span class="sr">Bastien Rouvière, vendredi 30 : </span><span class="none"><span class="dash" aria-hidden="true">—</span><span class="sr">aucun créneau</span></span></td><td class="cell"><span class="sr">Bastien Rouvière, samedi 31 : </span><div class="shift r-bou"><span class="time">07:00–14:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-bou" style="left:6.67%;width:46.67%"></span></div><div class="cell-foot"><span>7 h</span><span class="muted"> · pause 21 min</span></div></td><td class="cell is-ferie empty"><span class="sr">Bastien Rouvière, dimanche 1 : </span><span class="none"><span class="dash" aria-hidden="true">—</span><span class="sr">aucun créneau</span></span></td></tr><tr><th scope="row" class="emp"><div class="emp-name">Maëlle Darnaud</div><div class="emp-meta"><span class="dot r-bou" aria-hidden="true"></span>Boucherie</div><div class="emp-ro"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Contrat et totaux : réservés au manager du rayon</span></div></th><td class="cell"><span class="sr">Maëlle Darnaud, lundi 26 : </span><div class="shift r-bou"><span class="time">12:00–19:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-bou" style="left:40.00%;width:46.67%"></span></div><div class="cell-foot"><span>7 h</span><span class="muted"> · pause 21 min</span></div></td><td class="cell"><span class="sr">Maëlle Darnaud, mardi 27 : </span><div class="shift r-bou"><span class="time">12:00–19:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-bou" style="left:40.00%;width:46.67%"></span></div><div class="cell-foot"><span>7 h</span><span class="muted"> · pause 21 min</span></div></td><td class="cell empty"><span class="sr">Maëlle Darnaud, mercredi 28 : </span><span class="none"><span class="dash" aria-hidden="true">—</span><span class="sr">aucun créneau</span></span></td><td class="cell"><span class="sr">Maëlle Darnaud, jeudi 29 : </span><div class="shift r-bou"><span class="time">12:00–20:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-bou" style="left:40.00%;width:53.33%"></span></div><div class="cell-foot"><span>8 h</span><span class="muted"> · pause 24 min</span></div></td><td class="cell"><span class="sr">Maëlle Darnaud, vendredi 30 : </span><div class="shift r-bou"><span class="time">13:00–21:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-bou" style="left:46.67%;width:53.33%"></span></div><div class="cell-foot"><span>8 h</span><span class="muted"> · pause 24 min</span></div></td><td class="cell empty"><span class="sr">Maëlle Darnaud, samedi 31 : </span><span class="none"><span class="dash" aria-hidden="true">—</span><span class="sr">aucun créneau</span></span></td><td class="cell is-ferie empty"><span class="sr">Maëlle Darnaud, dimanche 1 : </span><span class="none"><span class="dash" aria-hidden="true">—</span><span class="sr">aucun créneau</span></span></td></tr><tr><th scope="row" class="emp"><div class="emp-name">Karim Lebrec</div><div class="emp-meta"><span class="dot r-bou" aria-hidden="true"></span>Boucherie</div><div class="emp-ro"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Contrat et totaux : réservés au manager du rayon</span></div></th><td class="cell"><span class="sr">Karim Lebrec, lundi 26 : </span><div class="shift r-bou"><span class="time">06:00–13:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-bou" style="left:0.00%;width:46.67%"></span></div><div class="cell-foot"><span>7 h</span><span class="muted"> · pause 21 min</span></div></td><td class="cell abs-cell" colspan="2"><div class="abs absent"><strong>Absent</strong><span> · motif non affiché</span></div></td><td class="cell"><span class="sr">Karim Lebrec, jeudi 29 : </span><div class="shift r-bou"><span class="time">06:00–13:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-bou" style="left:0.00%;width:46.67%"></span></div><div class="cell-foot"><span>7 h</span><span class="muted"> · pause 21 min</span></div></td><td class="cell"><span class="sr">Karim Lebrec, vendredi 30 : </span><div class="shift r-bou"><span class="time">06:00–13:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-bou" style="left:0.00%;width:46.67%"></span></div><div class="cell-foot"><span>7 h</span><span class="muted"> · pause 21 min</span></div></td><td class="cell"><span class="sr">Karim Lebrec, samedi 31 : </span><div class="shift r-bou"><span class="time">06:00–12:00</span></div><div class="mini" aria-hidden="true"><span class="seg r-bou" style="left:0.00%;width:40.00%"></span></div><div class="cell-foot"><span>6 h</span><span class="muted"> · pause 18 min</span></div></td><td class="cell is-ferie empty"><span class="sr">Karim Lebrec, dimanche 1 : </span><span class="none"><span class="dash" aria-hidden="true">—</span><span class="sr">aucun créneau</span></span></td></tr></tbody>
+<tfoot><tr><th scope="row" class="emp foot"><div class="emp-name">Total du jour</div><div class="emp-meta">tous rayons · 261 h sur la semaine</div></th><td class="cell foot"><b>41 h</b><span class="muted"> · 6 pers.</span></td><td class="cell foot"><b>41 h</b><span class="muted"> · 6 pers.</span></td><td class="cell foot"><b>33 h 40</b><span class="muted"> · 5 pers.</span></td><td class="cell foot"><b>50 h</b><span class="muted"> · 7 pers.</span></td><td class="cell foot"><b>35 h 40</b><span class="muted"> · 5 pers.</span></td><td class="cell foot"><b>52 h 40</b><span class="muted"> · 8 pers.</span></td><td class="cell foot is-ferie"><b>7 h</b><span class="muted"> · 2 pers.</span></td></tr></tfoot>
+</table>
+</div>
+<div class="below">
+<div class="below-col"><p class="explain"><b>Aperçu du panneau d'édition</b> (option recommandée) : en vrai, il s'ouvre à droite de la grille quand on clique sur une cellule, ici celle de Théo Bellanger le jeudi. Les blocs se redimensionnent verticalement par leurs poignées ; la saisie au clavier reste toujours possible.</p><section class="editor" aria-labelledby="ed-title">
+<div class="ed-head"><div><h2 id="ed-title">Jeudi 29 oct. · Théo Bellanger</h2><p class="muted small">Caisses · contrat 24 h · cellule sélectionnée dans la grille</p></div><button type="button" class="btn ghost" aria-label="Fermer le panneau">Fermer</button></div>
+<div class="ed-rest muted small">Repos depuis mardi 20:00 : <b>37 h</b> <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+<div class="ed-body">
+<div class="tl" style="height:510px" aria-label="Axe horaire de 06:00 à 21:00">
+<div class="tl-h" style="top:0px"><span>06:00</span></div><div class="tl-h" style="top:34px"><span>07:00</span></div><div class="tl-h" style="top:68px"><span>08:00</span></div><div class="tl-h" style="top:102px"><span>09:00</span></div><div class="tl-h" style="top:136px"><span>10:00</span></div><div class="tl-h" style="top:170px"><span>11:00</span></div><div class="tl-h" style="top:204px"><span>12:00</span></div><div class="tl-h" style="top:238px"><span>13:00</span></div><div class="tl-h" style="top:272px"><span>14:00</span></div><div class="tl-h" style="top:306px"><span>15:00</span></div><div class="tl-h" style="top:340px"><span>16:00</span></div><div class="tl-h" style="top:374px"><span>17:00</span></div><div class="tl-h" style="top:408px"><span>18:00</span></div><div class="tl-h" style="top:442px"><span>19:00</span></div><div class="tl-h" style="top:476px"><span>20:00</span></div><div class="tl-h" style="top:510px"><span>21:00</span></div>
+<div class="tl-gap" style="top:204px;height:136px"><span>Coupure 4 h · non travaillée</span></div><div class="tl-block r-cai" style="top:102px;height:102px" role="group" aria-label="Créneau 1 : 09:00 à 12:00, Caisses"><span class="handle top" aria-hidden="true"></span><span class="tl-time">09:00–12:00</span><span class="tl-sub">Caisses · 3 h</span><span class="handle bottom" aria-hidden="true"></span></div><div class="tl-block r-cai focused" style="top:340px;height:136px" role="group" aria-label="Créneau 2 : 16:00 à 20:00, Caisses"><span class="handle top" aria-hidden="true"></span><span class="tl-time">16:00–20:00</span><span class="tl-sub">Caisses · 4 h</span><span class="handle bottom" aria-hidden="true"></span></div><div class="tl-snap" style="top:476px"><span>20:00 · pas de 15 min</span></div>
+</div>
+<div class="ed-form">
+<fieldset class="ed-shift"><legend>Créneau 1</legend>
+<label>Début <input type="time" value="09:00" step="900"></label>
+<label>Fin <input type="time" value="12:00" step="900"></label>
+<label>Rayon <select><option selected>Caisses (habituel)</option><option>Fruits et légumes</option><option>Boucherie</option></select></label>
+<button type="button" class="btn ghost danger-txt">Supprimer</button></fieldset><fieldset class="ed-shift focused"><legend>Créneau 2</legend>
+<label>Début <input type="time" value="16:00" step="900"></label>
+<label>Fin <input type="time" value="20:00" step="900"></label>
+<label>Rayon <select><option selected>Caisses (habituel)</option><option>Fruits et légumes</option><option>Boucherie</option></select></label>
+<button type="button" class="btn ghost danger-txt">Supprimer</button></fieldset>
+<button type="button" class="btn secondary">+ Ajouter un créneau</button>
+<div class="ed-sum">
+<div><span class="lbl">Travaillé ce jour</span> <b>7 h</b></div>
+<div><span class="lbl">Pause calculée</span> <b>21 min</b> <span class="muted small">(3 min / h)</span></div>
+<div><span class="lbl">Semaine</span> <b>24 h</b> / 24 h <span class="gap ok"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>= contrat</span></span></div>
+<div><span class="lbl">Alertes</span> aucune</div>
+</div>
+<div class="ed-step"><span class="lbl">Pas de magnétisme</span> <span class="seg-ctl" role="radiogroup" aria-label="Pas de magnétisme"><span role="radio" aria-checked="false">5 min</span><span role="radio" aria-checked="true" class="on">15 min</span><span role="radio" aria-checked="false">30 min</span></span> <span class="muted small">(décision ouverte)</span></div>
+<p class="muted small kbd-help">Clavier : <kbd>↑</kbd>/<kbd>↓</kbd> déplace le bord actif de 15 min · <kbd>Maj</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> déplace le créneau · <kbd>Suppr</kbd> supprime (annulable) · <kbd>Ctrl</kbd>+<kbd>Z</kbd> annule</p>
+</div></div>
+<div class="ed-rest muted small">Repos jusqu'au samedi 12:00 : <b>40 h</b> <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+</section></div>
+<div class="below-col"><p class="explain"><b>Aperçu de la confirmation de publication</b> : récapitulatif avant de rendre le planning visible aux salariés.</p><section class="dialog-prev" aria-labelledby="pub-title">
+<h2 id="pub-title">Publier le planning Caisses · semaine 44 ?</h2>
+<ul class="recap">
+<li><b>5 salariés</b> verront ce planning (dont 1 en congé toute la semaine).</li>
+<li><b>110 h</b> planifiées · <b>5 h 30</b> de pauses calculées.</li>
+<li class="warn-line"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 6v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="12" r=".9" fill="currentColor"/></svg><span><b>2 alertes non résolues</b> (non bloquantes) : repos de 9 h pour Noé Garnier (ven. → sam.), +1 h au-dessus du contrat pour Yasmine Corbière.</span></li>
+<li>1 renfort vers Fruits et légumes (jeu. 07:00–10:00) : visible par le manager de ce rayon.</li>
+</ul>
+<div class="dlg-actions"><button type="button" class="btn secondary">Revenir au planning</button><button type="button" class="btn primary">Publier malgré 2 alertes</button></div>
+</section></div>
+</div>
+</main>
+</div>
+<div class="mobile">
+<div class="m-top"><span class="logo">Raynox<b>Planning</b></span><span class="muted small">Claire M. · Manager</span></div>
+<div class="m-state"><span class="pill draft">Brouillon</span><span class="small">Caisses · non visible des salariés · lecture seule sur téléphone</span></div>
+<nav class="m-strip" aria-label="Jours de la semaine 44">
+<button type="button" class="m-arrow" aria-label="Semaine précédente">‹</button>
+<button type="button" class="m-dbtn" data-day="0" aria-pressed="false"><span>L</span><b>26</b></button><button type="button" class="m-dbtn" data-day="1" aria-pressed="false"><span>M</span><b>27</b></button><button type="button" class="m-dbtn" data-day="2" aria-pressed="false"><span>M</span><b>28</b></button><button type="button" class="m-dbtn" data-day="3" aria-pressed="true"><span>J</span><b>29</b><span class="m-n">note</span></button><button type="button" class="m-dbtn" data-day="4" aria-pressed="false"><span>V</span><b>30</b></button><button type="button" class="m-dbtn" data-day="5" aria-pressed="false"><span>S</span><b>31</b></button><button type="button" class="m-dbtn is-ferie" data-day="6" aria-pressed="false"><span>D</span><b>1</b><span class="m-f">férié</span></button>
+<button type="button" class="m-arrow" aria-label="Semaine suivante">›</button>
+</nav>
+<section class="m-day" data-day="0" hidden aria-label="lundi 26 oct.">
+<div class="m-dayhead"><h2>Lundi 26 octobre</h2><span class="muted small">S44 · 2026</span></div>
+
+<h3>Caisses <span class="muted">· 2 présents</span></h3>
+<ul class="m-list"><li class="m-card"><div class="m-who"><span class="dot r-cai" aria-hidden="true"></span><b>Sarah Lemonnier</b></div>
+<div class="m-times"><span class="shift r-cai"><span class="time">08:30–14:30</span></span></div>
+<div class="m-foot">6 h · pause 18 min</div></li><li class="m-card"><div class="m-who"><span class="dot r-cai" aria-hidden="true"></span><b>Noé Garnier</b></div>
+<div class="m-times"><span class="shift r-cai"><span class="time">13:00–20:00</span></span></div>
+<div class="m-foot">7 h · pause 21 min</div></li></ul>
+<h3>Absents</h3><ul class="m-abs"><li><span class="dot r-cai" aria-hidden="true"></span>Inès Valadier · <b>Congé</b></li></ul>
+<p class="muted small">Repos ce jour (Caisses) : Théo Bellanger, Yasmine Corbière</p>
+<details class="m-others"><summary>Autres rayons · 4 présents</summary><ul class="m-list compact"><li><span class="dot r-fl" aria-hidden="true"></span>Lina Marchetti <span class="muted">F&amp;L</span> <span class="time">06:00–13:00</span></li><li><span class="dot r-bou" aria-hidden="true"></span>Bastien Rouvière <span class="muted">Boucherie</span> <span class="time">07:00–14:00</span></li><li><span class="dot r-bou" aria-hidden="true"></span>Maëlle Darnaud <span class="muted">Boucherie</span> <span class="time">12:00–19:00</span></li><li><span class="dot r-bou" aria-hidden="true"></span>Karim Lebrec <span class="muted">Boucherie</span> <span class="time">06:00–13:00</span></li></ul></details>
+</section><section class="m-day" data-day="1" hidden aria-label="mardi 27 oct.">
+<div class="m-dayhead"><h2>Mardi 27 octobre</h2><span class="muted small">S44 · 2026</span></div>
+
+<h3>Caisses <span class="muted">· 2 présents</span></h3>
+<ul class="m-list"><li class="m-card"><div class="m-who"><span class="dot r-cai" aria-hidden="true"></span><b>Sarah Lemonnier</b></div>
+<div class="m-times"><span class="shift r-cai"><span class="time">08:30–14:30</span></span></div>
+<div class="m-foot">6 h · pause 18 min</div></li><li class="m-card"><div class="m-who"><span class="dot r-cai" aria-hidden="true"></span><b>Théo Bellanger</b></div>
+<div class="m-times"><span class="shift r-cai"><span class="time">09:00–12:00</span></span><span class="m-gap">coupure 4 h</span><span class="shift r-cai"><span class="time">16:00–20:00</span></span></div>
+<div class="m-foot">7 h · pause 21 min</div></li></ul>
+<h3>Absents</h3><ul class="m-abs"><li><span class="dot r-cai" aria-hidden="true"></span>Inès Valadier · <b>Congé</b></li><li><span class="dot r-bou" aria-hidden="true"></span>Karim Lebrec · <b>Absent</b> <span class="muted small">(Boucherie)</span></li></ul>
+<p class="muted small">Repos ce jour (Caisses) : Yasmine Corbière, Noé Garnier</p>
+<details class="m-others"><summary>Autres rayons · 4 présents</summary><ul class="m-list compact"><li><span class="dot r-fl" aria-hidden="true"></span>Lina Marchetti <span class="muted">F&amp;L</span> <span class="time">06:00–13:00</span></li><li><span class="dot r-fl" aria-hidden="true"></span>Hugo Ferrand <span class="muted">F&amp;L</span> <span class="time">13:00–20:00</span></li><li><span class="dot r-bou" aria-hidden="true"></span>Bastien Rouvière <span class="muted">Boucherie</span> <span class="time">07:00–14:00</span></li><li><span class="dot r-bou" aria-hidden="true"></span>Maëlle Darnaud <span class="muted">Boucherie</span> <span class="time">12:00–19:00</span></li></ul></details>
+</section><section class="m-day" data-day="2" hidden aria-label="mercredi 28 oct.">
+<div class="m-dayhead"><h2>Mercredi 28 octobre</h2><span class="muted small">S44 · 2026</span></div>
+
+<h3>Caisses <span class="muted">· 3 présents</span></h3>
+<ul class="m-list"><li class="m-card"><div class="m-who"><span class="dot r-cai" aria-hidden="true"></span><b>Yasmine Corbière</b></div>
+<div class="m-times"><span class="shift r-cai"><span class="time">08:30–14:30</span></span></div>
+<div class="m-foot">6 h · pause 18 min</div></li><li class="m-card"><div class="m-who"><span class="dot r-cai" aria-hidden="true"></span><b>Noé Garnier</b></div>
+<div class="m-times"><span class="shift r-cai"><span class="time">13:00–20:00</span></span></div>
+<div class="m-foot">7 h · pause 21 min</div></li><li class="m-card"><div class="m-who"><span class="dot r-cai" aria-hidden="true"></span><b>Sarah Lemonnier</b></div>
+<div class="m-times"><span class="shift r-cai"><span class="time">14:00–20:40</span></span></div>
+<div class="m-foot">6 h 40 · pause 20 min</div></li></ul>
+<h3>Absents</h3><ul class="m-abs"><li><span class="dot r-cai" aria-hidden="true"></span>Inès Valadier · <b>Congé</b></li><li><span class="dot r-bou" aria-hidden="true"></span>Karim Lebrec · <b>Absent</b> <span class="muted small">(Boucherie)</span></li></ul>
+<p class="muted small">Repos ce jour (Caisses) : Théo Bellanger</p>
+<details class="m-others"><summary>Autres rayons · 2 présents</summary><ul class="m-list compact"><li><span class="dot r-fl" aria-hidden="true"></span>Hugo Ferrand <span class="muted">F&amp;L</span> <span class="time">13:00–20:00</span></li><li><span class="dot r-bou" aria-hidden="true"></span>Bastien Rouvière <span class="muted">Boucherie</span> <span class="time">07:00–14:00</span></li></ul></details>
+</section><section class="m-day" data-day="3"  aria-label="jeudi 29 oct.">
+<div class="m-dayhead"><h2>Jeudi 29 octobre</h2><span class="muted small">S44 · 2026</span></div>
+<div class="m-chips"><details class="bubble"><summary><span class="chip note"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2.5h12v8H6l-3.5 3v-3H2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Note du jour</span></summary><p>Livraison exceptionnelle fruits et légumes à 7 h : renfort d’une caissière de 7 h à 10 h.</p></details></div>
+<h3>Caisses <span class="muted">· 3 présents</span></h3>
+<ul class="m-list"><li class="m-card"><div class="m-who"><span class="dot r-cai" aria-hidden="true"></span><b>Yasmine Corbière</b></div>
+<div class="m-times"><span class="shift r-fl temp"><span class="time">07:00–10:00</span><span class="tag">Renfort F&amp;L</span></span><span class="m-gap">coupure 0 h</span><span class="shift r-cai"><span class="time">10:00–14:00</span></span></div>
+<div class="m-foot">7 h · pause 21 min</div></li><li class="m-card"><div class="m-who"><span class="dot r-cai" aria-hidden="true"></span><b>Théo Bellanger</b></div>
+<div class="m-times"><span class="shift r-cai"><span class="time">09:00–12:00</span></span><span class="m-gap">coupure 4 h</span><span class="shift r-cai"><span class="time">16:00–20:00</span></span></div>
+<div class="m-foot">7 h · pause 21 min</div></li><li class="m-card"><div class="m-who"><span class="dot r-cai" aria-hidden="true"></span><b>Noé Garnier</b></div>
+<div class="m-times"><span class="shift r-cai"><span class="time">13:00–20:00</span></span></div>
+<div class="m-foot">7 h · pause 21 min</div></li></ul>
+<h3>Absents</h3><ul class="m-abs"><li><span class="dot r-cai" aria-hidden="true"></span>Inès Valadier · <b>Congé</b></li></ul>
+<p class="muted small">Repos ce jour (Caisses) : Sarah Lemonnier</p>
+<details class="m-others"><summary>Autres rayons · 4 présents</summary><ul class="m-list compact"><li><span class="dot r-fl" aria-hidden="true"></span>Lina Marchetti <span class="muted">F&amp;L</span> <span class="time">06:00–13:00</span></li><li><span class="dot r-bou" aria-hidden="true"></span>Bastien Rouvière <span class="muted">Boucherie</span> <span class="time">07:00–14:00</span></li><li><span class="dot r-bou" aria-hidden="true"></span>Maëlle Darnaud <span class="muted">Boucherie</span> <span class="time">12:00–20:00</span></li><li><span class="dot r-bou" aria-hidden="true"></span>Karim Lebrec <span class="muted">Boucherie</span> <span class="time">06:00–13:00</span></li></ul></details>
+</section><section class="m-day" data-day="4" hidden aria-label="vendredi 30 oct.">
+<div class="m-dayhead"><h2>Vendredi 30 octobre</h2><span class="muted small">S44 · 2026</span></div>
+
+<h3>Caisses <span class="muted">· 2 présents</span></h3>
+<ul class="m-list"><li class="m-card"><div class="m-who"><span class="dot r-cai" aria-hidden="true"></span><b>Sarah Lemonnier</b></div>
+<div class="m-times"><span class="shift r-cai"><span class="time">14:00–20:40</span></span></div>
+<div class="m-foot">6 h 40 · pause 20 min</div></li><li class="m-card"><div class="m-who"><span class="dot r-cai" aria-hidden="true"></span><b>Noé Garnier</b></div>
+<div class="m-times"><span class="shift r-cai"><span class="time">14:00–21:00</span></span></div>
+<div class="m-foot">7 h · pause 21 min</div></li></ul>
+<h3>Absents</h3><ul class="m-abs"><li><span class="dot r-cai" aria-hidden="true"></span>Inès Valadier · <b>Congé</b></li></ul>
+<p class="muted small">Repos ce jour (Caisses) : Théo Bellanger, Yasmine Corbière</p>
+<details class="m-others"><summary>Autres rayons · 3 présents</summary><ul class="m-list compact"><li><span class="dot r-fl" aria-hidden="true"></span>Lina Marchetti <span class="muted">F&amp;L</span> <span class="time">06:00–13:00</span></li><li><span class="dot r-bou" aria-hidden="true"></span>Maëlle Darnaud <span class="muted">Boucherie</span> <span class="time">13:00–21:00</span></li><li><span class="dot r-bou" aria-hidden="true"></span>Karim Lebrec <span class="muted">Boucherie</span> <span class="time">06:00–13:00</span></li></ul></details>
+</section><section class="m-day" data-day="5" hidden aria-label="samedi 31 oct.">
+<div class="m-dayhead"><h2>Samedi 31 octobre</h2><span class="muted small">S44 · 2026</span></div>
+
+<h3>Caisses <span class="muted">· 4 présents</span></h3>
+<ul class="m-list"><li class="m-card has-alert"><div class="m-who"><span class="dot r-cai" aria-hidden="true"></span><b>Noé Garnier</b></div>
+<div class="m-times"><span class="shift r-cai"><span class="time">06:00–13:00</span></span></div>
+<div class="m-foot">7 h · pause 21 min <span class="badge warn"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 6v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="12" r=".9" fill="currentColor"/></svg><span>Repos 9 h</span></span></div></li><li class="m-card"><div class="m-who"><span class="dot r-cai" aria-hidden="true"></span><b>Sarah Lemonnier</b></div>
+<div class="m-times"><span class="shift r-cai"><span class="time">08:30–13:10</span></span></div>
+<div class="m-foot">4 h 40 · pause 14 min</div></li><li class="m-card"><div class="m-who"><span class="dot r-cai" aria-hidden="true"></span><b>Théo Bellanger</b></div>
+<div class="m-times"><span class="shift r-cai"><span class="time">12:00–18:00</span></span></div>
+<div class="m-foot">6 h · pause 18 min</div></li><li class="m-card"><div class="m-who"><span class="dot r-cai" aria-hidden="true"></span><b>Yasmine Corbière</b></div>
+<div class="m-times"><span class="shift r-cai"><span class="time">12:00–20:00</span></span></div>
+<div class="m-foot">8 h · pause 24 min</div></li></ul>
+<h3>Absents</h3><ul class="m-abs"><li><span class="dot r-cai" aria-hidden="true"></span>Inès Valadier · <b>Congé</b></li></ul>
+
+<details class="m-others"><summary>Autres rayons · 4 présents</summary><ul class="m-list compact"><li><span class="dot r-fl" aria-hidden="true"></span>Lina Marchetti <span class="muted">F&amp;L</span> <span class="time">06:00–13:00</span></li><li><span class="dot r-fl" aria-hidden="true"></span>Hugo Ferrand <span class="muted">F&amp;L</span> <span class="time">13:00–20:00</span></li><li><span class="dot r-bou" aria-hidden="true"></span>Bastien Rouvière <span class="muted">Boucherie</span> <span class="time">07:00–14:00</span></li><li><span class="dot r-bou" aria-hidden="true"></span>Karim Lebrec <span class="muted">Boucherie</span> <span class="time">06:00–12:00</span></li></ul></details>
+</section><section class="m-day" data-day="6" hidden aria-label="dimanche 1 nov.">
+<div class="m-dayhead"><h2>Dimanche 1 novembre</h2><span class="muted small">S44 · 2026</span></div>
+<div class="m-chips"><details class="bubble"><summary><span class="chip ferie">Férié · Toussaint</span></summary><p>Jour férié : 1er novembre, Toussaint. Magasin ouvert le matin (hypothèse).</p></details></div>
+<h3>Caisses <span class="muted">· 1 présent</span></h3>
+<ul class="m-list"><li class="m-card"><div class="m-who"><span class="dot r-cai" aria-hidden="true"></span><b>Théo Bellanger</b></div>
+<div class="m-times"><span class="shift r-cai"><span class="time">08:30–12:30</span></span></div>
+<div class="m-foot">4 h · pause 12 min</div></li></ul>
+
+<p class="muted small">Repos ce jour (Caisses) : Sarah Lemonnier, Yasmine Corbière, Noé Garnier, Inès Valadier</p>
+<details class="m-others"><summary>Autres rayons · 1 présent</summary><ul class="m-list compact"><li><span class="dot r-fl" aria-hidden="true"></span>Hugo Ferrand <span class="muted">F&amp;L</span> <span class="time">08:00–11:00</span></li></ul></details>
+</section>
+<nav class="m-tabs" aria-label="Navigation principale"><a aria-current="page">Jour</a><a>Mon planning</a><a>Congés</a><a>Plus</a></nav>
+</div>
+<script>
+// Seul script de la maquette : changer de jour dans la vue téléphone.
+(function () {
+  var btns = document.querySelectorAll('.m-dbtn');
+  var days = document.querySelectorAll('.m-day');
+  btns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      var k = b.getAttribute('data-day');
+      btns.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      days.forEach(function (d) { d.hidden = d.getAttribute('data-day') !== k; });
+    });
+  });
+})();
+</script>
+</body>
+</html>

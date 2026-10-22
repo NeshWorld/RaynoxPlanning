@@ -15,6 +15,37 @@ secrets/
 *.backup
 backups/
 
+# --- Fichiers locaux sensibles (recommandé par Vite) ---
+*.local
+
+# --- Sauvegardes chiffrées et exports de données (peuvent contenir des données RH) ---
+*.sql.gpg
+*.age
+*.gpg
+exports/
+*.xlsx
+*.csv
+!**/fixtures/**/*.csv
+!**/fixtures/**/*.xlsx
+
+# --- Résultats de tests et caches d'outils ---
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+*.tsbuildinfo
+.eslintcache
+.vite/
+.turbo/
+.cache/
+
+# --- Supabase CLI (si utilisée en local) ---
+supabase/.temp/
+supabase/.branches/
+
+# --- Rapports d'outils de sécurité (peuvent citer des secrets détectés) ---
+gitleaks-report*.json
+
 # --- Dépendances et builds ---
 node_modules/
 dist/

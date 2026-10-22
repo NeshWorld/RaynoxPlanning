@@ -1,0 +1,351 @@
+<title>Portail RaynoxPlanning</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Mise en page : une colonne de lecture étroite, sections empilées, barre de navigation collante ; le lecteur de livrables remplace la colonne. */
+:root {
+  --bg: #f4f6f8;
+  --surface: #ffffff;
+  --fg: #16202b;
+  --muted: #566272;
+  --line: #d9dfe6;
+  --accent: #23539f;
+  --accent-soft: #e6eefa;
+  --warn: #8a5300;
+  --warn-soft: #fff3dd;
+  --ok: #1b6a44;
+  --ok-soft: #e2f4ea;
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f141a; --surface: #17202a; --fg: #e6ebf1; --muted: #9ba7b5; --line: #2a3644;
+    --accent: #85aaf0; --accent-soft: #1b2a44; --warn: #f2b65a; --warn-soft: #3a2a11;
+    --ok: #74cba0; --ok-soft: #12301f; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f141a; --surface: #17202a; --fg: #e6ebf1; --muted: #9ba7b5; --line: #2a3644;
+  --accent: #85aaf0; --accent-soft: #1b2a44; --warn: #f2b65a; --warn-soft: #3a2a11;
+  --ok: #74cba0; --ok-soft: #12301f; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+.wrap {
+  max-width: 46rem; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; line-height: 1.2; margin: 0; }
+h1 { font-size: clamp(1.7rem, 5vw, 2.3rem); }
+h2 { font-size: 1.35rem; }
+h3 { font-size: 1.05rem; }
+a { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.mono { font-family: var(--font-mono); font-size: .85em; }
+.muted { color: var(--muted); }
+
+header.top { background: var(--surface); border-bottom: 1px solid var(--line); }
+header.top .wrap { padding-block: 1.5rem 1.1rem; display: grid; gap: .5rem; }
+.eyebrow { font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.status { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; font-size: .9rem; }
+.pill { display: inline-flex; align-items: center; gap: .35rem; padding: .15rem .6rem; border-radius: 999px; font-size: .8rem; font-weight: 700; border: 1px solid transparent; white-space: nowrap; }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.todo { background: transparent; color: var(--muted); border-color: var(--line); }
+.pill.accent { background: var(--accent-soft); color: var(--accent); }
+
+nav.tabs { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); }
+nav.tabs .wrap { display: flex; gap: .25rem; overflow-x: auto; padding-block: .4rem; scrollbar-width: none; }
+nav.tabs a { text-decoration: none; color: var(--fg); padding: .45rem .75rem; border-radius: 8px; font-weight: 700; font-size: .92rem; white-space: nowrap; }
+nav.tabs a:hover { background: var(--accent-soft); color: var(--accent); }
+
+main .wrap { display: grid; gap: 2.5rem; padding-block: 1.75rem 4rem; }
+section { display: grid; gap: 1rem; scroll-margin-top: 4rem; }
+section > p { margin: 0; max-width: 65ch; }
+
+.decisions { display: grid; gap: .75rem; }
+.decision { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: .9rem 1rem; display: grid; gap: .35rem; }
+.decision .head { display: flex; gap: .6rem; align-items: baseline; flex-wrap: wrap; }
+.decision .code { font-family: var(--font-mono); font-size: .8rem; font-weight: 600; color: var(--accent); }
+.decision p { margin: 0; }
+.decision .reco { font-size: .93rem; color: var(--muted); }
+.decision .reco b { color: var(--fg); }
+
+.maquette { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: grid; }
+.maquette .preview { background: var(--accent-soft); padding: 1rem; display: grid; gap: .5rem; grid-template-columns: repeat(7, 1fr); }
+.maquette .preview span { height: 1.6rem; border-radius: 4px; background: var(--surface); border: 1px solid var(--line); }
+.maquette .preview span:nth-child(3n) { background: var(--accent); opacity: .55; }
+.maquette .preview span:nth-child(5n) { background: var(--warn-soft); border-color: var(--warn); }
+.maquette .body { padding: 1rem; display: grid; gap: .75rem; }
+.maquette ul { margin: 0; padding-left: 1.2rem; }
+.btn { display: inline-flex; justify-content: center; align-items: center; gap: .4rem; padding: .65rem 1rem; border-radius: 8px; font-weight: 700; text-decoration: none; border: 1px solid var(--accent); background: var(--accent); color: var(--surface); font-family: inherit; font-size: .95rem; cursor: pointer; min-height: 44px; }
+.btn.ghost { background: transparent; color: var(--accent); }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.row { display: flex; flex-wrap: wrap; gap: .5rem; }
+.note { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: .6rem .8rem; border-radius: 0 8px 8px 0; font-size: .92rem; }
+
+.docs { display: grid; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; }
+.doc { display: grid; grid-template-columns: 3.2rem 1fr auto; gap: .75rem; align-items: center; padding: .75rem 1rem; border-top: 1px solid var(--line); }
+.doc:first-child { border-top: 0; }
+.doc .code { font-family: var(--font-mono); font-weight: 600; font-size: .85rem; color: var(--muted); }
+.doc .t { min-width: 0; display: grid; gap: .1rem; }
+.doc .t b { font-size: .97rem; }
+.doc .t small { color: var(--muted); font-size: .82rem; }
+.doc button { font: inherit; font-weight: 700; font-size: .88rem; color: var(--accent); background: none; border: 1px solid var(--line); border-radius: 8px; padding: .4rem .7rem; cursor: pointer; min-height: 40px; }
+.doc button[disabled] { color: var(--muted); cursor: default; border-style: dashed; }
+
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.steps li { display: grid; grid-template-columns: auto 1fr; gap: .75rem; align-items: start; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: .75rem 1rem; }
+.steps li p { margin: .15rem 0 0; font-size: .92rem; color: var(--muted); }
+
+/* Lecteur de livrables */
+#lecteur .bar { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
+#contenu { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 1.25rem; min-width: 0; overflow-wrap: anywhere; }
+#contenu > :first-child { margin-top: 0; }
+#contenu h1 { font-size: 1.6rem; margin: 0 0 1rem; }
+#contenu h2 { margin: 2rem 0 .75rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+#contenu h3 { margin: 1.5rem 0 .5rem; }
+#contenu p, #contenu li { max-width: 68ch; }
+#contenu code { font-family: var(--font-mono); font-size: .84em; background: var(--accent-soft); padding: .05rem .3rem; border-radius: 4px; overflow-wrap: anywhere; }
+#contenu pre { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: .85rem; overflow-x: auto; font-size: .82rem; }
+#contenu pre code { background: none; padding: 0; overflow-wrap: normal; }
+#contenu .table { overflow-x: auto; margin: 1rem 0; border: 1px solid var(--line); border-radius: 8px; }
+#contenu table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+#contenu th, #contenu td { text-align: left; vertical-align: top; padding: .5rem .65rem; border-top: 1px solid var(--line); min-width: 8rem; }
+#contenu th { background: var(--bg); border-top: 0; }
+#contenu blockquote { margin: 1rem 0; padding: .5rem 1rem; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 8px 8px 0; }
+#contenu hr { border: 0; border-top: 1px solid var(--line); }
+#contenu pre.mermaid { background: var(--surface); }
+
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+@media (max-width: 520px) {
+  .doc { grid-template-columns: 1fr auto; }
+  .doc .code { grid-column: 1 / -1; }
+  #contenu { padding: 1rem; }
+}
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <span class="eyebrow">Dossier de conception · données fictives uniquement</span>
+    <h1>RaynoxPlanning</h1>
+    <div class="status">
+      <span class="pill ok">Étape 1 terminée</span>
+      <span class="pill warn">7 décisions attendues</span>
+      <span class="muted">Mis à jour le 22 octobre 2026</span>
+    </div>
+  </div>
+</header>
+
+<nav class="tabs" aria-label="Sections">
+  <div class="wrap">
+    <a href="#decisions">Décisions</a>
+    <a href="#maquettes">Maquettes</a>
+    <a href="#livrables">Livrables</a>
+    <a href="#avancement">Avancement</a>
+  </div>
+</nav>
+
+<main id="accueil">
+  <div class="wrap">
+
+    <section id="decisions" aria-labelledby="h-dec">
+      <h2 id="h-dec">Ce que tu dois décider avant l'étape 2</h2>
+      <p>Ces sept choix déterminent le schéma de la base et les règles d'accès. Les autres questions peuvent attendre&nbsp;: elles sont listées dans le livrable L11.</p>
+      <div class="decisions">
+        <article class="decision">
+          <div class="head"><span class="code">DT-1</span><h3>Quelle base de données&nbsp;?</h3></div>
+          <p class="reco"><b>Recommandé&nbsp;:</b> Supabase hébergé à Paris, joint uniquement par le serveur. Le navigateur ne touche jamais la base.</p>
+        </article>
+        <article class="decision">
+          <div class="head"><span class="code">DT-2</span><h3>Serveur en TypeScript plutôt qu'en Python&nbsp;?</h3></div>
+          <p class="reco"><b>Recommandé&nbsp;:</b> oui, car Netlify n'exécute pas Python. Python servira pour les scripts d'administration.</p>
+        </article>
+        <article class="decision">
+          <div class="head"><span class="code">DT-3</span><h3>Quel outil pour les connexions&nbsp;?</h3></div>
+          <p class="reco"><b>Désaccord&nbsp;:</b> l'Architecte propose Better Auth, la Cybersécurité préfère sans doute un service géré. Elle tranchera à l'étape 2, puis tu valideras.</p>
+        </article>
+        <article class="decision">
+          <div class="head"><span class="code">DM-1</span><h3>Un planning par rayon, ou un seul pour le magasin&nbsp;?</h3></div>
+          <p class="reco"><b>Recommandé&nbsp;:</b> par rayon et par semaine, chacun avec son brouillon et sa publication.</p>
+        </article>
+        <article class="decision">
+          <div class="head"><span class="code">DM-2</span><h3>Modifier un planning déjà publié&nbsp;?</h3></div>
+          <p class="reco"><b>À proposer à l'étape 2&nbsp;:</b> par exemple un nouveau brouillon, la version publiée restant visible jusqu'à la republication.</p>
+        </article>
+        <article class="decision">
+          <div class="head"><span class="code">DM-3</span><h3>Renforts entre rayons</h3></div>
+          <p class="reco"><b>À choisir&nbsp;:</b> qui peut placer un salarié d'un autre rayon, et qui voit ce créneau.</p>
+        </article>
+        <article class="decision">
+          <div class="head"><span class="code">DS-1</span><h3>Les managers voient-ils le motif «&nbsp;maladie&nbsp;»&nbsp;?</h3></div>
+          <p class="reco"><b>Déjà acquis&nbsp;:</b> les collègues ne voient que «&nbsp;Absent&nbsp;». Pour les managers, c'est ton choix.</p>
+        </article>
+      </div>
+      <div class="row"><button class="btn ghost" type="button" data-doc="L11">Lire toutes les décisions (L11)</button></div>
+    </section>
+
+    <section id="maquettes" aria-labelledby="h-maq">
+      <h2 id="h-maq">Maquettes</h2>
+      <p>Ouvre la même maquette sur PC et sur téléphone&nbsp;: sous 768&nbsp;px de large, elle passe automatiquement en vue journalière.</p>
+      <article class="maquette">
+        <div class="preview" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <div class="body">
+          <div class="head"><h3>Planning de la semaine, v1</h3> <span class="pill accent">Étape 1 · Agent UI/UX</span></div>
+          <ul>
+            <li>Grille salariés × jours, totaux et écart au contrat</li>
+            <li>Journée coupée, renfort venu d'un autre rayon, alerte de repos de 11&nbsp;h</li>
+            <li>Jour férié, note, congé, absence, état brouillon</li>
+            <li>Panneau «&nbsp;journée&nbsp;» avec axe vertical (option A)</li>
+          </ul>
+          <p class="note">Problème connu&nbsp;: le vert des Fruits et légumes se confond avec l'ambre des alertes pour certains daltoniens. Il sera corrigé à l'étape 2.</p>
+          <div class="row"><a class="btn" href="maquettes/planning-semaine.html">Ouvrir la maquette</a></div>
+        </div>
+      </article>
+    </section>
+
+    <section id="livrables" aria-labelledby="h-liv">
+      <h2 id="h-liv">Livrables</h2>
+      <p>Les onze livrables demandés, plus le cadrage. Ceux de l'étape 1 sont en version 1&nbsp;: ils seront relus par les autres agents à l'étape 4.</p>
+      <div class="docs" id="docs"></div>
+    </section>
+
+    <section id="avancement" aria-labelledby="h-av">
+      <h2 id="h-av">Avancement</h2>
+      <ol class="steps">
+        <li><span class="pill ok">Fait</span><div><b>Étape 0 · Cadrage</b><p>Cahier des charges, conventions, glossaire, dépôt Git protégé.</p></div></li>
+        <li><span class="pill ok">Fait</span><div><b>Étape 1 · Architecte, Cybersécurité, UI/UX</b><p>Trois sous-agents en parallèle. Faits budgétaires revérifiés par l'orchestrateur.</p></div></li>
+        <li><span class="pill warn">En attente de toi</span><div><b>Étape 2 · Base de données, Backend, autorisations</b><p>Démarre après les décisions ci-dessus.</p></div></li>
+        <li><span class="pill todo">À venir</span><div><b>Étape 3 · Tests, protection des données, formation, plan</b><p>QA, Cybersécurité avec BDD, Documentation.</p></div></li>
+        <li><span class="pill todo">À venir</span><div><b>Étape 4 · Revues croisées et synthèse</b><p>Chaque livrable relu par les agents désignés.</p></div></li>
+      </ol>
+    </section>
+
+  </div>
+</main>
+
+<main id="lecteur" hidden>
+  <div class="wrap">
+    <section aria-live="polite">
+      <div class="bar">
+        <button class="btn ghost" type="button" id="retour">← Retour au portail</button>
+        <span class="muted" id="meta"></span>
+      </div>
+      <article id="contenu"></article>
+    </section>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script>
+const DOCS = [
+  { id: "C0", file: "00-cahier-des-charges.md", title: "Cahier des charges", who: "Ta demande, fait foi" },
+  { id: "C1", file: "00-cadrage.md", title: "Cadrage, conventions et décisions prises", who: "Orchestrateur" },
+  { id: "L01", file: "L01-architecture.md", title: "Architecture globale", who: "Architecte" },
+  { id: "L02", file: "L02-comparaison-netlify-supabase.md", title: "Comparaison Netlify Database / Supabase", who: "Architecte" },
+  { id: "L03", file: null, title: "Schéma relationnel", who: "Base de données · étape 2" },
+  { id: "L04", file: null, title: "Matrice des autorisations", who: "Cybersécurité · étape 2" },
+  { id: "L05", file: "L05-analyse-risques.md", title: "Analyse des risques de sécurité", who: "Cybersécurité" },
+  { id: "L06", file: "L06-structure-depot.md", title: "Structure du dépôt Git", who: "Architecte" },
+  { id: "L07", file: null, title: "Plan de développement par phases", who: "Orchestrateur · étape 3" },
+  { id: "L08", file: "L08-ui-ux.md", title: "Proposition UI/UX", who: "UI/UX" },
+  { id: "L09", file: null, title: "Plan de tests", who: "QA · étape 3" },
+  { id: "L10", file: null, title: "Plan de formation du super-admin", who: "Documentation · étape 3" },
+  { id: "L11", file: "L11-decisions-ouvertes.md", title: "Décisions ouvertes", who: "Orchestrateur" },
+  { id: "R1", file: "rapports/etape1-architecte.md", title: "Rapport de l'Architecte", who: "Étape 1" },
+  { id: "R2", file: "rapports/etape1-cybersecurite.md", title: "Rapport de la Cybersécurité", who: "Étape 1" },
+  { id: "R3", file: "rapports/etape1-frontend.md", title: "Rapport de l'UI/UX", who: "Étape 1" }
+];
+
+const list = document.getElementById("docs");
+for (const d of DOCS) {
+  const row = document.createElement("div");
+  row.className = "doc";
+  row.innerHTML = `<span class="code">${d.id}</span><span class="t"><b>${d.title}</b><small>${d.who}</small></span>`;
+  const b = document.createElement("button");
+  b.type = "button";
+  if (d.file) { b.textContent = "Lire"; b.dataset.doc = d.id; }
+  else { b.textContent = "À venir"; b.disabled = true; }
+  row.appendChild(b);
+  list.appendChild(row);
+}
+
+const accueil = document.getElementById("accueil");
+const lecteur = document.getElementById("lecteur");
+const contenu = document.getElementById("contenu");
+const meta = document.getElementById("meta");
+let lastScroll = 0;
+
+function byFile(href) {
+  const name = href.split("#")[0].split("/").pop();
+  return DOCS.find(d => d.file && d.file.split("/").pop() === name);
+}
+
+async function openDoc(id) {
+  const d = DOCS.find(x => x.id === id && x.file);
+  if (!d) return;
+  lastScroll = window.scrollY;
+  accueil.hidden = true; lecteur.hidden = false;
+  meta.textContent = `${d.id} · ${d.who}`;
+  contenu.innerHTML = "<p class='muted'>Chargement du livrable…</p>";
+  window.scrollTo(0, 0);
+  try {
+    const res = await fetch("docs/" + d.file);
+    if (!res.ok) throw new Error(res.status);
+    const md = await res.text();
+    if (!window.marked) throw new Error("lib");
+    contenu.innerHTML = marked.parse(md);
+    contenu.querySelectorAll("table").forEach(t => {
+      const w = document.createElement("div"); w.className = "table";
+      t.replaceWith(w); w.appendChild(t);
+    });
+    contenu.querySelectorAll("pre > code.language-mermaid").forEach(c => {
+      const p = document.createElement("pre"); p.className = "mermaid"; p.textContent = c.textContent;
+      c.parentElement.replaceWith(p);
+    });
+    contenu.querySelectorAll("a[href]").forEach(a => {
+      const href = a.getAttribute("href");
+      if (/^https?:/.test(href)) { a.target = "_blank"; a.rel = "noopener"; return; }
+      const target = href.endsWith(".md") || href.includes(".md#") ? byFile(href) : null;
+      if (target) a.addEventListener("click", e => { e.preventDefault(); location.hash = target.id; });
+    });
+  } catch (e) {
+    contenu.innerHTML = "<p>Ce livrable n'a pas pu être chargé. Recharge la page ; si le problème continue, signale-le dans la conversation.</p>";
+  }
+}
+
+function closeDoc() {
+  lecteur.hidden = true; accueil.hidden = false;
+  window.scrollTo(0, lastScroll);
+}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-doc]");
+  if (b) { location.hash = b.dataset.doc; }
+});
+document.getElementById("retour").addEventListener("click", () => {
+  if (DOCS.some(d => "#" + d.id === location.hash)) history.back(); else closeDoc();
+});
+
+function route() {
+  const id = location.hash.slice(1);
+  if (DOCS.some(d => d.id === id && d.file)) openDoc(id);
+  else if (!lecteur.hidden) closeDoc();
+}
+window.addEventListener("hashchange", route);
+route();
+</script>

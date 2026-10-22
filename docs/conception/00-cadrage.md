@@ -83,3 +83,5 @@ Ces conventions s'appliquent sauf objection argumentée d'un agent. Les points m
 | D-002 | 2026-10-22 | Livrables en Markdown dans `docs/conception/`, schémas en Mermaid ; dépôt Git initialisé avec `.gitignore` protégeant les secrets. | Propriétaire |
 | D-003 | 2026-10-22 | Utilisation de vrais sous-agents plutôt que de rôles simulés. | Propriétaire |
 | D-004 | 2026-10-22 | La qualité prime sur la durée et le coût du processus. | Propriétaire |
+| D-005 | 2026-10-22 | Des maquettes sont proposées tout au long du processus, consultables sur PC **et** sur téléphone. Toute maquette doit être responsive, autonome et en données fictives. | Propriétaire |
+| D-006 | 2026-10-22 | **Rien n'est publié en ligne** (page, artifact, service externe) sans l'accord explicite du propriétaire, demandé à chaque fois. Le portail `docs/portail/` est préparé mais non publié. | Propriétaire |
