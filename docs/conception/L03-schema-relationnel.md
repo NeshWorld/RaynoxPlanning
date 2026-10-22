@@ -4,12 +4,19 @@
 |---|---|
 | Responsable | Agent 4 — Ingénieur base de données |
 | Relecteurs | Backend (Agent 3), Cybersécurité (Agent 5), QA (Agent 6) |
-| Version | **1** (étape 2a), 2026-10-22 |
+| Version | **2** (étape 3), 2026-10-23. Voir l'historique ci-dessous. |
 | Statut | Proposition, à valider. Aucune migration écrite. Les extraits SQL sont **illustratifs** : les vraies migrations seront produites plus tard par l'outil retenu, puis relues. |
-| Hypothèse de pile | Celle proposée par l'Architecte dans L01 v2 et L02 v2, **pas encore validée par le propriétaire** : **Django 5.2 LTS** (ORM et migrations), **django-allauth** (authentification, MFA), **PostgreSQL chez Neon Free (Francfort)**. Si la pile change (FastAPI + SQLAlchemy, par exemple), le schéma reste valable. Seuls changent les §2.5, §5 et l'annexe B. |
+| Pile | **Django 5.2 LTS** (ORM et migrations) + **django-allauth** (authentification, MFA) : décision **D-016**. **PostgreSQL chez Neon Free (Francfort)** : décision **D-017**. Pas d'e-mail : décision **D-019**. Si la pile changeait, le schéma resterait valable ; seuls changeraient les §2.5, §5 et l'annexe B. |
 | Décisions appliquées | D-008 (0 €), D-009 (brouillon et publié séparés), D-010 / D-011 (renfort par créneau, rattachement daté), D-012 (aucun motif médical), D-013 (alpha d'environ 3 utilisateurs), D-014 (un planning par rayon et par semaine ISO), D-015 (droits par personne et par rayon : Aucun / Lecture / Édition) |
 
 Légende : **[Vérifié]** (source consultée, avec lien et date) · **[Non vérifié]** · **[Hypothèse]** · **[Recommandation]** · **[Décision à prendre par le propriétaire]**.
+
+## Historique des versions
+
+| Version | Date | Auteur | Changements |
+|---|---|---|---|
+| 1 | 2026-10-22 | Agent 4 (BDD) | Première version (étape 2a) : 17 tables, heure murale, modèle brouillon + instantanés publiés, rôles PostgreSQL. |
+| **2** | 2026-10-23 | Agent 4 (BDD) | Traitement des écarts relevés par le Backend (`contrats-api.md` §7.1, `rapports/etape2b-backend.md` §7). La décision et sa justification pour chaque point sont au **§11**. **Acceptés** : table `api_idempotency` (§2.17 bis), ce qui contredit le §9 de la v1 ; colonne `app_user.must_change_password` (§2.4) ; index des sessions par utilisateur via `allauth.usersessions` (§2.5) ; publication dans une requête distincte de la sauvegarde (§6.2 réécrit) ; colonnes `business_setting.break_rule` et `contract_tolerance_minutes` (§2.14). **Accepté sous une autre forme** : le versionnement des notes passe par une table `day_note_published` et un compteur `planning_week.notes_version` (§2.13, §2.9, §2.10.3), au lieu de la colonne `notes_snapshot jsonb`. **Nouveau** : §12, points à signaler à la Cybersécurité et au Backend. Le document tient compte des décisions D-016 à D-021 (Django et Neon validés, pas d'e-mail). Le schéma passe de 17 à **19 tables**. |
 
 ---
 
@@ -26,6 +33,8 @@ Légende : **[Vérifié]** (source consultée, avec lien et date) · **[Non vér
 8. [Sauvegarde et restauration (principes côté base)](#8-sauvegarde-et-restauration-principes-côté-base)
 9. [Hors MVP : ce qu'on ne crée pas tout de suite](#9-hors-mvp--ce-quon-ne-crée-pas-tout-de-suite)
 10. [Questions ouvertes](#10-questions-ouvertes)
+11. [v2 : décisions sur les écarts relevés par le Backend](#11-v2--décisions-sur-les-écarts-relevés-par-le-backend)
+12. [v2 : points à signaler à la Cybersécurité et au Backend](#12-v2--points-à-signaler-à-la-cybersécurité-et-au-backend)
 - [Annexe A — Neon Free : ce qui touche le schéma](#annexe-a--neon-free--ce-qui-touche-le-schéma)
 - [Annexe B — Ce qui passe par Django et ce qui reste en SQL brut](#annexe-b--ce-qui-passe-par-django-et-ce-qui-reste-en-sql-brut)
 - [Annexe C — Sources](#annexe-c--sources)
@@ -89,6 +98,8 @@ erDiagram
   PLANNING_WEEK ||--o{ SHIFT_DRAFT : "créneaux du brouillon"
   PLANNING_WEEK ||--o{ PLANNING_PUBLICATION : "publications successives"
   PLANNING_PUBLICATION ||--o{ SHIFT_PUBLISHED : "instantané immuable"
+  PLANNING_PUBLICATION ||--o{ DAY_NOTE_PUBLISHED : "notes figées (v2)"
+  APP_USER ||--o{ API_IDEMPOTENCY : "clés de ses écritures (v2)"
   EMPLOYEE ||--o{ SHIFT_DRAFT : "travaille"
   EMPLOYEE ||--o{ SHIFT_PUBLISHED : "travaille"
 
@@ -119,10 +130,11 @@ erDiagram
     uuid employee_id FK "UNIQUE, peut être NULL"
     text global_role "SUPER_ADMIN ou STANDARD"
     boolean is_active
+    boolean must_change_password "v2"
     text password "empreinte Argon2id (Django)"
   }
   AUTH_BOITE_NOIRE {
-    text tables "django_session, account_emailaddress, mfa_authenticator…"
+    text tables "django_session, usersessions, mfa_authenticator…"
   }
   DEPARTMENT_PERMISSION {
     uuid user_id PK
@@ -148,6 +160,7 @@ erDiagram
     uuid department_id FK
     date week_start "lundi de la semaine ISO"
     integer draft_version "verrouillage optimiste"
+    integer notes_version "v2"
   }
   SHIFT_DRAFT {
     uuid id PK
@@ -164,6 +177,7 @@ erDiagram
     uuid planning_week_id FK
     integer publication_number
     integer source_draft_version
+    integer source_notes_version "v2"
     timestamptz published_at
     jsonb rules_snapshot
   }
@@ -201,10 +215,26 @@ erDiagram
     smallint break_minutes_per_hour
     smallint min_daily_rest_minutes
     smallint snap_minutes
+    text break_rule "v2"
+    smallint contract_tolerance_minutes "v2"
+  }
+  DAY_NOTE_PUBLISHED {
+    uuid id PK
+    uuid publication_id FK
+    uuid source_note_id
+    date note_date
+    text body
+  }
+  API_IDEMPOTENCY {
+    uuid user_id PK
+    uuid idem_key PK
+    text endpoint
+    text request_hash
+    jsonb response_body
   }
 ```
 
-Deux tables techniques n'ont aucun lien et ne figurent pas dans le diagramme : **`audit_event`** (journal d'audit, §2.16) et **`deployment_marker`** (§2.17).
+Deux tables techniques n'ont aucun lien et ne figurent pas dans le diagramme : **`audit_event`** (journal d'audit, §2.16) et **`deployment_marker`** (§2.17). Les éléments marqués « v2 » sont ajoutés par la version 2 (§11).
 
 > **Boîte noire d'authentification.** Avec Django et allauth, les tables d'authentification sont **créées et gérées par ces bibliothèques**. Nous ne les concevons pas : nous ne décrivons que la jonction avec `app_user` (§2.5). Avec un autre framework, cette boîte serait remplacée par les tables d'une autre bibliothèque, et seule la jonction serait à refaire.
 
@@ -289,6 +319,7 @@ Contraintes et index :
 | `employee_id` | `uuid` | **oui** | | nous | FK → `employee`, **`UNIQUE`**. `NULL` signifie que la personne n'est pas salariée planifiée (le propriétaire, par exemple). Un salarié a au plus un compte. |
 | `global_role` | `text` | non | `'STANDARD'` | nous | `CHECK (global_role IN ('SUPER_ADMIN','STANDARD'))` |
 | `is_active` | `boolean` | non | `true` | Django | Désactivation = refus de connexion. **Toutes les sessions sont aussi révoquées** par l'API (T-19). |
+| `must_change_password` | `boolean` | non | `false` | nous (**v2**) | Mis à `true` quand le SUPER_ADMIN crée le compte ou réinitialise le mot de passe (mot de passe temporaire, D-019). Remis à `false` par le changement de mot de passe. Tant qu'il vaut `true`, l'API n'accepte que le changement de mot de passe et la déconnexion (contrôle côté serveur, `contrats-api.md` §3.9.3). |
 | `is_superuser`, `is_staff` | `boolean` | non | `false` | Django (si `PermissionsMixin` / `AbstractUser`) | **Non utilisés.** L'admin Django est désactivée en production (L01 §2.3). [Recommandation] `CHECK (NOT is_superuser AND NOT is_staff)` en production. Mieux encore : partir d'`AbstractBaseUser` pour ne pas avoir ces colonnes, choix final de Backend. |
 | `display_name` | `text` | oui | | nous | Nom affiché si le compte n'est pas un salarié |
 | `created_at`, `updated_at` | `timestamptz` | non | `now()` | nous | |
@@ -304,7 +335,8 @@ Ces tables **ne sont pas conçues par nous**. Elles sont créées par les migrat
 
 | Table (indicative) | Contenu | Sensibilité | Jonction |
 |---|---|---|---|
-| `django_session` | Sessions serveur (cookie `HttpOnly` côté navigateur) | **S4** | Contient l'identifiant de `app_user` dans des données encodées, sans clé étrangère |
+| `django_session` | Sessions serveur (cookie `HttpOnly` côté navigateur) | **S4** | Contient l'identifiant de `app_user` dans des données encodées, sans clé étrangère. **On ne peut donc pas y chercher « toutes les sessions de tel utilisateur ».** |
+| `usersessions_usersession` (allauth, **v2**, nom indicatif) | Une ligne par session ouverte : utilisateur, clé de session, adresse IP, navigateur (*user agent*), dates | **S3** (IP) | **FK → `app_user`**, indexée. C'est l'**index des sessions par utilisateur** : il permet de révoquer toutes les sessions d'un compte (U-02, U-10, L05 §4.6). |
 | `account_emailaddress` (allauth) | Adresses e-mail, vérification | S2 | FK → `app_user` |
 | `mfa_authenticator` (allauth) | Secrets TOTP, clés WebAuthn, codes de récupération | **S4** | FK → `app_user` |
 | `auth_group`, `auth_permission`, `*_groups`, `*_user_permissions`, `django_content_type` | Système de permissions de Django | Faible | **Non utilisé** pour nos droits (ils sont dans `department_permission`) |
@@ -313,6 +345,8 @@ Ces tables **ne sont pas conçues par nous**. Elles sont créées par les migrat
 Règles :
 - `raynox_readonly` **n'a aucun accès** à ces tables (§5).
 - `raynox_backup` les lit forcément : la sauvegarde contient donc les empreintes et les secrets MFA. C'est une raison de plus pour qu'elle soit **chiffrée** (L02 §5).
+- **Index des sessions par utilisateur (v2).** [Recommandation] Utiliser l'application **`allauth.usersessions`** plutôt qu'une table maison `user_session_index` : c'est du code éprouvé, conforme à l'esprit de L05 §4 (« ne pas développer soi-même »), et elle fait partie de la bibliothèque déjà retenue. Elle « garde la trace des sessions authentifiées » pour qu'on puisse les voir et y mettre fin [Vérifié : https://docs.allauth.org/en/latest/usersessions/introduction.html, consulté le 2026-10-23]. Son réglage `USERSESSIONS_TRACK_ACTIVITY` vaut `False` par défaut. Passé à `True` (avec un middleware dédié), il tient à jour l'IP, le navigateur et l'heure de dernière activité [Vérifié : https://docs.allauth.org/en/latest/usersessions/configuration.html, consulté le 2026-10-23]. **[Recommandation] le laisser à `False`** (minimisation), sauf avis contraire de Cyber (§12.1). Les noms exacts de la table et de ses colonnes, ainsi que son fonctionnement en mode headless, sont à confirmer à l'installation [Hypothèse]. Repli, si elle ne convient pas : table `user_session_index(session_key text PK, user_id uuid FK → app_user, created_at timestamptz)`, index sur `user_id`, alimentée à la connexion par un signal Django.
+- **Défense en profondeur [Hypothèse forte, à vérifier par Backend].** Avec le `ModelBackend` de Django, une session dont l'utilisateur est désactivé (`is_active = false`) n'authentifie plus. Une session ouverte avant un changement de mot de passe est invalidée, parce que Django y stocke une empreinte dérivée du mot de passe. La révocation explicite reste nécessaire, notamment pour un MFA réinitialisé.
 - **Points qui dépendent du framework.** Les noms exacts, le stockage des sessions (base, cache ou cookie signé : à garder **en base** pour pouvoir les révoquer, L05 §4.6) et la présence d'`is_superuser` dépendent de Django et d'allauth. Avec FastAPI, toute cette boîte serait à remplacer.
 
 ### 2.6 `department_permission` — droits par rayon (D-015)
@@ -425,6 +459,7 @@ LEFT JOIN raynox.department_assignment a
 | `draft_updated_at` | `timestamptz` | oui | | |
 | `draft_updated_by` | `uuid` | oui | | FK → `app_user` |
 | `last_save_key` | `uuid` | oui | | Clé d'idempotence de la dernière sauvegarde (§6.1) |
+| `notes_version` | `integer` | non | `0` | **v2.** Augmente de 1 à chaque création, modification ou suppression d'une **note de ce rayon** pour cette semaine (§2.13). C'est un compteur **séparé** de `draft_version` : une note ajoutée ne provoque pas de 409 sur la grille d'un autre éditeur. `CHECK (notes_version >= 0)`. |
 | `created_at` | `timestamptz` | non | `now()` | |
 
 Contraintes :
@@ -438,8 +473,10 @@ Contraintes :
 | Situation | État affiché |
 |---|---|
 | Aucune ligne dans `planning_publication` | **BROUILLON** (jamais publié) |
-| Dernière publication avec `source_draft_version = draft_version` | **PUBLIÉ** |
-| Dernière publication avec `source_draft_version < draft_version` | **PUBLIÉ + MODIFICATIONS NON PUBLIÉES** |
+| Dernière publication avec `source_draft_version = draft_version` **et** `source_notes_version = notes_version` | **PUBLIÉ** |
+| Dernière publication avec `source_draft_version < draft_version` **ou** `source_notes_version < notes_version` | **PUBLIÉ + MODIFICATIONS NON PUBLIÉES** |
+
+(v2) Sans le second compteur, une note modifiée après publication ne serait **jamais** republiée : la publication répondrait « déjà publié », car la version des créneaux n'aurait pas bougé.
 
 La ligne `planning_week` est créée **à la première sauvegarde** (`INSERT … ON CONFLICT DO NOTHING`), pas à la simple consultation : un salarié qui consulte une semaine vide ne crée rien.
 
@@ -515,10 +552,11 @@ Contraintes :
 | `planning_week_id` | `uuid` | non | | FK → `planning_week` |
 | `publication_number` | `integer` | non | | 1, 2, 3… par planning |
 | `source_draft_version` | `integer` | non | | Version du brouillon qui a été figée |
+| `source_notes_version` | `integer` | non | `0` | **v2.** Valeur de `planning_week.notes_version` au moment de publier. Les notes figées sont dans `day_note_published` (§2.13.1). |
 | `published_at` | `timestamptz` | non | `now()` | |
 | `published_by` | `uuid` | non | | FK → `app_user` |
 | `idempotency_key` | `uuid` | non | | Clé envoyée par le client : un double clic ne publie pas deux fois |
-| `rules_snapshot` | `jsonb` | non | | Paramètres en vigueur au moment de publier (`{"break_minutes_per_hour":3,"min_daily_rest_minutes":660,"rules_version":1}`). Une publication reste ainsi explicable même si les paramètres changent ensuite. |
+| `rules_snapshot` | `jsonb` | non | | Paramètres en vigueur au moment de publier (`{"break_minutes_per_hour":3,"break_rule":"PER_DAY_FLOOR","min_daily_rest_minutes":660,"contract_tolerance_minutes":0,"rules_version":1}`). Une publication reste ainsi explicable même si les paramètres changent ensuite. |
 | `shift_count`, `total_worked_minutes` | `integer` | non | | Totaux figés, contrôlés au test de restauration (§8) |
 
 Contraintes : `UNIQUE (planning_week_id, publication_number)` ; `UNIQUE (idempotency_key)` ; `CHECK (publication_number >= 1)`. Index `(planning_week_id, publication_number DESC)` pour trouver la dernière publication.
@@ -603,6 +641,39 @@ Liste nationale saisie (ou importée par un script relu) par le SUPER_ADMIN ; mo
 
 Index `(store_id, note_date)`. Le contenu des notes n'est **jamais** copié dans l'audit (L05 §6.2). Notes sur un créneau précis : **hors MVP**.
 
+**Notes et publication (v2).** En v1, les notes n'étaient pas versionnées : une note écrite pendant la préparation devenait visible tout de suite. Or L04 (N-02, N-03) distingue les notes du **brouillon** (éditeurs) et celles de la **version publiée** (lecteurs), ce qui est cohérent avec D-009. La v2 suit donc les règles suivantes :
+
+| Note | Qui l'écrit | Versionnée ? | Ce que voient les lecteurs |
+|---|---|---|---|
+| **Note d'un rayon** (`department_id` renseigné) | Édition sur le rayon | **Oui.** Toute écriture augmente `planning_week.notes_version` de la semaine qui contient `note_date` (ligne `planning_week` créée au besoin, comme à la première sauvegarde). | Les notes figées dans `day_note_published` lors de la **dernière publication** de ce rayon et de cette semaine |
+| **Note du magasin** (`department_id IS NULL`) | SUPER_ADMIN seul | **Non** [Recommandation] : elle ne dépend d'aucun planning de rayon, et la copier dans chaque publication ferait apparaître la même note à des moments différents selon les rayons | `day_note` directement (si `audience = 'ALL'`). [Décision à prendre par le propriétaire] |
+
+- `day_note` reste la **table de travail**, éditée librement. Les éditeurs la lisent directement.
+- Écrire une note de rayon verrouille la ligne `planning_week` le temps de la transaction (`UPDATE … SET notes_version = notes_version + 1`) : deux notes enregistrées en même temps ne se perdent pas. Il n'y a pas de vérification de version **des créneaux** : ajouter une note ne gêne pas un autre éditeur occupé sur la grille.
+- **Valeur par défaut d'`audience`** : la base garde `'EDITORS'`, la valeur la plus restrictive (refus par défaut). L'API envoie toujours une valeur explicite. En attendant la décision L08 q. 18, `contrats-api.md` §3.8b envoie `'ALL'`.
+
+#### 2.13.1 `day_note_published` — notes figées à la publication (v2)
+
+**Rôle.** La copie des notes du rayon, pour la semaine, au moment de « Publier ». Même principe que `shift_published` : **immuable**, lue par les lecteurs.
+
+| Colonne | Type | Null | Défaut | Commentaire |
+|---|---|---|---|---|
+| `id` | `uuid` | non | `gen_random_uuid()` | PK |
+| `publication_id` | `uuid` | non | | FK → `planning_publication` |
+| `source_note_id` | `uuid` | non | | Identifiant de la note d'origine, **sans FK** (la note peut être supprimée ensuite) |
+| `note_date` | `date` | non | | |
+| `body` | `text` | non | | Même `CHECK (char_length(body) BETWEEN 1 AND 280)` que `day_note` |
+
+- On ne copie que les notes `audience = 'ALL'`, car les notes réservées aux éditeurs n'ont jamais à être lues dans la version publiée. Si la décision L08 q. 18 supprime `audience`, on copie tout.
+- Index `(publication_id)`. `UNIQUE (publication_id, source_note_id)`.
+- `raynox_app` : `SELECT, INSERT` seulement. La purge (12 mois, §7.1) est faite par `raynox_owner`.
+
+**Pourquoi une table plutôt que la colonne `notes_snapshot jsonb` proposée par le Backend ?** Les deux répondent au besoin, et le coût est comparable (une table de 5 colonnes contre une colonne). La table l'emporte sur quatre points :
+1. **Contraintes** : la longueur maximale d'une note reste vérifiée par la base. Dans un document JSON, il faudrait une fonction de validation.
+2. **Purge et anonymisation** : effacer les notes de plus de 12 mois est un simple `DELETE … WHERE note_date < …`. Dans un `jsonb` d'une ligne immuable, il faudrait réécrire chaque document.
+3. **Même modèle que les créneaux** (`shift_published`) : une seule façon de penser « publié », plus facile à apprendre pour le propriétaire.
+4. **Requêtes SQL lisibles** pour le diagnostic, sans opérateurs JSON.
+
 ### 2.14 `business_setting` — paramètres métier
 
 **Rôle.** Les règles de calcul réglables. Une ligne par magasin, avec **une colonne typée par paramètre** plutôt qu'une table « clé / valeur » : chaque paramètre a ainsi son type et son `CHECK`.
@@ -613,12 +684,14 @@ Index `(store_id, note_date)`. Le contenu des notes n'est **jamais** copié dans
 | `break_minutes_per_hour` | `smallint` | non | `3` | `CHECK (BETWEEN 0 AND 15)`. Cahier §3.3. |
 | `min_daily_rest_minutes` | `smallint` | non | `660` | 11 h. `CHECK (BETWEEN 0 AND 1440)`. Seuil d'alerte, non bloquant. |
 | `snap_minutes` | `smallint` | non | `15` | Pas du magnétisme. `CHECK (snap_minutes IN (5,10,15,30))`. DM-5. |
+| `break_rule` | `text` | non | `'PER_DAY_FLOOR'` | **v2.** Méthode de calcul de la pause (`regles-metier.md` R-3.2). `CHECK (break_rule IN ('PER_DAY_FLOOR','PER_SHIFT_FLOOR','PER_DAY_ROUND','PER_FULL_HOUR'))`. La valeur par défaut est l'option A recommandée, **en attendant DM-7**. |
+| `contract_tolerance_minutes` | `smallint` | non | `0` | **v2.** Tolérance de l'écart au contrat avant alerte (`regles-metier.md` R-4.3). `CHECK (contract_tolerance_minutes BETWEEN 0 AND 600)`. |
 | `rules_version` | `integer` | non | `1` | Version des règles de calcul (L01 §8.2, cas de test communs) |
 | `version` | `integer` | non | `0` | Verrouillage optimiste pour l'écran d'administration |
 | `updated_at` | `timestamptz` | non | `now()` | |
 | `updated_by` | `uuid` | oui | | FK → `app_user` |
 
-Chaque modification est journalisée (L05 §6.1). L'arrondi des pauses (DM-7) n'a **pas** de colonne tant qu'il n'est pas décidé.
+Chaque modification est journalisée (L05 §6.1). (v2) Le `rules_snapshot` de chaque publication reprend **tous** ces paramètres, y compris `break_rule` et `contract_tolerance_minutes` : un changement ultérieur ne réécrit pas le passé. Si DM-7 retient une option absente de la liste, il suffira d'une migration qui élargit le `CHECK`.
 
 ### 2.15 Rappel : ce qui n'a **pas** de table
 
@@ -685,6 +758,26 @@ Limite honnête : `raynox_owner`, propriétaire de la table, peut désactiver ce
 
 `raynox_app` : `SELECT` seulement. [Recommandation, à valider par Backend]
 
+### 2.17 bis `api_idempotency` — mémoire des écritures déjà faites (v2)
+
+**Rôle.** Quand le navigateur renvoie une écriture (réseau coupé, réveil du serveur, coupure du proxy à 26 s), le serveur doit reconnaître qu'il l'a **déjà faite** et renvoyer la même réponse, au lieu de la refaire ou de répondre par une erreur incompréhensible. Exemple : la déclaration d'une absence rejouée donnerait sinon 422 `ABSENCE_OVERLAP` (`contrats-api.md` §4.3). Cette table sert aux **créations** : absence, note, salarié, compte, rattachement, contrat, rayon. La sauvegarde et la publication gardent leurs propres mécanismes (`planning_week.last_save_key`, `planning_publication.idempotency_key`), déjà liés à leurs verrous.
+
+| Colonne | Type | Null | Défaut | Commentaire |
+|---|---|---|---|---|
+| `user_id` | `uuid` | non | | FK → `app_user`, PK (1/2). Une clé n'est valable que pour son auteur. |
+| `idempotency_key` | `uuid` | non | | PK (2/2). Clé choisie par le navigateur (en-tête `Idempotency-Key`). Elle s'appelle `key` dans `contrats-api.md` ; je la renomme pour éviter un nom de colonne qui ressemble à un mot SQL. |
+| `endpoint` | `text` | non | | `CHECK (char_length(endpoint) BETWEEN 1 AND 100)`, par exemple `POST /absences` |
+| `request_hash` | `text` | non | | Empreinte SHA-256 du corps normalisé, en hexadécimal : `CHECK (request_hash ~ '^[0-9a-f]{64}$')`. Même clé + autre corps → 422 `IDEMPOTENCY_KEY_REUSED`. |
+| `status_code` | `smallint` | non | | `CHECK (status_code BETWEEN 200 AND 299)` : on ne mémorise que les **succès**, puisque la ligne est écrite dans la même transaction que l'écriture métier |
+| `response_body` | `jsonb` | non | | Réponse à renvoyer à l'identique. `CHECK (pg_column_size(response_body) <= 16384)`. **Jamais de secret** : pour une création de compte, `temporaryPassword` est remplacé par `null` avant l'enregistrement (`contrats-api.md` §4.3). |
+| `created_at` | `timestamptz` | non | `now()` | |
+
+- **Clé primaire `(user_id, idempotency_key)`**. Index `(created_at)` pour la purge.
+- **Même transaction que l'écriture métier** : si l'écriture échoue, la clé n'est pas consommée et un nouvel essai est possible.
+- **Deux envois simultanés de la même clé** : le second `INSERT` attend que le premier se termine (verrou sur la valeur de clé primaire). Si le premier a validé, le second échoue sur la clé primaire ; le serveur relit alors la ligne et renvoie la réponse mémorisée. [Recommandation] `SET LOCAL lock_timeout = '5s'` au début de ces transactions : au-delà, 409 `IDEMPOTENCY_IN_PROGRESS`.
+- **Purge à 24 h**, sans tâche planifiée (Render Free n'en propose pas [Hypothèse]) : l'API exécute, au plus une fois par heure par exemple, `DELETE FROM raynox.api_idempotency WHERE created_at < now() - interval '24 hours'`. `raynox_app` a donc aussi `DELETE` sur **cette** table, qui est technique. Repli : un job GitHub Actions quotidien (§7.1).
+- Sensibilité **S2 à S3** : `response_body` peut contenir des données personnelles (identité, dates d'absence) pendant 24 h au plus. Point signalé à Cyber (§12.1). Exclue des vues `diag`.
+
 ### 2.18 Récapitulatif des tables du MVP
 
 | # | Table | Écrite par `raynox_app` | Remarque |
@@ -706,6 +799,10 @@ Limite honnête : `raynox_owner`, propriétaire de la table, peut désactiver ce
 | 15 | `business_setting` | `SELECT, UPDATE` | |
 | 16 | `audit_event` | `SELECT, INSERT` | **Ajout seul** |
 | 17 | `deployment_marker` | `SELECT` | |
+| 18 | `day_note_published` (**v2**) | `SELECT, INSERT` | **Immuable** |
+| 19 | `api_idempotency` (**v2**) | `SELECT, INSERT, DELETE` | `DELETE` pour la purge à 24 h ; pas d'`UPDATE` |
+| — | `planning_week` (**v2**) | — | Nouvelle colonne `notes_version` |
+| — | Boîte noire allauth (**v2**) | DML | Ajout de `allauth.usersessions` (index des sessions) |
 
 ---
 
@@ -898,9 +995,11 @@ GRANT SELECT, INSERT                 ON raynox.planning_publication TO raynox_ap
 GRANT SELECT, INSERT                 ON raynox.shift_published      TO raynox_app;
 GRANT SELECT, INSERT                 ON raynox.audit_event          TO raynox_app;
 GRANT USAGE                          ON SEQUENCE raynox.audit_event_id_seq TO raynox_app;
+GRANT SELECT, INSERT                 ON raynox.day_note_published   TO raynox_app;   -- v2, immuable
+GRANT SELECT, INSERT, DELETE         ON raynox.api_idempotency      TO raynox_app;   -- v2, DELETE = purge 24 h
 REVOKE UPDATE, DELETE, TRUNCATE      ON raynox.audit_event, raynox.shift_published,
-                                        raynox.planning_publication FROM raynox_app;
--- Tables Django : sessions et tables allauth en DML, django_migrations en lecture.
+                                        raynox.planning_publication, raynox.day_note_published FROM raynox_app;
+-- Tables Django : sessions, usersessions (v2) et tables allauth en DML, django_migrations en lecture.
 GRANT SELECT ON raynox.django_migrations TO raynox_app;
 ```
 
@@ -1002,28 +1101,39 @@ Après le `COMMIT`, l'API recalcule durées, pauses et alertes (y compris entre 
 
 **Conflit (409).** L'API renvoie la version actuelle et le brouillon actuel. Le **client** compare avec l'état qu'il avait chargé pour lister « les modifications de Marc touchent : Théo Bellanger (mar.) » (L08 §5.4). Cela ne demande aucune table d'historique. La politique « Écraser » (DM-10) n'a besoin d'aucun support particulier en base : ce serait une sauvegarde avec la version actuelle.
 
+**Transfert vers un autre rayon (v2, `contrats-api.md` §3.4).** Un « transfert » supprime le créneau du brouillon de R et le **recrée** dans le brouillon de R2, même semaine, avec un **nouvel identifiant** (le rayon d'un créneau est celui de son planning, §4.1). Aucune modification du schéma n'est nécessaire. Les deux lignes `planning_week` sont verrouillées **dans l'ordre de leurs identifiants**, pour éviter un interblocage (*deadlock* : deux transactions qui s'attendent mutuellement), et les deux `draft_version` augmentent. Conséquence acceptée : dans R2, le créneau apparaît comme nouveau, sans lien avec son ancien `source_shift_id`.
+
+**Écriture d'une note de rayon (v2).** Dans une transaction : `INSERT … ON CONFLICT DO NOTHING` sur `planning_week` (rayon, lundi de `note_date`), puis `UPDATE planning_week SET notes_version = notes_version + 1 WHERE …` (verrou), puis l'écriture dans `day_note`, puis l'audit. La réponse renvoie la nouvelle `notes_version`, pour que l'état affiché passe à « modifications non publiées ».
+
 ### 6.2 « Publier »
 
-« Publier » = sauvegarder les modifications en attente (§6.1), **puis** figer, dans **la même transaction**.
+**(v2) La publication est une requête distincte de la sauvegarde** (`contrats-api.md` §3.5, condition C6 de L04). Elle publie **le dernier brouillon sauvegardé, et rien d'autre**. Pour l'utilisateur, il n'y a qu'un bouton : si l'écran contient des modifications non sauvegardées, l'interface appelle d'abord la sauvegarde (§6.1), affiche le récapitulatif à partir de la réponse recalculée par le serveur, puis publie. La v1 faisait les deux dans une seule transaction ; ce n'est plus le cas.
+
+Pourquoi c'est mieux, aussi côté base : chaque transaction est plus courte (deux requêtes bien en dessous des 26 s du proxy) ; le récapitulatif porte sur une version **déjà enregistrée et recalculée** ; chaque étape a sa propre clé d'idempotence. On ne perd aucune garantie : la publication vérifie `expected_draft_version` sous verrou, donc si un autre éditeur a sauvegardé entre les deux requêtes, elle répond 409 et ne publie pas une version que l'utilisateur n'a pas vue.
+
+Entrée : `planning_week` (rayon + semaine), `expected_draft_version`, `pub_key` (clé d'idempotence).
 
 ```sql
 BEGIN;
--- (a) si le client envoie des modifications : étapes 1 et 2 du §6.1 (version vérifiée, verrou pris)
--- (b) sinon : verrouiller et vérifier la version
-SELECT id, draft_version FROM raynox.planning_week
- WHERE id = :id AND draft_version = :expected_version
- FOR UPDATE;                                  -- 0 ligne → 409
+-- 1. Idempotence : cette clé a-t-elle déjà publié ?
+SELECT id, planning_week_id FROM raynox.planning_publication WHERE idempotency_key = :pub_key;
+-- trouvée pour ce planning → ROLLBACK, renvoyer cette publication (200, "replayed")
+-- trouvée pour un autre planning → 422 IDEMPOTENCY_KEY_REUSED
 
--- Idempotence : cette clé a-t-elle déjà publié ?
-SELECT id FROM raynox.planning_publication WHERE idempotency_key = :pub_key;
--- trouvé → ROLLBACK et renvoyer cette publication (double clic, nouvel essai après coupure)
+-- 2. Verrouiller et vérifier la version
+SELECT id, draft_version, notes_version FROM raynox.planning_week
+ WHERE department_id = :rayon AND week_start = :lundi
+ FOR UPDATE;
+-- aucune ligne → 422 NOTHING_TO_PUBLISH ; draft_version <> :expected_draft_version → 409 VERSION_CONFLICT
 
--- Rien à publier ? (dernière publication = version actuelle) → renvoyer la publication existante
+-- 3. Rien de nouveau ? (dernière publication : mêmes draft_version ET notes_version)
+--    → renvoyer la publication existante (200, "alreadyPublished"), sans rien créer
 
+-- 4. Figer
 INSERT INTO raynox.planning_publication
-  (planning_week_id, publication_number, source_draft_version, published_by,
+  (planning_week_id, publication_number, source_draft_version, source_notes_version, published_by,
    idempotency_key, rules_snapshot, shift_count, total_worked_minutes)
-SELECT :id, COALESCE(max(publication_number), 0) + 1, :draft_version, :user,
+SELECT :id, COALESCE(max(publication_number), 0) + 1, :draft_version, :notes_version, :user,
        :pub_key, :rules_json, :n, :total
 FROM raynox.planning_publication WHERE planning_week_id = :id
 RETURNING id;
@@ -1035,12 +1145,20 @@ SELECT :publication_id, d.id, d.employee_id, d.work_date,
        d.start_time, d.end_time, d.ends_next_day, :worked_minutes_calculees_par_python
 FROM raynox.shift_draft d WHERE d.planning_week_id = :id;
 
+INSERT INTO raynox.day_note_published (publication_id, source_note_id, note_date, body)   -- v2
+SELECT :publication_id, n.id, n.note_date, n.body
+FROM raynox.day_note n
+WHERE n.department_id = :rayon AND n.audience = 'ALL'
+  AND n.note_date BETWEEN :lundi AND :lundi + 6;
+
 INSERT INTO raynox.audit_event (actor_user_id, event_type, target_type, target_id, outcome, details)
 VALUES (:user, 'PLANNING.PUBLISH', 'planning_week', :id, 'SUCCESS',
-        jsonb_build_object('publication_number', :n, 'draft_version', :draft_version));
+        jsonb_build_object('publication_number', :n, 'draft_version', :draft_version,
+                           'notes_version', :notes_version));
 COMMIT;
 ```
 
+- Une publication peut être déclenchée **seulement par un changement de notes** (même `draft_version`, `notes_version` plus grand) : c'est voulu.
 - Les salariés voient la nouvelle version **à l'instant du `COMMIT`**, et jamais une version à moitié copiée.
 - Le **brouillon reste en place** après publication : c'est lui qu'on continue de modifier (D-009).
 - `worked_minutes` est calculé par Python **avant** l'insertion (une valeur par créneau). Le `SELECT … FROM shift_draft` ci-dessus est simplifié.
@@ -1094,7 +1212,9 @@ COMMIT;
 | `employment_contract` | Durée du contrat + délai à fixer [Juriste] | | Anonymisation |
 | `audit_event` | **12 mois** glissants | L05 §6.3 (recommandation CNIL : 6 mois à 1 an) | Script quotidien ou mensuel |
 | `day_note` | 12 mois [Hypothèse] | Contexte opérationnel seulement | Script |
-| Sessions (`django_session`) | Expiration de la session | Nettoyage par la commande Django `clearsessions` | Tâche planifiée |
+| `day_note_published` (v2) | Même durée que `day_note` (12 mois) [Hypothèse] | Une note publiée ne doit pas survivre à sa source | Même script de purge, avec `raynox_owner` |
+| `api_idempotency` (v2) | **24 h** | Ne sert qu'aux réessais immédiats | Purge par l'API (`DELETE` sur les lignes de plus de 24 h, §2.17 bis) |
+| Sessions (`django_session`, `usersessions`) | Expiration de la session | Nettoyage par la commande Django `clearsessions` | Tâche planifiée (GitHub Actions) ou purge par l'API [à fixer par Backend] |
 | Sauvegardes | 30 jours (L02 §5.2) | Une donnée purgée subsiste dans les sauvegardes jusqu'à leur expiration (à inscrire au registre) | Rétention GitHub |
 
 Les purges sont des **scripts SQL relus**, testés d'abord en préproduction, lancés par un job manuel ou planifié avec `raynox_owner`, **après** une sauvegarde. Ils suppriment les enfants avant les parents (pas de `CASCADE`, §2.0). Chaque purge écrit un événement d'audit (nombre de lignes, jamais leur contenu).
@@ -1157,12 +1277,13 @@ La stratégie complète sera rédigée avec Cyber (`strategie-protection-donnees
 | Absences en demi-journée | Non décidé | Ajout de colonnes `start_half` / `end_half` |
 | Types d'absence configurables (table `absence_type`) | D-012 fixe deux catégories | `CHECK` élargissable |
 | Type de contrat, contrats modulés | Non demandé ; minimisation | Colonne à ajouter |
-| Règle d'arrondi des pauses, exceptions au repos de 11 h | DM-7, cahier §3.9 non décidés | Nouvelles colonnes dans `business_setting` + `rules_version` |
+| Exceptions au repos de 11 h | Cahier §3.9 non décidé | Nouvelles colonnes dans `business_setting` + `rules_version`. (v2) La règle de pause (`break_rule`) et la tolérance d'écart au contrat sont maintenant **dans** le MVP, avec des valeurs par défaut (§2.14). |
 | Historique des paramètres (`business_setting_history`) | `rules_snapshot` de chaque publication suffit au MVP | — |
 | Modèles de journées, charge selon livraisons, import Excel | Différés (cahier §4) | — |
 | File d'envoi de notifications (`outbox`) | Pas d'e-mail à 0 € (L01 §14) | — |
 | Tâches d'export PDF/Excel (`export_job`) | Différé | Un export lit `v_current_published_shift` |
-| Table générique d'idempotence | `last_save_key` et `idempotency_key` suffisent | — |
+| ~~Table générique d'idempotence~~ | **(v2) Retirée de cette liste** : `api_idempotency` entre dans le MVP (§2.17 bis, §11) | — |
+| Copie des absences dans la publication (`absence_published`) | Utile seulement si le propriétaire veut que les absences suivent strictement D-009 (L04 Q-09, §10.1) | Même modèle que `day_note_published` |
 | Dépublication | Non demandée | Une colonne `withdrawn_at` sur `planning_publication` |
 | RLS | §5.3 | — |
 | Second SUPER_ADMIN / compte de secours | DS-6 ouvert | Suppression de l'index unique |
@@ -1184,6 +1305,8 @@ La stratégie complète sera rédigée avec Cyber (`strategie-protection-donnees
 8. **Duplication** : copier le brouillon de la semaine source (recommandé) ? Que faire si la semaine cible n'est pas vide ?
 9. **Notes** : visibles des seuls éditeurs, ou de tous ceux qui ont accès au rayon ?
 10. **Durées de conservation** (§7.1) : à faire valider par un juriste ou un DPO avant toute donnée réelle.
+11. (v2) **Notes du magasin** (écrites par le SUPER_ADMIN pour tous les rayons) : visibles tout de suite (recommandé), ou seulement quand chaque rayon republie ?
+12. (v2) **Absences et D-009** (L04 Q-09) : L04 propose qu'une absence ne devienne visible des lecteurs qu'à la publication de la semaine, mais le schéma ne versionne pas les absences. Avec le schéma actuel, le filtre « semaines publiées » de `contrats-api.md` rend visible tout de suite une absence ajoutée **après** la publication. Si tu veux une application stricte de D-009, il faut ajouter `absence_published` (§9) : c'est faisable, mais cela ajoute une table.
 
 ### 10.2 Pour Backend (Agent 3)
 
@@ -1232,6 +1355,8 @@ La stratégie complète sera rédigée avec Cyber (`strategie-protection-donnees
 | Déclencheur d'ajout seul sur l'audit | Non | **Oui** |
 | Vues `v_current_published_shift` et `diag.*` | Modèles `managed = False` pour la lecture | **Oui** (création) |
 | Données initiales (le magasin, les paramètres) | Migration de données | — |
+| (v2) `api_idempotency`, `day_note_published`, `notes_version`, `must_change_password`, `break_rule`, `contract_tolerance_minutes` | Oui (modèles et `CheckConstraint`) | `GRANT` seulement |
+| (v2) `allauth.usersessions` | Application à ajouter à `INSTALLED_APPS` ; ses migrations créent sa table | `GRANT` DML pour `raynox_app` |
 
 Règle : chaque migration est relue en SQL (`sqlmigrate`) et appliquée par `raynox_owner` (L01 §5.2).
 
@@ -1246,3 +1371,59 @@ Toutes consultées le **2026-10-22** :
 - Django 5.2, champs (`on_delete` émulé, `GeneratedField`) : https://docs.djangoproject.com/en/5.2/ref/models/fields/
 - Django 5.2, `ExclusionConstraint` : https://docs.djangoproject.com/en/5.2/ref/contrib/postgres/constraints/
 - Python, `datetime` (soustraction de datetimes avec fuseau) : https://docs.python.org/3/library/datetime.html
+
+Ajoutées en v2, consultées le **2026-10-23** :
+- allauth, User Sessions (introduction) : https://docs.allauth.org/en/latest/usersessions/introduction.html
+- allauth, User Sessions (configuration, `USERSESSIONS_TRACK_ACTIVITY`) : https://docs.allauth.org/en/latest/usersessions/configuration.html
+
+---
+
+## 11. v2 : décisions sur les écarts relevés par le Backend
+
+Sources : `contrats-api.md` §2.2, §3.5, §3.8b, §4.3, §7.1 ; `regles-metier.md` R-3.2, R-4.3 ; `rapports/etape2b-backend.md` §7.
+
+| # | Point relevé | Décision | Justification | Où |
+|---|---|---|---|---|
+| E-1 | Table **`api_idempotency`** nécessaire (le §9 de la v1 l'écartait) | **Acceptée** | Mon argument de la v1 ne valait que pour la sauvegarde et la publication, qui ont leurs propres clés. Pour les **créations** (absence surtout), un réessai après une coupure du proxy donnerait 422 `ABSENCE_OVERLAP` : l'utilisateur croirait à un échec alors que l'écriture a réussi. Le besoin est réel, et le coût est d'une petite table purgée à 24 h. Précisions BDD : PK `(user_id, idempotency_key)` ; seuls les succès sont mémorisés ; taille de réponse plafonnée ; `DELETE` limité à cette table ; pas d'`UPDATE`. | §2.17 bis, §5.2, §7.1 |
+| E-2 | Colonne **`app_user.must_change_password`** | **Acceptée** | C'est une conséquence directe de D-019 : la réinitialisation se fait par le SUPER_ADMIN avec un mot de passe temporaire, qu'il faut forcer à changer. Un booléen suffit. | §2.4 |
+| E-3 | Colonne **`planning_publication.notes_snapshot jsonb`** | **Besoin accepté, forme refusée** : table `day_note_published` + compteur `planning_week.notes_version` | La copie des notes à la publication est nécessaire (L04 N-02 / N-03, D-009). Une table immuable garde la contrainte de longueur, rend la purge et l'anonymisation simples, et suit le modèle de `shift_published`. **Le compteur `notes_version` comble un trou** que la proposition du Backend laissait ouvert : sans lui, une note modifiée après publication ne pouvait jamais être republiée (« déjà publié », puisque `draft_version` n'avait pas changé). | §2.9, §2.10.3, §2.13, §6.1, §6.2 |
+| E-4 | **Index des sessions par utilisateur** | **Accepté**, via **`allauth.usersessions`** (repli : `user_session_index`) | `django_session` ne permet pas de retrouver les sessions d'un utilisateur. Or il faut pouvoir **toutes** les révoquer (désactivation, réinitialisation, MFA ; T-19, L05 §4.6). La bibliothèque déjà retenue le fait, sans code de sécurité maison. Je recommande de laisser `USERSESSIONS_TRACK_ACTIVITY` à `False` (moins d'IP stockées). | §2.5 |
+| E-5 | Les notes « publiées » ne sont **pas versionnées** | **Accepté** (c'était un défaut de la v1) | Traité par E-3 pour les notes de rayon. **Exception proposée** : les notes du magasin (SUPER_ADMIN) restent non versionnées, à confirmer par le propriétaire (§10.1, q. 11). | §2.13 |
+| E-6 | **Publication = requête distincte** de la sauvegarde | **Accepté** ; le §6.2 est réécrit | C'est conforme à L04 C6 (« publie la dernière version sauvegardée »). Les transactions sont plus courtes face à la limite de 26 s, et le récapitulatif porte sur une version enregistrée. La vérification de `expected_draft_version` sous verrou empêche de publier une version que l'utilisateur n'a pas vue. Ma v1 suivait L08 §15.3 (une seule transaction) : ce changement est un **écart assumé avec L08**, sans effet visible pour l'utilisateur (un seul bouton). | §6.2 |
+| E-7 | `business_setting.break_rule` et `contract_tolerance_minutes` (facultatif selon DM-7 / DM-8) | **Accepté** | Le coût est de deux colonnes avec `CHECK`. Les valeurs par défaut reprennent les recommandations de `regles-metier.md`. Elles entrent dans `rules_snapshot`, ce qui protège les publications passées d'un changement ultérieur. DM-7 reste une décision du propriétaire. | §2.14 |
+| E-8 | Opération **`transfer`** (changer le rayon d'un créneau) | **Aucun changement de schéma** | Un transfert = une suppression + une création dans l'autre planning. Seul l'ordre des verrous est à respecter (Backend). | §6.1 |
+| E-9 | Absences visibles en Lecture « pour les semaines publiées » (L04 C10 / Q-09) | **Non tranché ; question transmise au propriétaire** | Le schéma ne versionne pas les absences. Une version stricte demanderait `absence_published`, que je ne crée pas tant que la décision n'est pas prise (règle « ne pas créer de table si une décision reste ouverte »). | §9, §10.1 q. 12 |
+
+Bilan : **19 tables** métier et techniques (17 + `day_note_published` + `api_idempotency`), plus la table de `allauth.usersessions` dans la boîte noire.
+
+---
+
+## 12. v2 : points à signaler à la Cybersécurité et au Backend
+
+### 12.1 Pour la Cybersécurité (Agent 5)
+
+1. **`api_idempotency.response_body`** conserve, pendant 24 h, des réponses qui peuvent contenir des données personnelles (identité, dates d'absence). Elle ne doit **jamais** contenir de secret : le mot de passe temporaire est remplacé par `null`. À valider : la durée de 24 h, l'exclusion de toute vue `diag`, et un test qui vérifie qu'aucun `temporaryPassword` n'est jamais stocké.
+2. **`allauth.usersessions`** stocke l'**adresse IP** et le **navigateur** de chaque session (donnée S3). Je recommande `USERSESSIONS_TRACK_ACTIVITY = False`. Sa durée de conservation doit suivre celle des sessions. Ce point est à rapprocher de la décision sur l'IP tronquée dans l'audit (§10.3 q. 4).
+3. **`must_change_password`** : le blocage de toutes les routes, sauf le changement de mot de passe et la déconnexion, doit être fait **côté serveur** et testé (L04, T-07 / T-24).
+4. **`day_note_published`** : il y a désormais deux copies du texte des notes. La purge à 12 mois et l'anonymisation doivent traiter les deux tables. Toujours en texte brut (T-11).
+5. **`raynox_app` reçoit `DELETE` sur `api_idempotency`** : c'est un nouvel écart à la règle « pas de suppression par l'application », limité à une table technique. Il faut l'ajouter au test CI des droits (§5.2).
+6. Inchangés depuis la v1 : RLS (désaccord, §5.3), vues `diag`, déclencheurs d'audit sur les droits (§10.3).
+
+### 12.2 Pour le Backend (Agent 3)
+
+1. **Nom de colonne** : `idempotency_key` au lieu de `key` dans `api_idempotency` ; `status_code` limité aux succès (2xx). Ajuster `contrats-api.md` §4.3.
+2. **`notes_version`** :
+   - toute écriture d'une note de rayon augmente ce compteur, sous verrou de la ligne `planning_week` (§6.1) ;
+   - la réponse renvoie la nouvelle valeur ;
+   - « déjà publié » exige l'égalité **des deux** versions (§6.2, étape 3) ;
+   - l'état `PUBLISHED_WITH_CHANGES` de `contrats-api.md` §3.3.2 doit aussi tenir compte des notes.
+3. **Notes publiées** : remplacer `notes_snapshot` par la lecture de `day_note_published` dans `contrats-api.md` §3.5 (étape 5) et §3.8b. Pour les lecteurs, lire `day_note_published` de la dernière publication ; pour les éditeurs, lire `day_note`.
+4. **`audience`** : la base garde le défaut `'EDITORS'` (le plus restrictif) ; l'API envoie toujours la valeur explicitement. Seules les notes `ALL` sont copiées à la publication.
+5. **`api_idempotency`** :
+   - l'insérer dans la **même** transaction que l'écriture métier ;
+   - `SET LOCAL lock_timeout = '5s'` → 409 `IDEMPOTENCY_IN_PROGRESS` ;
+   - en cas de violation de clé primaire, relire la ligne et renvoyer la réponse mémorisée ;
+   - purger sans tâche planifiée Render (§2.17 bis).
+6. **Sessions** : confirmer à l'installation que `allauth.usersessions` fonctionne en mode headless. Sinon, appliquer le repli `user_session_index`. Vérifier aussi l'invalidation automatique des sessions après désactivation ou changement de mot de passe (§2.5, défense en profondeur).
+7. **Publication en deux requêtes** : le §6.2 reprend l'ordre de `contrats-api.md` §3.5 ; seule l'insertion dans `day_note_published` est nouvelle.
+8. **`break_rule`** : valeurs autorisées par le `CHECK` (`PER_DAY_FLOOR`, `PER_SHIFT_FLOOR`, `PER_DAY_ROUND`, `PER_FULL_HOUR`), à aligner sur les options A à D de `regles-metier.md` R-3.2. L'option E (par semaine) est écartée par la règle elle-même. Inclure `break_rule` et `contract_tolerance_minutes` dans `rules_snapshot`.

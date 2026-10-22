@@ -4,7 +4,7 @@
 |---|---|
 | Responsable | Agent 5 — Cybersécurité |
 | Relecteurs | Backend (Agent 3), BDD (Agent 4), QA (Agent 6) |
-| Version | 1 — étape 2a (2026-10-22) |
+| Version | 1.1 — étape 3 (2026-10-23) : aperçu stocké dans la session (C9, §1.4, §5.2, AV-04, AV-09 à AV-11), C10 confirmée et précisée, Q-09. Version 1 : étape 2a (2026-10-22) |
 | Décisions intégrées | D-009, D-010, D-011, D-012, D-013, D-014, D-015 (voir `00-cadrage.md` §6) ; stack **proposée** de L01 v2 (Django + Django Ninja derrière un proxy Netlify signé), non encore validée |
 | Statut | Proposition. Les cases marquées **[Décision à prendre par le propriétaire]** ou **[Hypothèse]** sont à confirmer. |
 
@@ -51,6 +51,8 @@ Un utilisateur **lié à une fiche salarié** est le « salarié concerné » po
 ### 1.4 Le mode aperçu « Voir en tant que… »
 
 C'est le SUPER_ADMIN qui regarde l'application **avec les droits de lecture** d'un utilisateur cible. La session reste celle du SUPER_ADMIN. Le serveur calcule les lectures comme si c'était la cible et **refuse toute écriture** (voir L05, T-05).
+
+**v1.1 (étape 3)** : l'aperçu est un **état stocké dans la session serveur** du SUPER_ADMIN, démarré par `POST /api/v1/admin/preview` et terminé par `DELETE` ou après 30 min (`contrats-api.md` §3.10). Ce n'est pas un paramètre ajouté à chaque requête. Validé par Cyber : `strategie-protection-donnees.md` §11 bis.1.
 
 ### 1.5 À qui appartient une ressource (rattachement à un rayon)
 
@@ -221,8 +223,8 @@ Chaque export est journalisé (L05 §6). Un export n'ajoute aucune donnée que l
 | **C6** | La publication porte sur **la dernière version sauvegardée** du brouillon, avec numéro de version (409 si un autre éditeur a sauvegardé entre-temps). Elle est **idempotente** : un double clic ne crée pas deux publications. Elle est journalisée. Les salariés ne voient le changement qu'après cette action (D-009). |
 | **C7** | Source et destination dans le **même rayon** R. La destination est un **brouillon** : dupliquer ne publie jamais. Les créneaux de salariés désactivés ne sont pas copiés ; les renforts copiés sont revérifiés (C3). |
 | **C8** | Dans le MVP, un salarié **ne déclare pas** lui-même ses absences ni ses congés (cahier des charges §3.7 : action réservée aux responsables autorisés). Une demande de congés en libre-service est une évolution future, à repasser en revue Cyber. |
-| **C9** | **Aperçu** : réservé au SUPER_ADMIN ; la cible est un utilisateur **actif**, **différent** de lui-même et **non SUPER_ADMIN**. Le serveur répond **exactement** ce que la cible recevrait : mêmes droits, publié seulement si la cible n'a pas Édition, mêmes champs masqués. Toute écriture, y compris sur le propre compte du SUPER_ADMIN, est refusée (`403 PREVIEW_READ_ONLY`). L'aperçu expire au bout de 30 min (**[Recommandation]**). Début et fin sont journalisés. |
-| **C10** | Avec Lecture sur R, l'utilisateur voit la **catégorie** (« Absent » ou « Congés ») et les dates des absences des salariés rattachés à R, **pour les semaines publiées** (**[Recommandation]**, à confirmer par le propriétaire). Il ne voit ni l'auteur de la saisie ni les absences futures hors semaines publiées. |
+| **C9** | **Aperçu** (état stocké dans la session serveur du SUPER_ADMIN, v1.1) : réservé au SUPER_ADMIN ; refusé si un aperçu est déjà actif ; effacé à toute nouvelle connexion ou réauthentification ; la cible est un utilisateur **actif**, **différent** de lui-même et **non SUPER_ADMIN**. Le serveur répond **exactement** ce que la cible recevrait : mêmes droits, publié seulement si la cible n'a pas Édition, mêmes champs masqués. Toute écriture, y compris sur le propre compte du SUPER_ADMIN, est refusée (`403 PREVIEW_READ_ONLY`). L'aperçu expire au bout de 30 min (**[Recommandation]**). Début et fin sont journalisés. |
+| **C10** | (v1.1, confirmée par Cyber à l'étape 3) Avec Lecture sur R, l'utilisateur voit la **catégorie** (« Absent » ou « Congés ») et les dates des absences des salariés rattachés à R, **pour les semaines dont au moins une version a été publiée**, **dès leur enregistrement**, y compris quand l'absence a été ajoutée après la dernière publication (l'absence est un fait non versionné : D-009 ne vise que les créneaux). Il ne voit ni l'auteur de la saisie, ni les absences des semaines jamais publiées. **[Décision à prendre par le propriétaire]** s'il préfère l'inverse (voir `strategie-protection-donnees.md` §11 bis.2). |
 | **C11** | Le SUPER_ADMIN ne peut **ni se désactiver lui-même, ni réinitialiser son propre MFA par l'application** : cela éviterait de se retrouver enfermé dehors. La récupération de son propre compte passe par la procédure « break-glass » (L05 §4.9). |
 | **C12** | Toute modification de droit **révoque ou rafraîchit immédiatement** les droits de l'utilisateur visé : ils sont relus en base à chaque requête (L05, T-06). Elle est journalisée avec l'ancienne et la nouvelle valeur. |
 | **C13** | Export du planning publié avec Lecture : **[Décision à prendre par le propriétaire]**. Recommandation : Non dans un premier temps, car la consultation à l'écran suffit et un fichier exporté échappe à tout contrôle. |
@@ -316,13 +318,17 @@ FONCTION authorize(requête, action, ressource_demandée) -> Décision
        ET action ∉ {ENROLER_MFA, VERIFIER_MFA, SE_DECONNECTER}
                                                      → REFUSER 403 MFA_REQUIRED
 
-  # 1. Mode aperçu « Voir en tant que… »
-  SI la requête demande un aperçu (paramètre view_as) :
-       SI user.role ≠ SUPER_ADMIN                    → journaliser ; REFUSER 403 FORBIDDEN
-       cible ← relire en base l'utilisateur view_as
+  # 1. Mode aperçu « Voir en tant que… » (v1.1 : état stocké dans la session serveur)
+  SI la session contient un aperçu actif :
+       SI user.role ≠ SUPER_ADMIN                    → effacer l'aperçu ; journaliser ; traiter sans aperçu
+       SI maintenant > aperçu.expire_le (absolu, 30 min après le début)
+                                                     → effacer l'aperçu ; journaliser PREVIEW.END (EXPIRED)
+                                                       (une ÉCRITURE reçoit quand même 403 PREVIEW_READ_ONLY, details.previewEnded)
+       cible ← relire en base l'utilisateur aperçu.cible
        SI cible inexistante, inactive, = user, ou SUPER_ADMIN
                                                      → REFUSER 403 PREVIEW_TARGET_INVALID
-       SI action est une ÉCRITURE                    → journaliser ; REFUSER 403 PREVIEW_READ_ONLY
+       SI action est une ÉCRITURE ET action ∉ {QUITTER_APERCU, SE_DECONNECTER}
+                                                     → journaliser ; REFUSER 403 PREVIEW_READ_ONLY
        SI action ∈ ACTIONS_RESERVEES_SA              → REFUSER 403 (la cible ne les a pas)
        sujet ← cible            # les lectures sont évaluées avec les droits de la cible
   SINON
@@ -412,6 +418,9 @@ Chaque test appelle **directement l'API**, sans passer par l'interface, et véri
 | AT-04 | Requête d'écriture sans jeton CSRF, ou avec un `Origin` étranger ou `null` | 403, rien n'est modifié |
 | AT-05 | Déconnexion en `GET` | Refusée (405 ou 403) ; la session reste valide jusqu'à une déconnexion POST |
 | AT-06 | Inscription publique | Route inexistante ou 403 |
+| AT-07 | Compte avec `must_change_password` (mot de passe temporaire) appelle une route de données | 403 ; seules les routes de changement de mot de passe, `/me` et la déconnexion répondent |
+| AT-08 | Rejeu d'une création avec la même `Idempotency-Key` **après** un retrait de droits | Le contrôle d'autorisation passe **avant** la réponse mémorisée : 403 / 404, pas de réponse mémorisée renvoyée |
+| AT-09 | Création de compte, puis lecture directe de `api_idempotency` en base (test d'intégration) | Aucun `temporaryPassword` (champ `null`), aucun secret |
 
 ### 6.2 Plannings, brouillons, publication
 
@@ -481,11 +490,14 @@ Chaque test appelle **directement l'API**, sans passer par l'interface, et véri
 | AV-01 | SA en aperçu de L1 lit R1 | Même corps de réponse que L1 lui-même : publié seulement, mêmes champs |
 | AV-02 | SA en aperçu de L1 lit R2 | 403 (comme L1) |
 | AV-03 | SA en aperçu de L1 envoie une écriture quelconque (créneau, publication, absence, paramètre, son propre mot de passe) | 403 `PREVIEW_READ_ONLY` ; rien n'est modifié |
-| AV-04 | E1 (non SA) ajoute le paramètre d'aperçu | 403 ; tentative journalisée |
+| AV-04 | E1 (non SA) appelle `POST /admin/preview` | 403 ; tentative journalisée |
 | AV-05 | SA en aperçu d'un compte désactivé, de lui-même ou d'un autre SUPER_ADMIN | 403 `PREVIEW_TARGET_INVALID` |
 | AV-06 | Journal d'audit après un aperçu | Début et fin présents ; auteur = SA, cible = L1 |
 | AV-07 | Pendant l'aperçu, le cookie de session est inchangé ; aucun cookie ni jeton au nom de L1 n'est émis | Vérifié sur les en-têtes `Set-Cookie` |
 | AV-08 | Aperçu au-delà de la durée maximale | Le serveur sort de l'aperçu |
+| AV-09 | Pendant l'aperçu, une écriture envoyée depuis un **autre onglet**, ou par `curl` avec le même cookie | 403 `PREVIEW_READ_ONLY` |
+| AV-10 | Le SA se reconnecte (ou se réauthentifie) pendant un aperçu | Plus d'aperçu actif après la connexion |
+| AV-11 | SA en aperçu dont le rôle SUPER_ADMIN est retiré ou le compte désactivé (par un script) | L'aperçu s'arrête à la requête suivante |
 
 ### 6.7 Fuites indirectes
 
@@ -510,4 +522,4 @@ Chaque test appelle **directement l'API**, sans passer par l'interface, et véri
 | Q-06 | E-09 : export de ses propres données en libre-service ? | Sur demande au SUPER_ADMIN dans le MVP | Propriétaire (+ juriste) |
 | Q-07 | Lecture voit-il un brouillon ? Faut-il un niveau « Lecture du brouillon » (manager en formation) ? | Non dans le MVP (D-015 ne prévoit que trois niveaux) | Propriétaire |
 | Q-08 | Faut-il une **validation à deux personnes** pour la publication ? | Non : D-015 dit qu'Édition inclut la publication. Le risque est compensé par la journalisation (L05 T-27) | Décidé (D-015) |
-| Q-09 | Absences déclarées hors semaines publiées : visibles en Lecture tout de suite, ou à la publication ? | À la publication de la semaine (cohérent avec D-009) ; à aligner avec Backend et BDD | Propriétaire, Backend, BDD |
+| Q-09 | Absences ajoutées après la publication : visibles en Lecture tout de suite, ou à la republication ? | **v1.1** : tout de suite, pour les semaines déjà publiées (C10 confirmée). La recommandation v1 « à la publication » est retirée : `strategie-protection-donnees.md` §11 bis.2 | Propriétaire |

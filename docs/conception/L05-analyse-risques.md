@@ -15,6 +15,7 @@
 |---|---|---|---|
 | 1 | 2026-10-22 | 1 | Analyse indépendante de la stack : actifs, acteurs, 26 menaces STRIDE, exigences d'authentification, rôles PostgreSQL, traçabilité, RGPD, RB-01 à RB-16, checklist v1. |
 | 2 | 2026-10-22 | 2a | **D-012** : plus de motif médical, T-04 réduit au risque résiduel (§1.2, T-04). **D-015** : droits par personne et par rayon, élévation de privilèges revue (T-06, nouvelle T-27). **D-008** : réévaluation des risques bloquants à 0 € (§8.2). **Stack proposée** (L01 v2) : proxy Netlify signé, cookies et CSRF derrière le proxy, Render Free, Neon Free, sauvegardes GitHub Actions (nouvelles T-28 à T-30, §4, §5, §8.3, §9, §10). SameSite tranché (`Strict`, voir L04 §4.2). RB-17 et RB-18 ajoutés. |
+| 2.1 | 2026-10-23 | 3 | T-05 point 1 : aperçu stocké dans la session serveur (validation de la proposition du Backend). Renvoi vers `strategie-protection-donnees.md` pour les sauvegardes, la restauration, les durées de conservation, la réponse à incident et les tables ajoutées par L03 v2 (`api_idempotency`, `allauth.usersessions`, `day_note_published`). |
 
 > **Comment lire ce document.** Chaque affirmation est marquée :
 > **[Vérifié]** (source consultée, lien et date donnés), **[Hypothèse]** (supposition à confirmer), **[Recommandation]** (ce que l'Agent 5 propose), **[Décision à prendre par le propriétaire]**, **[Non vérifié]** (fait externe non contrôlé), **[Juriste/DPO]** (question juridique qui ne relève pas de l'Agent 5).
@@ -237,7 +238,7 @@ On complète avec le référentiel **OWASP Top 10** (liste des dix familles de f
 - **Impact.** Élevé (actions non attribuables, contournement des droits, traces faussées).
 - **Probabilité.** Moyenne.
 - **Prévention [Recommandation — exigences non négociables].**
-  1. **La session reste celle du SUPER_ADMIN.** Aucun jeton ou cookie au nom de l'utilisateur cible n'est créé. L'identifiant de l'utilisateur cible est un **paramètre de lecture** traité par le serveur.
+  1. **La session reste celle du SUPER_ADMIN.** Aucun jeton ou cookie au nom de l'utilisateur cible n'est créé. ~~L'identifiant de l'utilisateur cible est un paramètre de lecture traité par le serveur.~~ **v2.1** : l'aperçu est un **état stocké dans la session serveur** du SUPER_ADMIN, avec une expiration **absolue** de 30 min, comme le propose le Backend (`contrats-api.md` §3.10). C'est plus sûr qu'un paramètre : une requête qui l'« oublierait » ne peut pas écrire au nom du SUPER_ADMIN. Conditions : `strategie-protection-donnees.md` §11 bis.1.
   2. Le serveur vérifie à **chaque requête** que l'appelant est SUPER_ADMIN avant d'accepter le paramètre « voir en tant que » ; pour tout autre rôle, le paramètre est **refusé** (403) et journalisé.
   3. En mode aperçu, **toute requête d'écriture est refusée côté serveur** (méthodes POST/PUT/PATCH/DELETE → 403 avec code d'erreur explicite, par ex. `PREVIEW_READ_ONLY`), quelle que soit l'interface.
   4. Le serveur calcule les données « comme si » il s'agissait de l'utilisateur cible (même filtrage : publié seulement, rayon, champs masqués) — c'est l'intérêt de la fonction : vérifier ce que voit réellement la personne.

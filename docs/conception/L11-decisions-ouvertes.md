@@ -1,78 +1,64 @@
 # L11 — Décisions ouvertes
 
 Responsable : **Agent 0 — Orchestrateur**. Relecteurs : tous les agents.
-Version 1 — fin de l'étape 1 (2026-10-22).
 
-Chaque décision indique la recommandation des agents, qui la porte, et si elle **bloque l'étape 2** (schéma de base de données, contrats API, matrice des autorisations). Les décisions non bloquantes peuvent attendre : les agents travailleront avec l'hypothèse indiquée, clairement marquée.
+| Version | Date | Changement |
+|---|---|---|
+| 1 | 2026-10-22 | Fin de l'étape 1 |
+| 2 | 2026-10-23 | Fin de l'étape 2 : décisions D-007 à D-021 intégrées ; questions des agents BDD, Cyber, Backend et UI/UX regroupées et reformulées en langage simple |
 
-## Vérifications de l'orchestrateur
+Les décisions déjà prises sont dans `00-cadrage.md` §6 (D-001 à D-021). Ce document ne liste que ce qui reste ouvert.
 
-J'ai revérifié moi-même deux faits qui pèsent sur le budget, sur les pages officielles, le 2026-10-22 :
-- **Netlify** : le choix de la région des fonctions est « disponible sur tous les forfaits Pro et Enterprise ». Région par défaut : Ohio (États-Unis). Source : [docs.netlify.com — Optional configuration for functions](https://docs.netlify.com/build/functions/optional-configuration/).
-- **Supabase** : les sauvegardes automatiques ne sont pas incluses dans le forfait gratuit. Le forfait Pro (à partir de 25 $/mois) inclut 7 jours de sauvegardes quotidiennes, et les projets gratuits se mettent en pause après une semaine d'inactivité. Sources : [supabase.com/docs/pricing](https://supabase.com/docs/pricing), [supabase.com/pricing](https://supabase.com/pricing).
+## A. Questions pour le propriétaire (fonctionnement du magasin)
 
-## Décisions prises depuis la version 1 (voir `00-cadrage.md` §6)
+Chaque question a une recommandation. Répondre « d'accord » valide la recommandation.
 
-- **D-007** Backend en Python, PHP exclu → DT-2 tranchée.
-- **D-008** Budget de 0 € → DT-4 tranchée (aucun forfait payant) ; DT-1 à réétudier par l'Architecte dans les forfaits gratuits.
-- **D-009** Modifications après publication invisibles jusqu'à la republication → DM-2 tranchée.
-- **D-010 / D-011** Renforts libres entre rayons ; changement de rayon pour une période fixe → DM-3 partiellement tranchée.
-- **D-012** Aucun motif médical stocké ; « Absent » et « Congés » affichés séparément → DS-1 tranchée. Conséquence : la menace T-04 de L05 disparaît en grande partie, il n'y a plus de donnée de santé.
-
-Questions encore ouvertes ici : **DM-1** (publication par rayon ou pour tout le magasin) et le détail de DM-3 (qui peut placer un renfort).
-
-## A. Décisions qui bloquent l'étape 2 (état de la version 1)
-
-| # | Question | Recommandation | Porté par |
+| # | Question, avec un exemple | Recommandation | Posée par |
 |---|---|---|---|
-| **DT-1** | Quelle base de données ? | **Option B′** : Supabase en région Paris, joint **uniquement par les fonctions serveur**. L'API de données est désactivée et les fonctions se connectent avec un rôle limité. Alternative crédible : Neon direct. Netlify Database est écartée pour la production en l'état : région non documentée, et les previews reçoivent une copie des données de production. | Architecte (L02), validé sur le fond par Cyber (L05) |
-| **DT-2** | Backend en TypeScript ? | **Oui.** Python n'est pas pris en charge par Netlify Functions (seuls TS, JS et Go le sont). Python reste utile pour les scripts d'administration et pour ton apprentissage du SQL. | Architecte |
-| **DT-3** | Outil d'authentification ? | **Désaccord à arbitrer à l'étape 2.** L'Architecte propose Better Auth (bibliothèque dans nos fonctions, sessions en base) et garde Supabase Auth en repli. Cyber exige une solution éprouvée : l'agent Cyber tranchera avec une analyse comparative. Tu valides le résultat. | Architecte ↔ Cyber |
-| **DM-1** | Périmètre d'un planning : **par rayon** ou pour **tout le magasin** ? | Par rayon et par semaine : chaque rayon a son brouillon et sa publication. C'est l'hypothèse de la maquette. | Frontend |
-| **DM-2** | Que se passe-t-il quand on modifie un planning **déjà publié** ? | À proposer à l'étape 2 par Backend + BDD : par exemple, un nouveau brouillon par-dessus la version publiée, qui reste visible jusqu'à la republication. | Backend, BDD |
-| **DM-3** | Renforts entre rayons : un manager peut-il placer un salarié d'un autre rayon ? Le salarié voit-il ce créneau ? Le manager de l'autre rayon le voit-il ? | À choisir. Une proposition sera faite dans la matrice des autorisations (L04). | Cyber, Frontend |
-| **DS-1** | Les managers voient-ils le **motif** « maladie » ? | Les collègues voient seulement « Absent ». Pour les managers, c'est à toi de choisir ; Cyber recommande le strict nécessaire. Le motif est traité comme une donnée de santé (RGPD art. 9). | Cyber |
+| Q1 | **Double placement** : Théo est placé de 9 h à 12 h aux Caisses, et quelqu'un le place aussi de 10 h à 11 h aux Caisses. | **Refuser** quand c'est dans le même rayon. **Alerte** (non bloquante) quand ce sont deux rayons différents, car deux éditeurs travaillent chacun de leur côté. | BDD, Backend (DM-6) |
+| Q2 | **Pause** : 3 min par heure travaillée. Comment compter ? | Calcul **par jour** (tous rayons confondus), **arrondi à la minute inférieure** : 7 h → 21 min ; 7 h 30 → 22 min. Pause affichée à part, **non déduite** des heures affichées. Le propriétaire vérifie si sa convention collective dit autre chose. | Backend (DM-7) |
+| Q3 | **Écart au contrat** une semaine où le salarié a 2 jours de congés : il est planifié 21 h pour un contrat de 35 h. Afficher « −14 h » ? | Ne pas afficher d'écart chiffré une semaine qui contient des congés ou des absences ; afficher « congés / absence cette semaine » à la place. Plus tard, on pourra compter les jours de congé. | Backend, UI (DM-8) |
+| Q4 | **Absence déclarée** : visible tout de suite par l'équipe, ou seulement au prochain « Publier » ? | **Tout de suite** : une absence est un fait, pas un horaire en préparation. | BDD, Cyber (règle C10) |
+| Q5 | **Lecture seule** : un salarié voit les horaires de son rayon. Voit-il **son propre** écart à son contrat ? | Oui pour **son propre** écart, jamais celui des collègues. | UI/UX |
+| Q6 | **Téléphone** pour une personne qui a l'édition : consultation + « Déclarer une absence » ; la modification et la publication se font sur ordinateur. | D'accord pour le MVP. | UI/UX |
+| Q7 | « **Absent** » et « **Congés** » (catégorie + dates) visibles par toute l'équipe du rayon ? | Oui, uniquement sur les semaines publiées. | UI/UX, Cyber |
+| Q8 | **Changement de rayon sur une période** (D-011) : qui peut le faire ? | Toi seul (SUPER_ADMIN). | Cyber |
+| Q9 | Un salarié **en renfort** dans un autre rayon voit-il les notes des journées où il y travaille ? | Oui, uniquement pour ces journées. | Cyber |
+| Q10 | **Conflit** : deux personnes modifient le même planning ; la seconde qui sauvegarde est refusée. Faut-il un bouton « Écraser quand même » ? | **Non** : on recharge et on refait ses modifications. Plus sûr, et rare avec 3 utilisateurs. | Backend (DM-10) |
+| Q11 | **Nuits de changement d'heure** (fin mars, fin octobre) : l'heure de 02:00 à 02:59 existe deux fois ou pas du tout. | **Refuser** les horaires entre 02:00 et 02:59 ces deux nuits (un supermarché est fermé à cette heure). | BDD, Backend |
+| Q12 | **Changer le rayon d'un créneau** (renfort) dès le MVP ? | Oui : c'est nécessaire pour les renforts libres (D-010). | Backend |
+| Q14 | **Notes du jour** (« livraison à 7 h », « inventaire ») : visibles tout de suite, ou seulement au prochain « Publier » comme les horaires ? | Comme les horaires : visibles au prochain « Publier » (L03 v2 le permet avec `day_note_published`). Si Q4 est validée, les absences restent visibles tout de suite et la table `absence_published` est inutile. | BDD |
+| Q13 | **Phrase de passe** d'un compte de test : affichée une seule fois, à changer à la première connexion. | D'accord. | UI/UX |
 
-## B. Décisions qui peuvent attendre (hypothèse de travail entre parenthèses)
+| Q15 | **PostgreSQL sur ton PC** (pour développer en local) : installation classique sous Windows, ou Docker ? | **Installation classique** (installateur officiel avec pgAdmin) : Docker Desktop est plus lourd et la documentation consultée ne liste pas Windows 11 Home pour son moteur WSL 2. | Documentation (DT-6) |
 
-### Budget et hébergement
-- **DT-4** Budget de production d'environ 45 $/mois (Netlify Pro + Supabase Pro), payé **seulement** avant l'arrivée de vraies données. Le développement reste gratuit. *(Hypothèse : accepté plus tard.)*
-- **DT-5** Hébergeurs américains avec une région UE : acceptable ? Le CLOUD Act relève d'un juriste. *(Hypothèse : acceptable, sous réserve juridique.)*
-- **DT-6** PostgreSQL local : Docker Desktop ou installation Windows native. *(À décider avant la phase de développement.)*
-- **DT-7** Dépôt GitHub privé. *(Recommandé.)*
+## B. Questions de sécurité (avec recommandation de l'agent Cybersécurité)
 
-### Sécurité des comptes
-- **DS-2** Double authentification (MFA) obligatoire pour les managers ? *(Recommandé : oui. Elle est déjà obligatoire pour le SUPER_ADMIN.)*
-- **DS-3** Longueur minimale des mots de passe des salariés : 12 ou 15 caractères.
-- **DS-4** Durée des sessions, et case « Rester connecté » autorisée ou non.
-- **DS-5** Réinitialisation des mots de passe par l'admin seulement en v1 (recommandé), ou par e-mail (il faut alors un fournisseur d'e-mails).
-- **DS-6** Que faire si le seul SUPER_ADMIN est indisponible ou perd son accès ? (Procédure de secours, sans porte dérobée.)
+| # | Question | Recommandation pour l'alpha |
+|---|---|---|
+| S1 | Code de sécurité sur téléphone (MFA) obligatoire pour qui ? | **Toi** : obligatoire (non négociable). **Futur éditeur** : obligatoire dès qu'il y aura de vraies données. Comptes de test de l'alpha : facultatif. |
+| S2 | Et si tu perds ton téléphone ou ton accès ? | **Codes de secours** imprimés et rangés chez toi, puis procédure d'urgence documentée (script exécuté avec l'accès technique à la base). Pas de second administrateur pour l'alpha. |
+| S3 | Durée des connexions | Toi : déconnexion après 15 min d'inactivité, 8 h maximum. Édition : 30 min / 12 h. Lecture : 30 min, ou 7 jours avec « Rester connecté » sur un téléphone personnel. |
+| S4 | Longueur des mots de passe | Toi : 15 caractères minimum, générés par un gestionnaire de mots de passe. Comptes de test : phrase de passe de 4 mots générée. |
+| S5 | Durée de conservation des sauvegardes | 30 jours. |
+| S6 | Adresse IP dans le journal d'audit : complète ou tronquée ? | Tronquée (ex. `92.184.12.x`), suffisante pour repérer une anomalie. |
+| S7 | Les 3 testeurs sont-ils de vraies personnes, avec leur vrai nom comme identifiant ? | Si oui, leurs comptes sont de vraies données personnelles, même si le planning est inventé : identifiants neutres (ex. `testeur1`) recommandés pour l'alpha. |
 
-### Planning et calculs
-- **DM-4** Mode d'édition : **option A** recommandée. La grille semaine reste compacte ; un clic sur une cellule ouvre un panneau « journée » avec un axe vertical du temps pour redimensionner. La vue « jour du rayon » viendra plus tard. *(Hypothèse : A.)*
-- **DM-5** Pas du magnétisme : 15 min par défaut (5 min avec Alt), saisie libre au clavier. *(Recommandé.)*
-- **DM-6** Chevauchement de deux créneaux d'un même salarié : **refusé** à la sauvegarde (recommandation Frontend), ou seulement signalé ? Le cahier des charges veut des alertes non bloquantes pour le repos de 11 h ; un chevauchement est plutôt une erreur de saisie.
-- **DM-7** Pauses : arrondi, calcul par créneau ou par jour, déduites ou non des heures payées.
-- **DM-8** Les congés comptent-ils dans l'écart au contrat ?
-- **DM-9** Sauvegarde automatique du brouillon, ou seulement manuelle ?
-- **DM-10** Le SUPER_ADMIN peut-il forcer l'écrasement en cas de conflit entre deux managers ?
-- **DM-11** Téléphone en lecture seule, sauf l'action « absence maladie » ? *(Recommandé.)*
+## C. Points techniques tranchés par les agents (pour information)
 
-### Juridique (hors compétence des agents)
-- **DJ-1** Base légale, durées de conservation, AIPD, information des salariés, consultation du CSE, registre des traitements : à voir avec un juriste ou un DPO avant toute donnée réelle.
+- **403 ou 404** : 404 pour un objet invisible (on ne révèle pas qu'il existe), 403 pour une action interdite sur un objet visible, 401 sans connexion (L04).
+- **Cookies** : `SameSite=Strict`, jeton CSRF de Django et contrôle de l'origine (L04, L05 v2).
+- **Temps** : stockage en heure locale (date + heure de début + heure de fin + « finit le lendemain »), calcul des durées en UTC (L03, `regles-metier.md`). Désaccord avec L01 v1, qui proposait des instants UTC : la position de la BDD est retenue.
+- **« Voir en tant que… »** : état stocké dans la session du SUPER_ADMIN, toutes les écritures refusées, expiration au bout de 30 min (Backend ; validation Cyber en cours).
+- **RLS** : pas au MVP (BDD). Cyber préférait une défense en profondeur ; la mesure compensatoire est un rôle `raynox_app` sans DDL et des tests automatiques des droits. Désaccord à rediscuter avant de vraies données.
 
-## C. Désaccords techniques entre agents (non masqués)
+## D. Conditions avant tout usage avec de vraies données
 
-| Sujet | Position A | Position B | Qui tranche |
-|---|---|---|---|
-| Authentification | Architecte : Better Auth (portable, tout sous nos sauvegardes) | Cyber : préférence probable pour un service géré (moins de configuration à notre charge) | Cyber à l'étape 2, puis toi |
-| RLS (filtrage par ligne dans PostgreSQL) | Architecte : seulement sur les tables sensibles, car délicat avec le pooler | Cyber : défense en profondeur sur toutes les tables si possible | BDD + Cyber à l'étape 2 |
-| Netlify Database | Architecte : acceptable pour le développement seulement | Cyber : RB-08, aucune preview ne doit toucher la production | Étape 2 (pour le développement uniquement) |
-| Chevauchement | Frontend : refus à la sauvegarde | Cahier des charges : alertes non bloquantes | Toi (DM-6) |
-| Copie locale du brouillon dans le navigateur | Frontend : utile en cas de coupure | Cyber (anticipé) : données de planning sur un poste partagé | Cyber à l'étape 2 |
-| 403 ou 404 pour une ressource hors périmètre ; SameSite `Lax` ou `Strict` | Architecte : à trancher | — | Cyber (L04) |
+- **RB-17** : le prototype doit prouver que le cookie de connexion traverse le proxy Netlify. Si ce n'est pas le cas, il n'existe pas de solution gratuite équivalente, et le contournement par un jeton stocké en JavaScript est refusé par Cyber.
+- **RB-13** : accords de traitement des données (DPA) de Render, Netlify et Neon non vérifiés ; fournisseurs américains (accepté pour l'alpha, D-020) ; avis juridique avant tout usage réel élargi.
+- **Juriste ou DPO** : confirmer qu'une absence sans motif n'est pas une donnée de santé ; durées de conservation ; information des salariés.
 
-## D. Points techniques relevés par l'orchestrateur
+## E. Points relevés par l'orchestrateur
 
-- **Couleurs** : selon la simulation de l'agent Frontend, le vert « Fruits et légumes » se confond avec l'ambre des alertes pour une personne protanope (une forme de daltonisme). La palette doit être corrigée à l'étape 2.
-- **Maquette** : l'agent Frontend n'a pas pu la voir dans un navigateur. Je l'ai vérifiée sur un serveur local (127.0.0.1) : vue ordinateur en mode clair et vue téléphone en mode sombre, sans erreur dans la console. Défaut relevé : en vue téléphone, deux créneaux qui se suivent sans interruption (07:00–10:00 puis 10:00–14:00, changement de rayon) affichent « coupure 0 h ». Il ne faut pas afficher de coupure dans ce cas. À corriger à la prochaine itération de la maquette.
+- Les maquettes v2 ont été vérifiées sur un serveur local (vues ordinateur et téléphone, aucune erreur hormis l'icône d'onglet absente).
+- Écarts entre livrables en cours de correction : L03 v2 (table d'idempotence, colonnes manquantes) à la suite des contrats d'API.
