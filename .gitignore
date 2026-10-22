@@ -1,0 +1,31 @@
+# --- Secrets : ne JAMAIS versionner ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+*.secret
+
+# --- Sauvegardes de base de données (peuvent contenir des données RH) ---
+*.dump
+*.sql.gz
+*.backup
+backups/
+
+# --- Dépendances et builds ---
+node_modules/
+dist/
+build/
+.netlify/
+coverage/
+
+# --- Outils / OS ---
+.DS_Store
+Thumbs.db
+*.log
+.vscode/*
+!.vscode/extensions.json
+.idea/

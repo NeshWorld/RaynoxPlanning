@@ -1,0 +1,85 @@
+# 00 — Cadrage, conventions et journal des décisions
+
+Responsable : **Agent 0 — Orchestrateur**. Ce document est la référence commune de tous les agents. Seul l'orchestrateur le modifie ; un agent qui veut changer une convention le propose dans son rapport.
+
+## 1. Mode de fonctionnement réel
+
+- Les agents 1 à 7 sont de **vrais sous-agents** lancés séparément par l'orchestrateur. Ils ne communiquent pas entre eux : tout passe par l'orchestrateur, qui transmet les livrables pour les revues croisées.
+- Le propriétaire a choisi la **qualité plutôt que la vitesse ou le coût** (décision D-004).
+- Phase actuelle : **conception uniquement**. Aucun code applicatif, aucune dépendance installée, aucun compte cloud créé, rien déployé.
+
+## 2. Règles pour chaque agent
+
+1. N'écrire **que dans les fichiers qui lui sont attribués** (voir §5). Lire tout le reste librement.
+2. Ne jamais écrire de secret, même fictif, qui ressemble à un vrai (pas de fausse clé au format réel). Valeurs d'exemple : `CHANGE_ME`, `exemple.invalid`.
+3. Distinguer clairement dans les textes : **[Vérifié]** (source consultée, avec lien et date de consultation), **[Hypothèse]**, **[Recommandation]**, **[Décision à prendre par le propriétaire]**.
+4. Les faits externes qui changent dans le temps (prix, quotas, forfaits gratuits, fonctionnalités d'un service) doivent être vérifiés sur la documentation officielle, avec lien et date. Sinon, les marquer **[Non vérifié]**.
+5. Signaler les désaccords avec un autre livrable au lieu de les contourner.
+6. Écrire en **français**, simplement, pour un propriétaire qui apprend le backend. Expliquer chaque terme technique la première fois.
+7. Terminer par un **rapport de fin de phase** dans `docs/conception/rapports/` : travail effectué, fichiers concernés, décisions prises, vérifications réalisées, risques identifiés, questions non résolues.
+
+## 3. Conventions techniques communes (propositions de l'orchestrateur)
+
+Ces conventions s'appliquent sauf objection argumentée d'un agent. Les points marqués « à confirmer » doivent être tranchés par l'agent indiqué.
+
+| Sujet | Convention |
+|---|---|
+| Langue | Documentation et interface en français. Identifiants de code, tables et colonnes en anglais (`employee`, `shift`), en `snake_case` pour SQL et `camelCase` pour TypeScript. |
+| Identifiants | UUID pour les clés primaires exposées à l'API (à confirmer : BDD). |
+| Dates | ISO 8601 : `YYYY-MM-DD`. Semaines ISO : `YYYY-Www` (ex. `2026-W43`). La semaine va du lundi au dimanche. |
+| Heures | Heures locales `HH:MM`, fuseau unique **Europe/Paris** (un seul magasin pour l'instant). |
+| Changements d'heure | Le passage heure d'été/hiver doit être traité explicitement (une nuit de 23 h ou 25 h). À confirmer : BDD + Backend. |
+| Créneau passant minuit | Cas à étudier (ex. inventaire de nuit). Non supposé impossible. À confirmer : BDD + Backend, puis propriétaire. |
+| Durées | Calculées et stockées en **minutes entières**. Affichées en `7 h 30` ou `7:30`, jamais en décimal ambigu (`7,5`) sans libellé. |
+| Horodatages techniques | `timestamptz` (UTC en base), pour les dates de création, modification, publication. |
+| Format d'erreur API | `{ "error": { "code": "SHIFT_OVERLAP", "message": "Texte lisible en français", "details": {...} } }` avec les codes HTTP standards (400, 401, 403, 404, 409, 422, 500). Jamais de trace technique ni de secret dans `message`. |
+| Concurrence | Verrouillage optimiste (numéro de version sur le planning) proposé ; à confirmer : Backend + BDD. |
+| Données | Uniquement **fictives** pendant le développement. |
+| Secrets | Voir §8 du cahier des charges : rien dans le frontend, rien dans Git, rien dans `VITE_*`. |
+
+## 4. Glossaire métier (version initiale)
+
+- **Salarié** : personne employée par le magasin, planifiée. Peut ne pas avoir de compte utilisateur.
+- **Utilisateur** : personne qui se connecte à l'application (salarié, manager, super-admin).
+- **Rayon** : secteur du magasin (fruits et légumes, boucherie, caisse…), avec une couleur.
+- **Rayon habituel** : rayon de rattachement du salarié.
+- **Créneau** : plage horaire travaillée continue, pour un salarié, un jour, affectée à un rayon.
+- **Affectation temporaire** : créneau dont le rayon diffère du rayon habituel.
+- **Journée coupée** : plusieurs créneaux le même jour, séparés par une coupure non travaillée.
+- **Planning (semaine)** : ensemble des créneaux d'une semaine ISO pour un périmètre (rayon ou magasin, à confirmer).
+- **Brouillon** : version en cours de préparation, invisible aux salariés.
+- **Version publiée** : version visible par les salariés concernés.
+- **Pause** : temps de pause calculé (règle initiale : 3 min par heure travaillée, configurable).
+- **Repos quotidien** : temps entre la fin d'une période de travail et le début de la suivante (référence : 11 h).
+- **Alerte** : signal visuel non bloquant d'une règle non respectée.
+- **Aperçu « Voir en tant que… »** : affichage en lecture seule de l'interface d'un autre utilisateur, pour le super-admin.
+
+## 5. Attribution des fichiers
+
+| Fichier | Responsable | Relecteurs |
+|---|---|---|
+| `00-cahier-des-charges.md`, `00-cadrage.md` | Orchestrateur | — |
+| `L01-architecture.md` | Architecte | Cyber, Backend, BDD |
+| `L02-comparaison-netlify-supabase.md` | Architecte | Cyber, BDD |
+| `L03-schema-relationnel.md` | BDD | Backend, Cyber, QA |
+| `L04-matrice-autorisations.md` | Cyber | Backend, BDD, QA |
+| `L05-analyse-risques.md` | Cyber | Architecte, BDD, Backend |
+| `L06-structure-depot.md` | Architecte | Orchestrateur, Cyber |
+| `L07-plan-developpement.md` | Orchestrateur | Tous |
+| `L08-ui-ux.md` (+ `maquettes/`) | Frontend | QA, Backend |
+| `L09-plan-tests.md` | QA | Backend, Cyber, Frontend |
+| `L10-plan-formation-superadmin.md` | Documentation | Cyber, BDD, Architecte |
+| `L11-decisions-ouvertes.md` | Orchestrateur | Tous |
+| `contrats-api.md` | Backend | Architecte, Cyber, Frontend, BDD |
+| `strategie-protection-donnees.md` | Cyber + BDD (Cyber principal) | Architecte, Documentation |
+| `rapports/*.md` | Chaque agent pour son propre rapport | Orchestrateur |
+| `revues/*.md` | L'agent relecteur | Orchestrateur |
+
+## 6. Journal des décisions
+
+| # | Date | Décision | Source |
+|---|---|---|---|
+| D-001 | 2026-10-22 | Composition de l'équipe (agents 0 à 7) et ordre des interventions validés. | Propriétaire |
+| D-002 | 2026-10-22 | Livrables en Markdown dans `docs/conception/`, schémas en Mermaid ; dépôt Git initialisé avec `.gitignore` protégeant les secrets. | Propriétaire |
+| D-003 | 2026-10-22 | Utilisation de vrais sous-agents plutôt que de rôles simulés. | Propriétaire |
+| D-004 | 2026-10-22 | La qualité prime sur la durée et le coût du processus. | Propriétaire |
