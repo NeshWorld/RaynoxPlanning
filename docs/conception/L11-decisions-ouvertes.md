@@ -11,7 +11,17 @@ J'ai revérifié moi-même deux faits qui pèsent sur le budget, sur les pages o
 - **Netlify** : le choix de la région des fonctions est « disponible sur tous les forfaits Pro et Enterprise ». Région par défaut : Ohio (États-Unis). Source : [docs.netlify.com — Optional configuration for functions](https://docs.netlify.com/build/functions/optional-configuration/).
 - **Supabase** : les sauvegardes automatiques ne sont pas incluses dans le forfait gratuit. Le forfait Pro (à partir de 25 $/mois) inclut 7 jours de sauvegardes quotidiennes, et les projets gratuits se mettent en pause après une semaine d'inactivité. Sources : [supabase.com/docs/pricing](https://supabase.com/docs/pricing), [supabase.com/pricing](https://supabase.com/pricing).
 
-## A. Décisions qui bloquent l'étape 2
+## Décisions prises depuis la version 1 (voir `00-cadrage.md` §6)
+
+- **D-007** Backend en Python, PHP exclu → DT-2 tranchée.
+- **D-008** Budget de 0 € → DT-4 tranchée (aucun forfait payant) ; DT-1 à réétudier par l'Architecte dans les forfaits gratuits.
+- **D-009** Modifications après publication invisibles jusqu'à la republication → DM-2 tranchée.
+- **D-010 / D-011** Renforts libres entre rayons ; changement de rayon pour une période fixe → DM-3 partiellement tranchée.
+- **D-012** Aucun motif médical stocké ; « Absent » et « Congés » affichés séparément → DS-1 tranchée. Conséquence : la menace T-04 de L05 disparaît en grande partie, il n'y a plus de donnée de santé.
+
+Questions encore ouvertes ici : **DM-1** (publication par rayon ou pour tout le magasin) et le détail de DM-3 (qui peut placer un renfort).
+
+## A. Décisions qui bloquent l'étape 2 (état de la version 1)
 
 | # | Question | Recommandation | Porté par |
 |---|---|---|---|

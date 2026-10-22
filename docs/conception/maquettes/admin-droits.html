@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Droits par rayon – maquette</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f4f5f7; --surface: #ffffff; --surface-2: #eef0f3; --border: #d3d8df; --border-strong: #7b8491;
+  --text: #191c21; --muted: #525a66; --focus: #1d4ed8;
+  --primary-bg: #1f2937; --primary-ink: #ffffff;
+  --cai: #1f5fa8; --fl: #1b5e20; --bou: #8e3a8a;
+  --warn-bg: #fff3d1; --warn-ink: #7a4100; --warn-line: #c27400;
+  --ok-ink: #24613b; --ok-bg: #e6f4ea;
+  --admin-bg: #2b2f36; --admin-ink: #f1f3f5;
+  --banner-bg: #2b2f36; --banner-ink: #f1f3f5;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111317; --surface: #1a1d23; --surface-2: #232730; --border: #363c47; --border-strong: #6c7686;
+    --text: #e9ebef; --muted: #a7afbb; --focus: #8ab4ff;
+    --primary-bg: #e9ebef; --primary-ink: #111317;
+    --cai: #6ea8ee; --fl: #6cc070; --bou: #d487cf;
+    --warn-bg: #3b2a05; --warn-ink: #ffd37a; --warn-line: #e3a21a;
+    --ok-ink: #8fd6a6; --ok-bg: #16301f;
+    --admin-bg: #000000; --admin-ink: #e9ebef;
+    --banner-bg: #e9ebef; --banner-ink: #111317;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+h1, h2, h3 { margin: 0; line-height: 1.25; }
+h1 { font-size: 20px; } h2 { font-size: 16px; } h3 { font-size: 14px; }
+p { margin: 0; }
+.muted { color: var(--muted); } .small { font-size: 12px; }
+.sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.mock-banner { background: var(--banner-bg); color: var(--banner-ink); font-size: 12px; text-align: center; padding: 4px 16px; }
+.admin-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 10px 20px; background: var(--admin-bg); color: var(--admin-ink); }
+.admin-head .tag { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; border: 1px solid currentColor; border-radius: 999px; padding: 1px 8px; }
+.admin-head .who { margin-left: auto; font-size: 13px; }
+.layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 0; min-height: calc(100vh - 80px); }
+.side { border-right: 1px solid var(--border); background: var(--surface); padding: 16px 10px; }
+.side a { display: block; padding: 8px 10px; border-radius: 6px; color: var(--muted); text-decoration: none; cursor: pointer; }
+.side a[aria-current] { background: var(--surface-2); color: var(--text); font-weight: 700; }
+.side .sep { border-top: 1px solid var(--border); margin: 10px 0; }
+main { padding: 20px 24px 60px; display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
+.card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.btn { font: inherit; font-size: 13px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); padding: 7px 12px; min-height: 36px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.btn.primary { background: var(--primary-bg); color: var(--primary-ink); border-color: var(--primary-bg); font-weight: 600; }
+.btn.ghost { background: transparent; border-color: transparent; }
+.btn.ghost:hover { background: var(--surface-2); }
+.btn.danger { color: var(--warn-ink); border-color: var(--warn-line); }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.dot.cai { background: var(--cai); } .dot.fl { background: var(--fl); } .dot.bou { background: var(--bou); }
+.info { font-size: 13px; color: var(--muted); }
+.info b { color: var(--text); }
+
+/* Tableau des droits */
+.rights { width: 100%; border-collapse: collapse; }
+.rights th, .rights td { border-bottom: 1px solid var(--border); padding: 10px 8px; text-align: left; vertical-align: middle; }
+.rights thead th { font-size: 12px; color: var(--muted); font-weight: 600; }
+.rights thead th .rh { display: inline-flex; align-items: center; gap: 6px; color: var(--text); font-size: 13px; font-weight: 700; }
+.person b { display: block; font-size: 14px; }
+.person .small { display: block; }
+.acct { display: inline-flex; font-size: 11px; font-weight: 700; border-radius: 5px; padding: 0 6px; border: 1px solid var(--border-strong); }
+.acct.on { color: var(--ok-ink); background: var(--ok-bg); border-color: currentColor; }
+.acct.none { border-style: dashed; color: var(--muted); }
+.seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 8px; overflow: hidden; margin: 0; padding: 0; min-width: 0; }
+.seg legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.seg label { position: relative; cursor: pointer; }
+.seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.seg span { display: block; padding: 6px 10px; font-size: 12px; min-height: 32px; line-height: 20px; border-left: 1px solid var(--border); }
+.seg label:first-of-type span { border-left: 0; }
+.seg input:checked + span { background: var(--primary-bg); color: var(--primary-ink); font-weight: 700; }
+.seg input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: -3px; }
+.seg input:disabled + span { opacity: .5; cursor: not-allowed; }
+.changed-mark { display: inline-block; margin-left: 6px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--primary-ink); background: var(--primary-bg); border-radius: 4px; padding: 0 4px; vertical-align: middle; }
+.fixed { font-size: 12px; font-weight: 600; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.savebar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border-strong); }
+.savebar .grow { flex: 1; min-width: 180px; font-size: 13px; }
+
+/* Formulaires */
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.field input, .field select { font: inherit; font-size: 14px; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 6px; padding: 7px 8px; min-height: 38px; }
+.preview-line { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); font-size: 13px; }
+.list { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; }
+.period { font-variant-numeric: tabular-nums; font-weight: 600; }
+.state { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; border: 1px solid var(--border-strong); border-radius: 999px; padding: 0 8px; }
+.cols2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+
+/* Phrase de passe affichée une seule fois */
+.secret-box { margin-top: 14px; border: 2px solid var(--warn-line); border-radius: 12px; padding: 14px; background: var(--warn-bg); color: var(--warn-ink); }
+.secret-box h3 { color: var(--warn-ink); margin-bottom: 6px; }
+.secret-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+.secret { font: 600 18px/1.3 ui-monospace, Consolas, "Courier New", monospace; color: var(--text); background: var(--surface); border: 1px dashed var(--border-strong); border-radius: 8px; padding: 8px 12px; letter-spacing: .02em; user-select: all; word-break: break-all; }
+.copy-ok { font-size: 12px; font-weight: 700; }
+.secret-box ul { margin: 6px 0 10px; padding-left: 18px; font-size: 13px; }
+.secret-box label { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; min-height: 32px; }
+.secret-box input[type=checkbox] { width: 20px; height: 20px; }
+.dialog { border: 1px solid var(--border-strong); border-radius: 12px; padding: 16px; background: var(--surface); box-shadow: 0 8px 28px rgba(0,0,0,.12); }
+.dialog h3 { margin-bottom: 8px; }
+.dialog ul { margin: 8px 0 12px; padding-left: 18px; font-size: 13px; }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+@media (max-width: 767px) {
+  .layout { display: block; }
+  .side { border-right: 0; border-bottom: 1px solid var(--border); display: flex; overflow-x: auto; gap: 4px; padding: 8px 16px; }
+  .side a { white-space: nowrap; min-height: 44px; display: flex; align-items: center; }
+  .side .sep { display: none; }
+  main { padding: 16px 16px 60px; }
+  .admin-head { padding: 10px 16px; }
+  .admin-head .who { margin-left: 0; width: 100%; }
+  .cols2 { grid-template-columns: 1fr; }
+  /* Tableau des droits → une carte par personne */
+  .rights thead { display: none; }
+  .rights, .rights tbody, .rights tr, .rights td, .rights th { display: block; width: 100%; }
+  .rights tr { border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px; margin-bottom: 12px; background: var(--surface); }
+  .rights th, .rights td { border: 0; padding: 6px 0; }
+  .rights td[data-label]::before { content: attr(data-label); display: flex; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+  .seg { display: flex; width: 100%; }
+  .seg label { flex: 1; }
+  .seg span { text-align: center; min-height: 44px; line-height: 32px; font-size: 13px; }
+  .row-actions .btn { min-height: 44px; flex: 1; justify-content: center; }
+  .btn { min-height: 44px; }
+  .secret { font-size: 17px; width: 100%; }
+  .secret-row .btn { width: 100%; justify-content: center; }
+}
+</style>
+</head>
+<body>
+<div class="mock-banner" role="note">Maquette — données fictives · pas l'application · les phrases de passe affichées sont des exemples inventés</div>
+<header class="admin-head">
+  <strong>Raynox<b>Planning</b></strong>
+  <span class="tag">Administration</span>
+  <span class="who">Connecté : <b>Propriétaire</b> · SUPER_ADMIN</span>
+</header>
+<div class="layout">
+<nav class="side" aria-label="Administration">
+  <a aria-current="page">Personnes et droits</a>
+  <a>Rattachements</a>
+  <a>Rayons</a>
+  <a>Paramètres</a>
+  <div class="sep"></div>
+  <a>Voir en tant que…</a>
+  <a>Diagnostics</a>
+  <div class="sep"></div>
+  <a>← Retour au planning</a>
+</nav>
+<main>
+
+<section class="card" aria-labelledby="t-droits">
+  <div class="card-head">
+    <div>
+      <h1 id="t-droits">Personnes et droits par rayon</h1>
+      <p class="info">Trois niveaux par personne et par rayon : <b>Aucun</b> (ne voit pas le rayon), <b>Lecture</b> (voit la dernière version publiée), <b>Édition</b> (modifie, sauvegarde <b>et publie</b>). Vous seul attribuez les droits.</p>
+    </div>
+    <button type="button" class="btn primary">+ Créer un compte de test</button>
+  </div>
+
+  <table class="rights">
+    <caption class="sr">Droits de chaque personne sur chaque rayon</caption>
+    <thead>
+      <tr>
+        <th scope="col">Personne</th>
+        <th scope="col"><span class="rh"><span class="dot cai" aria-hidden="true"></span>Caisses</span></th>
+        <th scope="col"><span class="rh"><span class="dot fl" aria-hidden="true"></span>Fruits et légumes</span></th>
+        <th scope="col"><span class="rh"><span class="dot bou" aria-hidden="true"></span>Boucherie</span></th>
+        <th scope="col">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row" class="person"><b>Propriétaire</b><span class="small muted">SUPER_ADMIN · compte unique</span> <span class="acct on">Compte actif · MFA</span></th>
+        <td data-label="Caisses"><span class="fixed">Tous les droits</span></td>
+        <td data-label="Fruits et légumes"><span class="fixed">Tous les droits</span></td>
+        <td data-label="Boucherie"><span class="fixed">Tous les droits</span></td>
+        <td data-label="Actions"><span class="small muted">Non modifiable ici</span></td>
+      </tr>
+      <tr>
+        <th scope="row" class="person"><b>Claire Montel</b><span class="small muted">Identifiant : claire.montel · rayon habituel Caisses</span> <span class="acct on">Compte actif</span></th>
+        <td data-label="Caisses"><fieldset class="seg"><legend>Claire Montel, Caisses</legend>
+          <label><input type="radio" name="cm-cai" value="aucun"><span>Aucun</span></label><label><input type="radio" name="cm-cai" value="lecture"><span>Lecture</span></label><label><input type="radio" name="cm-cai" value="edition" checked><span>Édition</span></label></fieldset></td>
+        <td data-label="Fruits et légumes"><fieldset class="seg"><legend>Claire Montel, Fruits et légumes</legend>
+          <label><input type="radio" name="cm-fl" value="aucun"><span>Aucun</span></label><label><input type="radio" name="cm-fl" value="lecture" checked><span>Lecture</span></label><label><input type="radio" name="cm-fl" value="edition"><span>Édition</span></label></fieldset></td>
+        <td data-label="Boucherie"><fieldset class="seg"><legend>Claire Montel, Boucherie</legend>
+          <label><input type="radio" name="cm-bou" value="aucun"><span>Aucun</span></label><label><input type="radio" name="cm-bou" value="lecture" checked><span>Lecture</span></label><label><input type="radio" name="cm-bou" value="edition"><span>Édition</span></label></fieldset><span class="changed-mark">modifié</span><span class="sr"> : passé de Aucun à Lecture, non enregistré</span></td>
+        <td data-label="Actions"><div class="row-actions"><button type="button" class="btn ghost">Réinitialiser le mot de passe</button><button type="button" class="btn ghost">Voir en tant que…</button><button type="button" class="btn ghost danger">Désactiver</button></div></td>
+      </tr>
+      <tr>
+        <th scope="row" class="person"><b>Sarah Lemonnier</b><span class="small muted">Identifiant : sarah.lemonnier · rayon habituel Caisses</span> <span class="acct on">Compte actif</span></th>
+        <td data-label="Caisses"><fieldset class="seg"><legend>Sarah Lemonnier, Caisses</legend>
+          <label><input type="radio" name="sl-cai" value="aucun"><span>Aucun</span></label><label><input type="radio" name="sl-cai" value="lecture" checked><span>Lecture</span></label><label><input type="radio" name="sl-cai" value="edition"><span>Édition</span></label></fieldset></td>
+        <td data-label="Fruits et légumes"><fieldset class="seg"><legend>Sarah Lemonnier, Fruits et légumes</legend>
+          <label><input type="radio" name="sl-fl" value="aucun" checked><span>Aucun</span></label><label><input type="radio" name="sl-fl" value="lecture"><span>Lecture</span></label><label><input type="radio" name="sl-fl" value="edition"><span>Édition</span></label></fieldset></td>
+        <td data-label="Boucherie"><fieldset class="seg"><legend>Sarah Lemonnier, Boucherie</legend>
+          <label><input type="radio" name="sl-bou" value="aucun" checked><span>Aucun</span></label><label><input type="radio" name="sl-bou" value="lecture"><span>Lecture</span></label><label><input type="radio" name="sl-bou" value="edition"><span>Édition</span></label></fieldset></td>
+        <td data-label="Actions"><div class="row-actions"><button type="button" class="btn ghost">Réinitialiser le mot de passe</button><button type="button" class="btn ghost">Voir en tant que…</button><button type="button" class="btn ghost danger">Désactiver</button></div></td>
+      </tr>
+      <tr>
+        <th scope="row" class="person"><b>Théo Bellanger</b><span class="small muted">Salarié · rayon habituel Caisses</span> <span class="acct none">Pas de compte</span></th>
+        <td data-label="Droits" colspan="3"><span class="small muted">Sans compte, il n'a accès à rien. Il apparaît quand même dans le planning Caisses.</span></td>
+        <td data-label="Actions"><div class="row-actions"><button type="button" class="btn">Créer son compte</button></div></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="savebar" role="status">
+    <span class="grow"><b>1 changement non enregistré</b> : Claire Montel, Boucherie, Aucun → Lecture.</span>
+    <button type="button" class="btn ghost">Annuler</button>
+    <button type="button" class="btn primary">Enregistrer les droits</button>
+  </div>
+</section>
+
+<section class="card" aria-labelledby="t-ratt">
+  <div class="card-head">
+    <div>
+      <h2 id="t-ratt">Rattachement à un autre rayon pour une période</h2>
+      <p class="info">Le salarié apparaît dans le planning d'un autre rayon pendant la période. <b>Son rayon habituel ne change pas.</b> Pour une aide ponctuelle de quelques heures, utilisez plutôt un renfort dans le planning.</p>
+    </div>
+  </div>
+  <ul class="list">
+    <li><span class="dot fl" aria-hidden="true"></span><b>Hugo Ferrand</b><span class="muted">Fruits et légumes → </span><span class="dot cai" aria-hidden="true"></span><b>Caisses</b><span class="period">du lun. 2 nov. au dim. 15 nov. 2026</span><span class="state">À venir</span><button type="button" class="btn ghost">Modifier</button><button type="button" class="btn ghost danger">Supprimer</button></li>
+  </ul>
+  <form class="form-grid" onsubmit="return false" aria-label="Nouveau rattachement">
+    <label class="field">Salarié<select><option>Maëlle Darnaud (Boucherie)</option><option>Lina Marchetti (Fruits et légumes)</option><option>Noé Garnier (Caisses)</option></select></label>
+    <label class="field">Rattaché au rayon<select><option>Fruits et légumes</option><option>Caisses</option></select></label>
+    <label class="field">Du<input type="date" value="2026-11-16"></label>
+    <label class="field">Au (inclus)<input type="date" value="2026-11-29"></label>
+    <button type="button" class="btn primary">Ajouter le rattachement</button>
+  </form>
+  <p class="preview-line">Aperçu : du lundi 16 au dimanche 29 novembre 2026 (semaines 47 et 48), <b>Maëlle Darnaud</b> apparaîtra dans le planning <b>Fruits et légumes</b> et plus dans celui de Boucherie. Ses créneaux déjà planifiés sur ces dates restent en place et seront signalés.</p>
+</section>
+
+<div class="cols2">
+<section class="card" aria-labelledby="t-create">
+  <h2 id="t-create">Créer un compte de test</h2>
+  <p class="info" style="margin:6px 0 12px">Données fictives uniquement pendant l'alpha.</p>
+  <form class="form-grid" onsubmit="return false" aria-label="Nouveau compte">
+    <label class="field">Nom affiché<input type="text" value="Test Boucherie" autocomplete="off"></label>
+    <label class="field">Identifiant<input type="text" value="test.boucherie" autocomplete="off"></label>
+    <label class="field">Salarié associé (facultatif)<select><option>Aucun</option><option>Karim Lebrec</option></select></label>
+    <label class="field">Droit initial sur Boucherie<select><option>Lecture</option><option>Édition</option><option>Aucun</option></select></label>
+    <button type="button" class="btn primary">Créer le compte</button>
+  </form>
+
+  <div class="secret-box" role="alert" aria-labelledby="t-secret">
+    <h3 id="t-secret">Compte « test.boucherie » créé</h3>
+    <p>Phrase de passe provisoire, <b>affichée une seule fois</b> :</p>
+    <div class="secret-row">
+      <code class="secret" id="phrase1">tomate-velo-orage-piano</code>
+      <button type="button" class="btn primary" data-copy="phrase1">Copier</button>
+      <span class="copy-ok" aria-live="polite"></span>
+    </div>
+    <ul>
+      <li>Transmettez-la de vive voix ou sur papier, jamais par un canal enregistré.</li>
+      <li>La personne devra la remplacer à sa première connexion.</li>
+      <li>Si elle est perdue : « Réinitialiser le mot de passe ».</li>
+    </ul>
+    <label><input type="checkbox"> J'ai noté la phrase de passe</label>
+    <div class="actions"><button type="button" class="btn" disabled>Fermer (cochez d'abord la case)</button></div>
+  </div>
+</section>
+
+<section class="card" aria-labelledby="t-reset">
+  <h2 id="t-reset">Réinitialiser un mot de passe</h2>
+  <p class="info" style="margin:6px 0 12px">Il n'y a pas d'e-mail : c'est vous qui réinitialisez dans l'application.</p>
+  <div class="dialog" role="dialog" aria-labelledby="t-reset-q" aria-modal="false">
+    <h3 id="t-reset-q">Réinitialiser le mot de passe de Sarah Lemonnier ?</h3>
+    <ul>
+      <li>Son mot de passe actuel cessera de fonctionner immédiatement.</li>
+      <li>Ses sessions ouvertes (téléphone, ordinateur) seront fermées.</li>
+      <li>Une nouvelle phrase de passe provisoire s'affichera <b>une seule fois</b>.</li>
+    </ul>
+    <div class="actions"><button type="button" class="btn ghost">Annuler</button><button type="button" class="btn primary">Réinitialiser</button></div>
+  </div>
+  <div class="secret-box" aria-labelledby="t-secret2">
+    <h3 id="t-secret2">Après confirmation</h3>
+    <div class="secret-row">
+      <code class="secret" id="phrase2">citron-kayak-neige-violon</code>
+      <button type="button" class="btn primary" data-copy="phrase2">Copier</button>
+      <span class="copy-ok" aria-live="polite"></span>
+    </div>
+    <p class="small">Sarah devra la remplacer à sa prochaine connexion. Cette réinitialisation est inscrite dans le journal technique (sans la phrase de passe).</p>
+  </div>
+</section>
+</div>
+
+</main>
+</div>
+<script>
+// Script de la maquette : bouton « Copier » et case « J'ai noté ».
+(function () {
+  document.querySelectorAll('[data-copy]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var text = document.getElementById(b.getAttribute('data-copy')).textContent;
+      var out = b.parentNode.querySelector('.copy-ok');
+      function ok() { out.textContent = 'Copié'; setTimeout(function () { out.textContent = ''; }, 2500); }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, function () { out.textContent = 'Copie impossible : sélectionnez le texte'; });
+      else out.textContent = 'Copie impossible : sélectionnez le texte';
+    });
+  });
+  document.querySelectorAll('.secret-box input[type=checkbox]').forEach(function (c) {
+    c.addEventListener('change', function () {
+      var btn = c.closest('.secret-box').querySelector('.actions .btn');
+      if (btn) { btn.disabled = !c.checked; btn.textContent = c.checked ? 'Fermer' : 'Fermer (cochez d’abord la case)'; }
+    });
+  });
+})();
+</script>
+</body>
+</html>

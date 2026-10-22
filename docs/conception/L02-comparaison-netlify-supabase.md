@@ -1,4 +1,162 @@
-# L02 — Comparaison Netlify Database / Supabase (et Neon)
+# L02 — Bases PostgreSQL gratuites et sauvegardes à 0 € (version 2)
+
+| | |
+|---|---|
+| Responsable | Agent 1 — Architecte |
+| Relecteurs | Cybersécurité, Base de données |
+| Statut | **Version 2**, recommandation, décision au propriétaire. La v1 (comparaison Netlify Database / Supabase / Neon pour un backend TypeScript, avec forfaits payants) est conservée en **annexe A** |
+| Date des vérifications | **2026-10-22** |
+| Contraintes d'entrée | Backend Python hors de Netlify (D-007) ; **budget 0 €** sans dépassement facturé ; alpha d'environ **3 utilisateurs** ; vraies données ; sauvegardes restaurables et testées (RB-07) |
+
+Légende : **[Vérifié]** (lien officiel consulté le 2026-10-22), **[Non vérifié]**, **[Hypothèse]**, **[Recommandation]**, **[Décision à prendre par le propriétaire]**.
+
+---
+
+## 1. Ce qu'on cherche
+
+Un PostgreSQL **gratuit**, **sans carte bancaire**, en **région UE**, qui **coupe au lieu de facturer**, qui permet un **rôle applicatif sans DDL** (RB-10), joignable depuis l'API Python (Render Free, Francfort, L01 v2 §6), avec un moyen de **sauvegarder et restaurer** à 0 €.
+
+---
+
+## 2. Faits vérifiés
+
+### 2.1 Neon Free
+
+- **Gratuit permanent, sans carte bancaire** (« not a trial, and needs no credit card ») [Vérifié : https://neon.com/pricing].
+- 100 unités de calcul-heure par projet, jusqu'à 2 unités, **mise en veille après 5 min d'inactivité, non désactivable** ; 1 Go de stockage par projet (20 Go au total) ; jusqu'à 100 projets, 10 branches par projet ; 5 Go de sortie par projet [Vérifié, même page].
+- **Au dépassement** : le calcul est **suspendu jusqu'à la période suivante ou jusqu'à un changement de forfait** ; au plafond de stockage, les écritures qui l'augmentent échouent ; **aucune donnée n'est supprimée** ; pas de facturation sur Free [Vérifié : https://neon.com/docs/introduction/plans].
+- **Restauration** : historique de **6 heures** (limité à 1 Go-mois de modifications), **1 instantané manuel**, pas de sauvegarde planifiée [Vérifié, mêmes pages].
+- **Régions UE** : Francfort `aws-eu-central-1` (et Londres, hors UE) [Vérifié : https://neon.com/docs/introduction/regions]. Disponibilité de Francfort sur Free : la page des forfaits ne restreint pas les régions [Hypothèse forte].
+- **Rôles** : `CREATE ROLE … WITH LOGIN` en SQL crée un rôle **sans** appartenance à `neon_superuser`, avec seulement les droits de base sur `public` ; le rôle par défaut n'est pas superutilisateur ; 500 rôles par branche [Vérifié : https://neon.com/docs/manage/roles]. → **RB-10 réalisable.**
+- **Usage autorisé** : décrit pour « prototypes, side projects, and small teams » ; aucune interdiction d'usage réel ou commercial trouvée dans les pages lues [Vérifié pour le texte ; conditions générales complètes non lues → Non vérifié].
+
+### 2.2 Supabase Free
+
+- 500 Mo par projet, 2 projets actifs, 5 Go de sortie ; **aucune sauvegarde automatique ni PITR** [Vérifié : https://supabase.com/pricing].
+- « **You will not be charged while using the Free Plan** » ; le plafond de dépense n'existe que sur Pro [Vérifié : https://supabase.com/docs/guides/platform/cost-control]. Comportement exact au dépassement des quotas (restriction ? lecture seule ?) [Non vérifié]. Carte bancaire exigée ? [Non vérifié].
+- **Mise en pause** : un projet est inactif s'il n'a pas assez d'activité sur sa base pendant la semaine écoulée ; « quelques requêtes par jour suffisent généralement » ; **e-mail d'avertissement environ une semaine avant**, puis e-mail de confirmation ; visiter le projet ou l'utiliser empêche la pause ; **reprise** : tableau de bord → projet → « Resume project » ; le projet revient « dans son état précédent, données et configuration comprises » ; fenêtre de reprise **incohérente dans la page** (titre : 90 jours, texte : 1 an) [Vérifié : https://supabase.com/docs/guides/platform/free-project-pausing]. Un utilisateur signale une table vidée après reprise [Non vérifié, discussion isolée : https://github.com/orgs/supabase/discussions/39271].
+- **Régions UE** : Paris `eu-west-3`, Francfort, Irlande, Stockholm [Vérifié : https://supabase.com/docs/guides/platform/regions].
+- **Rôles** : `create role "…" with login password '…'` documenté [Vérifié : https://supabase.com/docs/guides/database/postgres/roles] ; API de données désactivable [Vérifié : https://supabase.com/docs/guides/api/securing-your-api].
+- Recommandation officielle pour Free : exporter soi-même régulièrement (`supabase db dump`) et garder des copies hors site [Vérifié : https://supabase.com/docs/guides/platform/backups].
+
+### 2.3 Les autres options gratuites, et pourquoi elles sont écartées
+
+| Option | Fait vérifié | Verdict |
+|---|---|---|
+| **Render Free Postgres** | **Expire 30 jours après sa création**, 14 jours de grâce puis **suppression** ; pas de sauvegarde ; 1 Go [Vérifié : https://render.com/docs/free] | **Écarté** |
+| **Clever Cloud DEV** | Gratuit, « for testing purposes only », **pas de sauvegarde**, 256 Mo, 5 connexions [Vérifié : https://www.clever.cloud/developers/doc/deploy/databases/postgresql/ ; API https://api.clever-cloud.com/v2/products/addonproviders] | **Écarté** |
+| **alwaysdata Free** | « The Free plan cannot be used for profit purposes » [Vérifié : https://help.alwaysdata.com/en/docs/admin-billing/billing/public-cloud-prices/] ; connexions distantes aux bases interdites depuis un compte gratuit [via résultats de recherche, Non vérifié] | **Écarté** (usage lucratif) |
+| **Koyeb Free Postgres** | 5 h de temps actif, 1 Go ; **carte bancaire exigée** pour le compte [Vérifié : https://www.koyeb.com/docs/faqs/pricing] | **Écarté** |
+| **Netlify Database** | Disponible sur le forfait Free à crédits (3 bases, 5 Go, sauvegardes 3 jours) [Vérifié : https://docs.netlify.com/build/data-and-storage/netlify-database/billing-and-usage/] ; **joignable hors de Netlify** en fournissant la chaîne de connexion (« on a third-party platform ») [Vérifié : https://docs.netlify.com/build/data-and-storage/netlify-database/troubleshooting/] ; mais : région **non documentée**, **copie des données de production dans chaque deploy preview**, et sa consommation (calcul, bande passante) **puise dans les mêmes 300 crédits** que les déploiements → coupure de l'interface ET de la base au premier dépassement ; les branches automatiques ne servent à rien pour une API hébergée ailleurs | **Écarté** |
+
+---
+
+## 3. Tableau comparatif des deux candidats
+
+| Critère | **Neon Free** | Supabase Free |
+|---|---|---|
+| Carte bancaire | **Non** [Vérifié] | [Non vérifié] |
+| Dépassement | **Suspension, pas de facturation, aucune donnée supprimée** [Vérifié] | « Pas de facturation » [Vérifié] ; effet exact [Non vérifié] |
+| Inactivité | Veille de la base après 5 min, **réveil automatique** à la requête suivante | **Pause du projet** après ~7 jours de faible activité, **reprise manuelle** depuis le tableau de bord |
+| Région | Francfort (même ville que l'API Render) | **Paris** |
+| Latence vers l'API (Render Francfort) | Très faible [Hypothèse] | ~10 ms par aller-retour [Hypothèse] |
+| Restauration intégrée | **6 h d'historique** + 1 instantané manuel | **Aucune** |
+| Stockage | 1 Go / projet | 500 Mo / projet |
+| Projets séparés prod / préprod | Oui (jusqu'à 100) | Oui (2 actifs) |
+| Rôle sans DDL | **Oui** [Vérifié] | Oui [Vérifié] |
+| Surface exposée en plus de PostgreSQL | Console Neon | API de données REST (à **désactiver**), Auth, Storage |
+| Outil SQL pour apprendre | Éditeur SQL | Éditeur SQL + éditeur de tables (plus complet) |
+
+---
+
+## 4. Recommandation
+
+**[Recommandation] Neon Free, région Francfort, deux projets distincts** (`raynox-prod`, `raynox-staging`), rôles `raynox_owner` / `raynox_app` / `raynox_backup` créés **en SQL** (pas depuis la console, qui ajouterait `neon_superuser`).
+
+Arguments : seule option vérifiée **sans carte et qui coupe sans facturer** ; **réveil automatique** (pas d'intervention humaine après une semaine de congés, contrairement à la pause Supabase) ; même ville que l'API ; un filet de sécurité intégré de 6 h (utile après une fausse manipulation) ; aucune API publique supplémentaire à fermer.
+
+**Secours** : Supabase Free, région Paris, API de données désactivée. La bascule est une restauration `pg_dump` → `pg_restore` (L01 v2 §12).
+
+**Ce que Neon Free ne fait pas** : sauvegarde quotidienne conservée plusieurs jours. D'où le §5, **obligatoire**.
+
+---
+
+## 5. Sauvegardes à 0 €, chiffrées et testées (levée de RB-07)
+
+### 5.1 Principe
+
+Un **workflow GitHub Actions planifié** (une fois par jour, en dehors des heures d'ouverture), dans le **dépôt privé** du projet :
+
+```mermaid
+flowchart LR
+  A["Cron quotidien<br/>GitHub Actions"] --> B["pg_dump (format custom)<br/>compte raynox_backup<br/>TLS"]
+  B --> C["TEST : pg_restore dans un<br/>PostgreSQL jetable (conteneur<br/>de service du job)"]
+  C --> D["Contrôles automatiques :<br/>nombre de lignes par table,<br/>dernière publication, migrations"]
+  D -- "échec" --> X["Job en échec → e-mail GitHub<br/>au propriétaire"]
+  D -- "succès" --> E["Chiffrement age<br/>avec la clé PUBLIQUE du propriétaire"]
+  E --> F["Artefact GitHub chiffré<br/>rétention 30 jours"]
+  F -. "1 fois par mois" .-> G["Le propriétaire télécharge une sauvegarde,<br/>la déchiffre avec sa clé privée HORS LIGNE<br/>et la restaure en local (procédure Agent 7)"]
+```
+
+*`pg_dump` : outil officiel de PostgreSQL qui exporte une base dans un fichier. `age` : outil de chiffrement simple et moderne ; on chiffre avec une clé publique, seule la clé privée correspondante permet de déchiffrer. Artefact : fichier produit par un job GitHub Actions et conservé par GitHub.*
+
+### 5.2 Pourquoi ce montage
+
+- **La restauration est testée à chaque sauvegarde**, **avant** le chiffrement, dans le job lui-même : aucune clé de déchiffrement n'a besoin d'être dans GitHub.
+- **Le déchiffrement est testé une fois par mois** par le propriétaire sur son PC : cela prouve que la clé privée hors ligne fonctionne et qu'il sait restaurer (exigence « restaurables et testées »).
+- **Les données restent chiffrées** chez GitHub : un accès au compte GitHub ne suffit pas à lire les sauvegardes.
+- **Suppression automatique** des artefacts à l'échéance (rétention réglable de 1 à 400 jours en dépôt privé [Vérifié : https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization]) → durée de conservation maîtrisée (RGPD). **[Décision à prendre par Cyber + propriétaire]** : 30 jours proposés.
+- **Hors du fournisseur de la base** : une panne ou une fermeture du compte Neon ne détruit pas les sauvegardes.
+- **Deuxième copie hors ligne** : la sauvegarde mensuelle téléchargée par le propriétaire reste chiffrée sur son disque (ou une clé USB) : protection contre la perte du compte GitHub.
+
+### 5.3 Quotas (dépôt privé, GitHub Free)
+
+| Ressource | Quota [Vérifié : https://docs.github.com/en/billing/concepts/product-billing/github-actions] | Besoin [Hypothèse] |
+|---|---|---|
+| Minutes | 2 000 / mois | Sauvegarde ~2–3 min/jour ≈ 90 min/mois + CI |
+| Stockage d'artefacts | 500 Mo (partagé avec Packages) | Base de quelques Mo compressée × 30 jours = quelques dizaines de Mo |
+| Dépassement sans moyen de paiement | **Blocage** des exécutions, pas de facturation [Vérifié] | — |
+
+### 5.4 Points d'attention
+
+1. **Planification non garantie à la minute** : GitHub peut retarder les tâches planifiées ; sans conséquence pour une sauvegarde quotidienne [Hypothèse].
+2. Désactivation automatique des workflows planifiés après **60 jours sans activité** : documentée pour les **dépôts publics** ; pour les dépôts privés [Non vérifié] → surveiller l'onglet Actions ; tout commit relance le compteur.
+3. **Un échec doit se voir** : GitHub envoie un e-mail au propriétaire quand un workflow échoue (réglage par défaut des notifications [Hypothèse]).
+4. Le conteneur PostgreSQL de test doit avoir **la même version majeure** que Neon.
+5. La clé privée `age` : **deux copies** (PC + support hors ligne au coffre). La perdre rend toutes les sauvegardes illisibles.
+6. Le dépôt doit rester **privé** ; les journaux du job ne doivent jamais afficher de données (pas de `SELECT *` dans les contrôles, seulement des comptes de lignes).
+7. Complément gratuit : avant chaque migration, prendre l'**instantané manuel** Neon (un seul disponible) et lancer le workflow de sauvegarde à la main.
+
+Responsables : BDD (scripts `backend/db/backup/`), Cyber (chiffrement, rétention), Documentation (procédure mensuelle du propriétaire), QA (contrôles de restauration).
+
+---
+
+## 6. Sécurité de la base (récapitulatif)
+
+| Mesure | Neon Free |
+|---|---|
+| Accès navigateur | Aucun |
+| Chiffrement en transit | TLS obligatoire (`sslmode=require` minimum) |
+| Rôle de l'API | `raynox_app` : `SELECT/INSERT/UPDATE/DELETE` sur les tables métier, `INSERT` seul sur l'audit, aucun DDL (L05 §5.2) |
+| Migrations | `raynox_owner`, uniquement depuis le job GitHub Actions approuvé |
+| Sauvegarde | `raynox_backup`, lecture seule |
+| Restriction d'adresses IP | Les IP sortantes de Render Free et de GitHub Actions ne sont pas fixes [Hypothèse] → pas de liste blanche d'IP possible à 0 € ; protection par mots de passe longs, TLS et rôles minimaux |
+| Comptes Neon, GitHub, Render, Netlify | **MFA obligatoire** (RB-05) |
+
+---
+
+## 7. Sources consultées (2026-10-22)
+
+https://neon.com/pricing · https://neon.com/docs/introduction/plans · https://neon.com/docs/introduction/regions · https://neon.com/docs/manage/roles · https://supabase.com/pricing · https://supabase.com/docs/guides/platform/cost-control · https://supabase.com/docs/guides/platform/free-project-pausing · https://supabase.com/docs/guides/platform/backups · https://supabase.com/docs/guides/platform/regions · https://supabase.com/docs/guides/database/postgres/roles · https://supabase.com/docs/guides/api/securing-your-api · https://render.com/docs/free · https://www.clever.cloud/developers/doc/deploy/databases/postgresql/ · https://api.clever-cloud.com/v2/products/addonproviders · https://help.alwaysdata.com/en/docs/admin-billing/billing/public-cloud-prices/ · https://www.koyeb.com/docs/faqs/pricing · https://docs.netlify.com/build/data-and-storage/netlify-database/billing-and-usage/ · https://docs.netlify.com/build/data-and-storage/netlify-database/troubleshooting/ · https://docs.github.com/en/billing/concepts/product-billing/github-actions · https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization
+
+---
+
+# Annexe A — Version 1 (2026-10-22) : comparaison Netlify Database / Supabase / Neon pour un backend TypeScript, avec forfaits payants
+
+> Conservée comme option comparée. Ses conclusions (Supabase Pro, Netlify Pro, ≈ 45 $/mois) ne sont plus applicables à cause du budget 0 € et du backend Python, mais ses faits vérifiés restent utiles si le budget change.
+
+
+## L02 — Comparaison Netlify Database / Supabase (et Neon)
 
 | | |
 |---|---|
@@ -13,7 +171,7 @@ Légende : **[Vérifié]** (lien officiel consulté le 2026-10-22), **[Non véri
 
 ---
 
-## 1. Les options étudiées
+### 1. Les options étudiées
 
 - **A. Netlify Database** + Netlify Functions + bibliothèque d'authentification côté serveur (Better Auth).
 - **B. Supabase** (PostgreSQL + **Supabase Auth**) utilisé **uniquement depuis les Netlify Functions** ; le navigateur ne parle jamais à Supabase.
@@ -25,9 +183,9 @@ Légende : **[Vérifié]** (lien officiel consulté le 2026-10-22), **[Non véri
 
 ---
 
-## 2. Faits vérifiés par fournisseur
+### 2. Faits vérifiés par fournisseur
 
-### 2.1 Netlify Database (option A)
+#### 2.1 Netlify Database (option A)
 
 - **État** : **disponible en version générale (GA) depuis le 28 avril 2026** ; la bêta (« Netlify DB », propulsée par **Neon** depuis juin 2025) n'accepte plus de nouvelles bases depuis le 13 avril 2026. [Vérifié] https://www.netlify.com/changelog/2026-04-28-netlify-database/ ; https://www.netlify.com/changelog/2026-04-13-netlify-db-ga-coming-soon/
 - **Fournisseur sous-jacent de la version GA** : **non indiqué** par la documentation ni le changelog GA (qui mentionne seulement que la bêta utilisait une extension Neon). [Non vérifié]
@@ -58,7 +216,7 @@ Légende : **[Vérifié]** (lien officiel consulté le 2026-10-22), **[Non véri
 - **Forfaits Netlify** [Vérifié] https://www.netlify.com/pricing/ : Free 0 $ (300 crédits/mois), Personal 9 $ (1 000 crédits), Pro 20 $ (3 000 crédits). 15 crédits par déploiement de production, 20 crédits/Go de bande passante, 10 crédits/Go-heure de calcul, 2 crédits par 10 000 requêtes.
 - **Épuisement des crédits sur Free** : les fils du forum de 2026 font état de projets « en pause » et de déploiements de production bloqués, y compris par erreur. Règle officielle [Non vérifiée] ; https://answers.netlify.com/t/production-deploys-paused-all-projects-still-paused-after-monthly-credits-reset-to-300-300/168121
 
-### 2.2 Supabase (options B, B′, C)
+#### 2.2 Supabase (options B, B′, C)
 
 - **Forfait Free** [Vérifié] https://supabase.com/pricing : base de **500 Mo** par projet, 5 Go de bande passante sortante (+ 5 Go en cache), **50 000 utilisateurs actifs mensuels** pour Auth, **2 projets actifs**, **pause après 1 semaine d'inactivité**, journaux conservés 1 jour, **aucune sauvegarde automatique ni PITR**.
 - **Forfait Pro** [Vérifié] même page : **à partir de 25 $/mois** (dont 10 $ de crédit de calcul, une instance « Micro ») ; **sauvegardes quotidiennes conservées 7 jours** ; PITR en option **≈ 100 $/mois par 7 jours de rétention** ; pas de mise en pause ; plafond de dépense activé par défaut.
@@ -69,7 +227,7 @@ Légende : **[Vérifié]** (lien officiel consulté le 2026-10-22), **[Non véri
 - **Connexions** [Vérifié] https://supabase.com/docs/guides/database/connecting-to-postgres : pooler **mode transaction (port 6543) recommandé pour le serverless** ; connexion directe (5432, IPv6 ou IPv4 payant) pour migrations et `pg_dump` ; pooler partagé IPv4.
 - **Auth** [Vérifié] https://supabase.com/docs/guides/auth/rate-limits : SMTP intégré limité à **2 e-mails/heure** → SMTP personnalisé nécessaire en usage réel.
 
-### 2.3 Neon (option D)
+#### 2.3 Neon (option D)
 
 - **Free** [Vérifié] https://neon.com/pricing : 100 unités de calcul-heure par projet, mise en veille après 5 min (non désactivable), 1 Go de stockage par projet, **historique de restauration 6 h** (limité à 1 Go), 1 instantané manuel, pas d'instantanés planifiés, 5 Go de sortie.
 - **Launch** (premier payant, à l'usage, sans minimum) [Vérifié] même page : 0,106 $/unité-heure, 0,35 $/Go-mois, restauration instantanée jusqu'à **7 jours** (0,20 $/Go-mois).
@@ -77,7 +235,7 @@ Légende : **[Vérifié]** (lien officiel consulté le 2026-10-22), **[Non véri
 
 ---
 
-## 3. Tableau comparatif
+### 3. Tableau comparatif
 
 | Critère | A. Netlify Database | B. Supabase serveur uniquement (Auth Supabase) / B′ (Better Auth) | C. Supabase navigateur + RLS | D. Neon direct |
 |---|---|---|---|---|
@@ -99,9 +257,9 @@ Légende : **[Vérifié]** (lien officiel consulté le 2026-10-22), **[Non véri
 
 ---
 
-## 4. Analyse
+### 4. Analyse
 
-### 4.1 Option A — Netlify Database
+#### 4.1 Option A — Netlify Database
 
 **Points forts.** C'est la solution la plus simple pour un débutant : un seul fournisseur, une seule facture, aucune chaîne de connexion à copier, migrations SQL appliquées automatiquement au bon moment, **sauvegarde automatique avant chaque publication** (excellent garde-fou contre une mauvaise migration) et **restauration en un clic** dès le forfait gratuit.
 
@@ -114,7 +272,7 @@ Légende : **[Vérifié]** (lien officiel consulté le 2026-10-22), **[Non véri
 
 **Verdict** : excellente pour la phase de développement avec données fictives ; **non recommandée pour la production** tant que les points 1 et 2 ne sont pas levés par écrit par Netlify.
 
-### 4.2 Option B / B′ — Supabase uniquement depuis les fonctions
+#### 4.2 Option B / B′ — Supabase uniquement depuis les fonctions
 
 **Points forts.** Région **Paris** explicite ; produit mature ; API de données **désactivable** (le navigateur n'a littéralement rien à joindre) ; on crée un rôle PostgreSQL `raynox_app` limité (pas de DDL, pas de `BYPASSRLS`) et c'est sa chaîne de connexion — et elle seule — qui va dans les fonctions ; la clé `service_role` n'est **pas utilisée du tout** ; base de staging fictive séparée (2 projets gratuits) ; console SQL très pédagogique.
 
@@ -122,7 +280,7 @@ Légende : **[Vérifié]** (lien officiel consulté le 2026-10-22), **[Non véri
 
 **B vs B′.** Supabase Auth est conçu pour être appelé **depuis le navigateur** ; l'appeler uniquement depuis nos fonctions fonctionne mais sort du chemin le plus documenté, et lie nos utilisateurs au schéma `auth` de Supabase. Better Auth (B′) place les tables d'authentification dans **notre** schéma, sous nos migrations, avec des sessions révocables et un cookie `HttpOnly` émis par notre propre domaine. En contrepartie, B′ nous rend responsables d'une configuration correcte (limitation de débit, cookies, e-mails). **[Recommandation] B′**, sous réserve de l'avis de Cyber (voir rapport, désaccords anticipés).
 
-### 4.3 Option C — Supabase avec accès direct du navigateur + RLS
+#### 4.3 Option C — Supabase avec accès direct du navigateur + RLS
 
 **La tension avec l'exigence n° 3** (« aucun accès direct privilégié à PostgreSQL depuis le navigateur ») :
 
@@ -138,13 +296,13 @@ Légende : **[Vérifié]** (lien officiel consulté le 2026-10-22), **[Non véri
 
 **Verdict** : C n'est pas « interdit », mais elle fait porter toute la sécurité sur une couche (la RLS) que le propriétaire maîtrise le moins, et elle rend la base directement attaquable depuis Internet. **Non recommandée.** La RLS reste en revanche intéressante **en seconde barrière** dans B/B′.
 
-### 4.4 Option D — Neon en direct
+#### 4.4 Option D — Neon en direct
 
 Techniquement très proche de B′ (PostgreSQL pur, région Francfort, comptes à moindre privilège), avec une **meilleure restauration sur le premier forfait payant** (restauration à la minute sur 7 jours, à l'usage) et un coût probablement plus bas. Moins adapté à un débutant : facturation à l'usage moins prévisible, console moins riche que Supabase, pas de région Paris. **Alternative crédible à B′** : si le propriétaire préfère payer à l'usage, D est un bon choix. Le passage de B′ à D (ou l'inverse) est facile : même PostgreSQL, mêmes migrations, même authentification.
 
 ---
 
-## 5. Recommandation argumentée
+### 5. Recommandation argumentée
 
 **[Recommandation] Option B′ : Supabase utilisé comme PostgreSQL géré, région Paris (`eu-west-3`), API de données désactivée, accès uniquement depuis les Netlify Functions avec un rôle `raynox_app` à moindre privilège, authentification par Better Auth dans les fonctions.**
 
@@ -164,7 +322,7 @@ Conditions de la recommandation :
 
 ---
 
-## 6. Questions à poser aux fournisseurs (avant production)
+### 6. Questions à poser aux fournisseurs (avant production)
 
 1. Netlify : dans quelle région sont stockées les données de Netlify Database ? Peut-on la choisir ? Quel fournisseur sous-jacent ? Peut-on désactiver la copie des données de production dans les branches de preview ? Tarif actuel du stockage ?
 2. Netlify : comportement exact quand les crédits du forfait sont épuisés (site en pause ? fonctions coupées ?).
@@ -173,7 +331,7 @@ Conditions de la recommandation :
 
 ---
 
-## 7. Sources consultées (2026-10-22)
+### 7. Sources consultées (2026-10-22)
 
 - https://www.netlify.com/changelog/2026-04-28-netlify-database/
 - https://www.netlify.com/changelog/2026-04-13-netlify-db-ga-coming-soon/

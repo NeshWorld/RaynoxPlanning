@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connexion et démarrage – maquette</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f4f5f7; --surface: #ffffff; --surface-2: #eef0f3; --border: #d3d8df; --border-strong: #7b8491;
+  --text: #191c21; --muted: #525a66; --focus: #1d4ed8;
+  --primary-bg: #1f2937; --primary-ink: #ffffff;
+  --err-bg: #fde8ea; --err-ink: #8a1020; --err-line: #b4233a;
+  --ok-ink: #24613b; --ok-bg: #e6f4ea;
+  --banner-bg: #2b2f36; --banner-ink: #f1f3f5;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111317; --surface: #1a1d23; --surface-2: #232730; --border: #363c47; --border-strong: #6c7686;
+    --text: #e9ebef; --muted: #a7afbb; --focus: #8ab4ff;
+    --primary-bg: #e9ebef; --primary-ink: #111317;
+    --err-bg: #3d1418; --err-ink: #ffb3bd; --err-line: #f07083;
+    --ok-ink: #8fd6a6; --ok-bg: #16301f;
+    --banner-bg: #e9ebef; --banner-ink: #111317;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; min-height: 100vh; }
+h1 { font-size: 22px; margin: 0 0 4px; line-height: 1.25; }
+p { margin: 0; }
+.muted { color: var(--muted); } .small { font-size: 13px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.mock-banner { background: var(--banner-bg); color: var(--banner-ink); font-size: 12px; padding: 4px 16px; display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: center; align-items: center; }
+.demo-switch { display: inline-flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+.demo-switch button { font: inherit; font-size: 12px; color: var(--banner-ink); background: transparent; border: 1px solid currentColor; border-radius: 999px; padding: 2px 10px; min-height: 28px; cursor: pointer; }
+.demo-switch button[aria-pressed="true"] { background: var(--banner-ink); color: var(--banner-bg); font-weight: 700; }
+.stage { display: grid; place-items: center; padding: 40px 16px; min-height: calc(100vh - 40px); }
+.panel { width: 100%; max-width: 400px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 28px 24px; box-shadow: 0 10px 32px rgba(0,0,0,.08); }
+.panel[hidden] { display: none; }
+.logo { font-size: 18px; margin-bottom: 20px; display: block; }
+.field { display: flex; flex-direction: column; gap: 4px; margin-top: 14px; font-size: 14px; font-weight: 600; }
+.field input { font: inherit; font-weight: 400; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 8px; padding: 10px 12px; min-height: 46px; }
+.field input.code { font: 600 24px/1 ui-monospace, Consolas, monospace; letter-spacing: .4em; text-align: center; }
+.pw { position: relative; }
+.pw input { width: 100%; padding-right: 96px; }
+.pw button { position: absolute; right: 4px; top: 4px; bottom: 4px; font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--text); text-decoration: underline; cursor: pointer; padding: 0 10px; }
+.btn { font: inherit; font-weight: 600; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); padding: 10px 14px; min-height: 48px; cursor: pointer; width: 100%; margin-top: 20px; }
+.btn.primary { background: var(--primary-bg); color: var(--primary-ink); border-color: var(--primary-bg); }
+.btn.link { border: 0; background: transparent; text-decoration: underline; min-height: 44px; margin-top: 8px; font-weight: 400; }
+.help { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted); }
+.error { display: flex; gap: 8px; align-items: flex-start; margin-top: 14px; padding: 10px 12px; border-radius: 8px; background: var(--err-bg); color: var(--err-ink); border-left: 4px solid var(--err-line); font-size: 14px; }
+.error b { font-weight: 700; }
+.wake { text-align: center; }
+.spinner { width: 56px; height: 56px; margin: 4px auto 18px; border-radius: 50%; border: 5px solid var(--surface-2); border-top-color: var(--text); animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; border-top-color: var(--border-strong); } }
+.bar { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; margin: 18px 0 6px; }
+.bar span { display: block; height: 100%; width: 0; background: var(--text); border-radius: 4px; transition: width .5s; }
+.timeline { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.steps { list-style: none; padding: 0; margin: 18px 0 0; text-align: left; font-size: 14px; display: flex; flex-direction: column; gap: 6px; }
+.steps li { display: flex; gap: 8px; align-items: center; }
+.steps .mk { width: 22px; text-align: center; font-weight: 700; }
+.reassure { margin-top: 16px; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); font-size: 14px; text-align: left; }
+.ready { color: var(--ok-ink); background: var(--ok-bg); border-radius: 8px; padding: 10px 12px; margin-top: 14px; font-weight: 600; }
+.ready[hidden] { display: none; }
+@media (max-width: 767px) {
+  .stage { padding: 20px 16px; place-items: start center; }
+  .panel { padding: 22px 18px; border-radius: 14px; }
+}
+</style>
+</head>
+<body>
+<div class="mock-banner" role="note"><span>Maquette — données fictives · pas l'application</span>
+<span class="demo-switch" role="group" aria-label="Écran de démonstration">
+<button type="button" data-screen="wake" aria-pressed="true">1. Démarrage du serveur</button>
+<button type="button" data-screen="login" aria-pressed="false">2. Connexion</button>
+<button type="button" data-screen="error" aria-pressed="false">2 bis. Erreur</button>
+<button type="button" data-screen="mfa" aria-pressed="false">3. Code MFA (SUPER_ADMIN)</button>
+<button type="button" data-screen="late" aria-pressed="false">4. Démarrage trop long</button>
+</span></div>
+
+<div class="stage">
+
+<!-- 1. Réveil du serveur -->
+<section class="panel wake" data-screen="wake" aria-labelledby="t-wake">
+  <span class="logo">Raynox<b>Planning</b></span>
+  <div class="spinner" aria-hidden="true"></div>
+  <h1 id="t-wake">Démarrage du serveur…</h1>
+  <p class="muted">Après un moment sans utilisation, le serveur se met en veille. Il lui faut <b>environ 1 minute</b> pour redémarrer.</p>
+  <div class="bar" aria-hidden="true"><span id="wake-bar"></span></div>
+  <div class="timeline"><span id="wake-elapsed">0:00 écoulée</span><span>environ 1:00</span></div>
+  <ul class="steps" aria-live="polite">
+    <li><span class="mk" aria-hidden="true">✓</span>Page chargée</li>
+    <li><span class="mk" aria-hidden="true" id="wake-mk">…</span><span id="wake-status">Le serveur se réveille · essai n° 1, prochain essai dans 5 s</span></li>
+  </ul>
+  <p class="reassure"><b>Vous n'avez rien à faire.</b> La page réessaie toute seule et passe à la connexion dès que le serveur répond. Aucune donnée n'est perdue.</p>
+  <p class="ready" id="wake-ready" hidden>Serveur prêt. Ouverture de la connexion…</p>
+</section>
+
+<!-- 2. Connexion -->
+<section class="panel" data-screen="login" hidden aria-labelledby="t-login">
+  <span class="logo">Raynox<b>Planning</b></span>
+  <h1 id="t-login">Connexion</h1>
+  <p class="muted small">Planning du personnel · accès réservé</p>
+  <form onsubmit="return false" aria-label="Se connecter">
+    <label class="field">Identifiant<input type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" value="claire.montel"></label>
+    <label class="field">Mot de passe
+      <span class="pw"><input type="password" name="password" autocomplete="current-password" value="" placeholder="Votre mot de passe"><button type="button" aria-label="Afficher le mot de passe">Afficher</button></span>
+    </label>
+    <button type="submit" class="btn primary">Se connecter</button>
+  </form>
+  <p class="help"><b>Mot de passe oublié ?</b> Demandez à l'administrateur de l'application de le réinitialiser : il vous donnera une phrase de passe provisoire. (Pas d'envoi par e-mail.)</p>
+</section>
+
+<!-- 2 bis. Erreur de connexion -->
+<section class="panel" data-screen="error" hidden aria-labelledby="t-err">
+  <span class="logo">Raynox<b>Planning</b></span>
+  <h1 id="t-err">Connexion</h1>
+  <div class="error" role="alert"><span aria-hidden="true">✕</span><span><b>Identifiant ou mot de passe incorrect.</b> Vérifiez la saisie (majuscules, tirets). Après plusieurs essais, patientez quelques minutes.</span></div>
+  <form onsubmit="return false" aria-label="Se connecter">
+    <label class="field">Identifiant<input type="text" autocomplete="username" autocapitalize="none" spellcheck="false" value="claire.montel"></label>
+    <label class="field">Mot de passe<span class="pw"><input type="password" autocomplete="current-password" aria-invalid="true" placeholder="Votre mot de passe"><button type="button" aria-label="Afficher le mot de passe">Afficher</button></span></label>
+    <button type="submit" class="btn primary">Se connecter</button>
+  </form>
+  <p class="help">Le message ne précise jamais si c'est l'identifiant ou le mot de passe qui est faux (protection contre les essais au hasard).</p>
+</section>
+
+<!-- 3. Code MFA -->
+<section class="panel" data-screen="mfa" hidden aria-labelledby="t-mfa">
+  <span class="logo">Raynox<b>Planning</b></span>
+  <h1 id="t-mfa">Vérification en deux étapes</h1>
+  <p class="muted">Compte administrateur : saisissez le code à 6 chiffres affiché par votre application d'authentification.</p>
+  <form onsubmit="return false" aria-label="Code de vérification">
+    <label class="field">Code à 6 chiffres<input class="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="••••••"></label>
+    <button type="submit" class="btn primary">Vérifier</button>
+    <button type="button" class="btn link">Utiliser un code de secours</button>
+  </form>
+  <p class="help">Le code change toutes les 30 secondes. Téléphone perdu : utilisez un des codes de secours notés lors de l'activation (procédure dans le guide d'administration).</p>
+</section>
+
+<!-- 4. Démarrage trop long -->
+<section class="panel wake" data-screen="late" hidden aria-labelledby="t-late">
+  <span class="logo">Raynox<b>Planning</b></span>
+  <h1 id="t-late">Le serveur met plus de temps que prévu</h1>
+  <p class="muted">Cela fait plus de 2 minutes. La page continue d'essayer toutes les 15 secondes.</p>
+  <ul class="steps"><li><span class="mk" aria-hidden="true">…</span>Essai n° 14 · prochain essai dans 12 s</li></ul>
+  <button type="button" class="btn primary">Réessayer maintenant</button>
+  <p class="reassure">Si cela dure plus de 5 minutes, le service est peut-être en maintenance. Réessayez plus tard ; rien n'est perdu.</p>
+</section>
+
+</div>
+<script>
+// Scripts de la maquette : choix de l'écran et simulation du réveil (aucune requête réseau réelle).
+(function () {
+  var timer = null, t0 = 0;
+  function show(name) {
+    document.querySelectorAll('.panel').forEach(function (p) { p.hidden = p.getAttribute('data-screen') !== name; });
+    document.querySelectorAll('.demo-switch button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-screen') === name)); });
+    if (name === 'wake') startWake(); else stopWake();
+  }
+  function stopWake() { if (timer) clearInterval(timer); timer = null; }
+  function startWake() {
+    stopWake(); t0 = Date.now();
+    document.getElementById('wake-ready').hidden = true;
+    timer = setInterval(function () {
+      var s = Math.floor((Date.now() - t0) / 1000), SIM = 45; // simulation : le serveur répond après 45 s
+      document.getElementById('wake-elapsed').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' écoulée';
+      document.getElementById('wake-bar').style.width = Math.min(95, s / 60 * 100) + '%';
+      if (s >= SIM) {
+        document.getElementById('wake-bar').style.width = '100%';
+        document.getElementById('wake-mk').textContent = '✓';
+        document.getElementById('wake-status').textContent = 'Le serveur a répondu';
+        document.getElementById('wake-ready').hidden = false;
+        stopWake();
+        setTimeout(function () { show('login'); }, 2000);
+        return;
+      }
+      var essai = Math.floor(s / 5) + 1, reste = 5 - (s % 5);
+      document.getElementById('wake-status').textContent = 'Le serveur se réveille · essai n° ' + essai + ', prochain essai dans ' + reste + ' s';
+    }, 1000);
+  }
+  document.querySelectorAll('.demo-switch button').forEach(function (b) { b.addEventListener('click', function () { show(b.getAttribute('data-screen')); }); });
+  document.querySelectorAll('.pw button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var i = b.parentNode.querySelector('input'), vis = i.type === 'text';
+      i.type = vis ? 'password' : 'text'; b.textContent = vis ? 'Afficher' : 'Masquer';
+      b.setAttribute('aria-label', vis ? 'Afficher le mot de passe' : 'Masquer le mot de passe');
+    });
+  });
+  startWake();
+})();
+</script>
+</body>
+</html>

@@ -1,4 +1,255 @@
-# L06 — Structure du dépôt Git
+# L06 — Structure du dépôt Git (version 2 : backend Python, 0 €, MVP)
+
+| | |
+|---|---|
+| Responsable | Agent 1 — Architecte |
+| Relecteurs | Orchestrateur, Cybersécurité |
+| Statut | **Version 2**. La v1 (monorepo TypeScript) est conservée en **annexe A** |
+| Date | 2026-10-22 |
+| Hypothèses | Stack et hébergement de L01 v2 : Django + Ninja sur Render Free, React + Vite sur Netlify Free, Neon Free, sauvegardes GitHub Actions ; alpha à ~3 utilisateurs ; budget 0 € |
+
+Légende : **[Vérifié]**, **[Non vérifié]**, **[Hypothèse]**, **[Recommandation]**, **[Décision à prendre par le propriétaire]**.
+
+---
+
+## 1. Principes
+
+1. **Un seul dépôt GitHub privé** pour l'interface, l'API, les règles, les cas de test communs et la documentation : une modification de règle horaire (Python + TypeScript + cas de test) tient dans **une seule pull request**.
+2. **Un dossier = un agent propriétaire** ; les autres relisent.
+3. **Aucun fichier propre à un hébergeur dans le code applicatif** : seuls `netlify.toml`, `frontend/public/_redirects.template` et `render.yaml` (facultatif) dépendent des fournisseurs → portabilité (L01 v2 §12).
+4. **MVP** : seuls les outils indispensables sont mis en place au départ (§6).
+
+---
+
+## 2. Arborescence proposée
+
+```text
+RaynoxPlanning/
+├── backend/                         # API Python (Django + Django Ninja)
+│   ├── pyproject.toml               # dépendances déclarées
+│   ├── uv.lock                      # versions exactes (commité)
+│   ├── manage.py
+│   ├── config/                      # réglages Django (lus depuis les variables d'environnement)
+│   │   ├── settings.py
+│   │   ├── urls.py
+│   │   └── wsgi.py
+│   ├── accounts/                    # utilisateurs, rôles, MFA (allauth), « Voir en tant que… »
+│   ├── planning/
+│   │   ├── models.py
+│   │   ├── migrations/              # migrations Django (SQL relu via sqlmigrate)
+│   │   ├── api/                     # routes Ninja (aucune règle métier)
+│   │   ├── services/                # cas d'usage : sauvegarder, publier, dupliquer
+│   │   ├── policies/                # autorisations (rôle × rayon × état)
+│   │   └── rules/                   # RÈGLES HORAIRES PURES — FONT FOI
+│   ├── security/                    # vérification x-nf-sign, en-têtes, journal d'audit
+│   ├── db/
+│   │   ├── roles/                   # SQL de création des rôles raynox_owner / raynox_app / raynox_backup
+│   │   ├── backup/                  # scripts de sauvegarde, restauration de test, contrôles
+│   │   └── seeds/                   # données FICTIVES uniquement
+│   └── tests/                       # pytest : autorisations, règles, API
+├── frontend/                        # Interface React + TypeScript + Vite
+│   ├── src/
+│   ├── public/
+│   │   └── _redirects.template      # modèle du proxy /api/* (complété au build selon le contexte)
+│   ├── package.json
+│   ├── package-lock.json
+│   └── vite.config.ts
+├── packages/
+│   └── rules-ts/                    # COPIE TypeScript des règles horaires (affichage seulement)
+├── shared/
+│   └── rules-fixtures/              # cas de test JSON communs, lus par pytest ET Vitest
+├── scripts/
+│   └── netlify/                     # génération de _redirects selon le contexte Netlify
+├── .github/
+│   ├── workflows/
+│   │   ├── ci.yml                   # MVP : lint, tests, audits, gitleaks
+│   │   ├── backup.yml               # sauvegarde quotidienne chiffrée + restauration de test
+│   │   └── migrate.yml              # migrations : déclenchement manuel, environnement protégé
+│   └── pull_request_template.md
+├── docs/
+│   ├── conception/
+│   ├── adr/                         # une décision technique = un fichier (contexte, décision, conséquences)
+│   └── admin/                       # guides du propriétaire (Agent 7)
+├── netlify.toml                     # build du frontend, en-têtes de sécurité
+├── render.yaml                      # facultatif : description du service Render (« blueprint »)
+├── .env.example                     # valeurs FICTIVES
+├── .gitignore
+├── .gitattributes
+├── .gitleaks.toml
+├── .python-version                  # version de Python fixée
+├── .nvmrc                           # version de Node fixée (build du frontend)
+└── README.md
+```
+
+Remarques :
+- **Pas de npm workspaces obligatoires** pour le MVP : `frontend/` importe `packages/rules-ts` par un chemin relatif (alias Vite) [Recommandation : le plus simple ; à confirmer par Frontend].
+- `backend/planning/rules/` et `packages/rules-ts/` ne dépendent de rien d'autre (fonctions pures) et lisent tous deux `shared/rules-fixtures/`.
+- `render.yaml` permet de recréer le service à l'identique ; il est facultatif et ne contient **aucun secret** (les valeurs secrètes sont saisies dans le tableau de bord Render) [Hypothèse : format « Blueprint » de Render, non vérifié en détail].
+
+---
+
+## 3. Propriétaires et relecteurs
+
+| Chemin | Propriétaire | Relecteurs | Remarque |
+|---|---|---|---|
+| `backend/` (hors sous-dossiers ci-dessous) | Backend (3) | Cyber, BDD, Architecte | Le propriétaire reprendra la maintenance |
+| `backend/planning/rules/` | Backend (3) | QA, Frontend | Toute modification commence par `shared/rules-fixtures/` |
+| `backend/planning/policies/`, `backend/accounts/`, `backend/security/` | Backend (3) | **Cyber (obligatoire)**, QA | Implémente L04 |
+| `backend/planning/models.py`, `backend/*/migrations/` | BDD (4) | Backend, Cyber | Une migration appliquée en production n'est jamais modifiée |
+| `backend/db/roles/` | BDD (4) | **Cyber (obligatoire)** | RB-10 |
+| `backend/db/backup/` | BDD (4) | Cyber, Documentation, QA | RB-07 |
+| `backend/db/seeds/` | BDD (4) | Cyber (aucune donnée réelle), QA | |
+| `backend/tests/` | QA (6) pour les scénarios d'autorisation ; Backend pour les tests unitaires | Backend / QA | |
+| `frontend/` | Frontend (2) | QA, Backend, Cyber (bundle) | |
+| `packages/rules-ts/` | Frontend (2) | **Backend (obligatoire)**, QA | |
+| `shared/rules-fixtures/` | QA (6) | Backend, Frontend | Source commune des deux implémentations |
+| `.github/workflows/backup.yml`, `migrate.yml` | BDD (4) | **Cyber (obligatoire)**, Architecte | |
+| `.github/workflows/ci.yml`, `netlify.toml`, `render.yaml`, `scripts/netlify/`, `frontend/public/_redirects.template`, `.env.example`, `.gitignore`, `.gitleaks.toml`, fichiers de version | Architecte (1) | **Cyber (obligatoire)**, Orchestrateur | Fichiers à fort impact sécurité |
+| `docs/adr/` | Architecte (1) | Orchestrateur | |
+| `docs/admin/` | Documentation (7) | Cyber, BDD, Architecte | |
+| `docs/conception/` | selon `00-cadrage.md` §5 | | |
+
+---
+
+## 4. Variables d'environnement
+
+### 4.1 Règles
+
+- **Frontend** : seules les variables `VITE_*` arrivent dans le bundle, **en clair** ; Vite déconseille d'y mettre des secrets ; le préfixe est modifiable par `envPrefix` [Vérifié : https://vite.dev/guide/env-and-mode]. **Jamais de secret en `VITE_*`.** Un contrôle CI vérifie que `envPrefix` n'est pas modifié et cherche des motifs de secrets (`postgres://`, `postgresql://`, noms des variables serveur) dans `frontend/dist/`.
+- **Backend** : Django lit **toute** sa configuration dans les variables d'environnement ; aucun réglage de production dans le code. `DEBUG` est faux par défaut et ne devient vrai qu'en local.
+
+### 4.2 Inventaire
+
+| Variable | Public / secret | Où | Remarque |
+|---|---|---|---|
+| `VITE_APP_ENV` | Public | Build Netlify / `.env` local | `local` / `staging` / `production` (bandeau « préproduction ») |
+| `API_ORIGIN` | Non secret | Netlify (build), par contexte | URL de l'API à insérer dans `_redirects` (production vs préproduction) |
+| `API_PROXY_SIGNING_SECRET` | **Secret** | Netlify (variable marquée secrète ; scope *Runtime* si les scopes sont disponibles) **et** Render | Signature `x-nf-sign` [Vérifié : https://docs.netlify.com/manage/routing/redirects/rewrites-proxies/] |
+| `APP_ENV` | Non secret | Render | Doit correspondre au `deploy_context` accepté |
+| `DJANGO_SECRET_KEY` | **Secret** | Render (une valeur par service) | Régénérée en cas de fuite (déconnecte tout le monde) |
+| `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS` | Non secret | Render | Origine du site Netlify |
+| `DATABASE_URL` | **Secret** | Render | Rôle `raynox_app`, `sslmode=require` |
+| `DATABASE_URL_MIGRATIONS` | **Secret** | Secret GitHub Actions (environnement protégé) + `.env` local | Rôle `raynox_owner` ; **jamais** chez Render |
+| `DATABASE_URL_BACKUP` | **Secret** | Secret GitHub Actions | Rôle `raynox_backup` |
+| `BACKUP_AGE_RECIPIENT` | Public (clé publique) | Variable GitHub Actions | La clé privée reste hors ligne |
+
+### 4.3 `.env.example` proposé (valeurs fictives)
+
+```dotenv
+# ================= FRONTEND (PUBLIC) =================
+# Tout ce qui commence par VITE_ est visible par n'importe qui. JAMAIS de secret ici.
+VITE_APP_ENV=local
+
+# ================= BACKEND (SERVEUR UNIQUEMENT) =================
+APP_ENV=local
+DJANGO_DEBUG=true
+DJANGO_SECRET_KEY=CHANGE_ME
+DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1
+DJANGO_CSRF_TRUSTED_ORIGINS=http://localhost:5173
+# Base locale, données fictives uniquement
+DATABASE_URL=postgres://raynox_app:CHANGE_ME@localhost:5432/raynox_dev
+DATABASE_URL_MIGRATIONS=postgres://raynox_owner:CHANGE_ME@localhost:5432/raynox_dev
+# Secret de signature du proxy. Le code doit échouer « fermé » : sans secret valide,
+# l'API refuse toutes les requêtes, sauf en local (APP_ENV=local ET DJANGO_DEBUG=true).
+API_PROXY_SIGNING_SECRET=CHANGE_ME
+```
+
+---
+
+## 5. Branches et revues (simple)
+
+- **`main`** protégée : fusion uniquement par pull request avec CI verte ; pas de `force push`. Elle alimente automatiquement la **préproduction** (Render staging, previews Netlify).
+- **Production** : déploiement **manuel** après validation (Render : déploiement manuel ou étiquette ; Netlify : publication manuelle). **Rappel 0 €** : chaque déploiement de production Netlify coûte 15 des 300 crédits mensuels [Vérifié : https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/how-credits-work/] → regrouper les mises en production (au plus une ou deux par semaine).
+- Branches courtes `feat/…`, `fix/…`, `db/…`, `docs/…` ; une branche = un sujet = un agent propriétaire.
+- Fusion « squash » ; le **propriétaire fusionne**.
+- Ordre de mise en production : sauvegarde → migrations (job manuel) → API → interface.
+- **Éviter** l'action « review app » de Clever Cloud ou tout workflow `pull_request_target` qui exposerait des secrets au code d'une PR.
+
+---
+
+## 6. Outils : indispensables au MVP ou plus tard
+
+| Outil | Rôle | MVP ? |
+|---|---|---|
+| **uv** + `uv.lock` | Installe les versions exactes des dépendances Python (le fichier de verrouillage est commité). Éditeur racheté par OpenAI en 2026, outil open source [Vérifié via presse] ; repli : pip-tools (`requirements.txt` avec empreintes) | **Oui** |
+| **Ruff** (lint + format, règles de sécurité `S`) | Erreurs, style, SQL construit par chaîne, secrets en dur | **Oui** |
+| **pytest** (+ pytest-django) | Tests des règles, des autorisations, de l'API | **Oui** |
+| **pip-audit** | Dépendances Python vulnérables (base PyPA/OSV) | **Oui** |
+| `npm audit`, ESLint, Prettier, Vitest | Équivalents côté frontend | **Oui** (Vitest pour les cas de test communs) |
+| **gitleaks** | Détecteur de secrets : hook local avant commit **et** CI ; scan de l'historique avant le premier déploiement | **Oui** (exigence du cahier §8.3) |
+| Contrôle du bundle (`envPrefix`, motifs de secrets) | Script de CI | **Oui** |
+| mypy ou pyright | Vérification des types Python | Plus tard (mypy 2.4.0 ou pyright 1.1.414 disponibles [Vérifié PyPI]) |
+| Bandit (séparé) | Analyse de sécurité Python | Plus tard (les règles `S` de Ruff en reprennent l'essentiel) |
+| Dependabot | Propositions de mises à jour | Plus tard (gratuit, mais génère du bruit) |
+| Playwright | Tests bout en bout | Plus tard (quelques parcours manuels au MVP) |
+| CodeQL | Analyse statique | Plus tard ; sur dépôt privé, nécessite une offre GitHub payante [Non vérifié] |
+| Supervision, tableaux de bord | — | Plus tard |
+
+**CI = GitHub Actions** (2 000 minutes/mois gratuites en dépôt privé [Vérifié : https://docs.github.com/en/billing/concepts/product-billing/github-actions]). Chaîne MVP d'une PR : Ruff → pytest (avec un PostgreSQL de service) → pip-audit → Vitest → build du frontend → contrôle du bundle → npm audit → gitleaks.
+
+---
+
+## 7. Ajouts proposés au `.gitignore` (à appliquer par l'orchestrateur)
+
+L'existant couvre `.env*` (sauf `.env.example`), clés, `secrets/`, dumps (`*.dump`, `*.sql.gz`, `*.backup`, `backups/`), `node_modules/`, `dist/`, `build/`, `.netlify/`, `coverage/`, journaux. **Ne jamais ignorer `*.sql`** (scripts de rôles).
+
+```gitignore
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+htmlcov/
+.coverage
+staticfiles/
+media/
+*.sqlite3
+
+# --- Fichiers locaux sensibles (recommandé par Vite) ---
+*.local
+
+# --- Sauvegardes chiffrées et clés age (jamais dans Git) ---
+*.age
+age-key*.txt
+*.gpg
+
+# --- Exports pouvant contenir des données RH ---
+exports/
+*.xlsx
+*.csv
+!shared/rules-fixtures/**
+!**/fixtures/**/*.csv
+
+# --- Résultats de tests et caches ---
+playwright-report/
+test-results/
+*.tsbuildinfo
+.eslintcache
+.vite/
+
+# --- Rapports d'outils de sécurité ---
+gitleaks-report*.json
+```
+
+---
+
+## 8. Décisions à prendre
+
+1. **[Propriétaire]** Dépôt GitHub **privé** (indispensable : les sauvegardes chiffrées et les workflows y vivent).
+2. **[Orchestrateur]** Valider l'attribution des dossiers (§3) et l'inscrire dans `00-cadrage.md`.
+3. **[Backend + Frontend]** Alias Vite vers `packages/rules-ts` ou npm workspaces.
+4. **[BDD + Cyber]** Rétention des artefacts de sauvegarde (30 jours proposés).
+
+---
+
+# Annexe A — Version 1 (2026-10-22) : structure du dépôt pour un backend TypeScript
+
+> Conservée comme option comparée (décision D-007 : backend Python). Titres décalés d'un niveau.
+
+
+## L06 — Structure du dépôt Git
 
 | | |
 |---|---|
@@ -13,7 +264,7 @@ Hypothèse de départ : stack recommandée dans L01 (React/Vite, Netlify Functio
 
 ---
 
-## 1. Principes
+### 1. Principes
 
 1. **Un seul dépôt** (« monorepo ») avec **npm workspaces** : le frontend, le backend et les paquets partagés vivent ensemble et se mettent à jour dans la même pull request. *Workspace : sous-projet avec son propre `package.json`, dont les dépendances sont installées une seule fois à la racine.*
 2. **Un dossier = un agent propriétaire.** Les autres agents proposent leurs changements via l'orchestrateur ou une revue ; ils ne modifient pas directement.
@@ -22,7 +273,7 @@ Hypothèse de départ : stack recommandée dans L01 (React/Vite, Netlify Functio
 
 ---
 
-## 2. Arborescence proposée
+### 2. Arborescence proposée
 
 ```text
 RaynoxPlanning/
@@ -101,7 +352,7 @@ Remarques :
 
 ---
 
-## 3. Propriétaires et relecteurs par dossier
+### 3. Propriétaires et relecteurs par dossier
 
 | Chemin | Propriétaire principal | Relecteurs | Remarque |
 |---|---|---|---|
@@ -126,15 +377,15 @@ Remarques :
 
 ---
 
-## 4. Variables d'environnement
+### 4. Variables d'environnement
 
-### 4.1 La règle
+#### 4.1 La règle
 
 - **[Vérifié]** Vite n'expose au code navigateur que les variables préfixées `VITE_` ; elles sont **intégrées en clair** dans le bundle ; la documentation de Vite déconseille d'y mettre des secrets ; le préfixe est modifiable via l'option `envPrefix` ; les fichiers `*.local` sont destinés aux valeurs locales sensibles — https://vite.dev/guide/env-and-mode (consulté le 2026-10-22).
 - **Règle : jamais de secret dans une variable `VITE_*`.** Tout ce qui commence par `VITE_` doit être considéré comme **affiché publiquement**.
 - **Garde-fou** : un contrôle CI (`scripts/checks/`) vérifie que `envPrefix` n'est pas modifié dans `vite.config.ts` (un `envPrefix: ''` exposerait toutes les variables) et cherche dans `dist/` des motifs de secrets (`postgres://`, `postgresql://`, noms de variables serveur).
 
-### 4.2 Inventaire initial
+#### 4.2 Inventaire initial
 
 | Variable | Public / Secret | Où | Contextes |
 |---|---|---|---|
@@ -149,7 +400,7 @@ Remarques :
 | `BETTER_AUTH_URL` | Non secret | Fonctions | URL publique du site par contexte |
 | `EMAIL_API_KEY` | **Secret** | Fonctions | Plus tard, si réinitialisation par e-mail |
 
-### 4.3 `.env.example` proposé (valeurs fictives, ne ressemblant à aucun vrai secret)
+#### 4.3 `.env.example` proposé (valeurs fictives, ne ressemblant à aucun vrai secret)
 
 ```dotenv
 # ---------- PUBLIC (intégré au bundle navigateur) ----------
@@ -168,14 +419,14 @@ BETTER_AUTH_URL=http://localhost:8888
 
 Le vrai fichier `.env` (non commité) est créé par copie de `.env.example`. **[Recommandation]** Netlify CLI peut aussi fournir les variables du contexte « Local development » ; on évitera d'y mettre des secrets de production.
 
-### 4.4 Injection dans Netlify
+#### 4.4 Injection dans Netlify
 
 **[Vérifié]** https://docs.netlify.com/build/environment-variables/overview/ : valeurs par contexte (Production, Deploy Previews, Branch deploys, Local development) ; option « Contains secret values » (non disponible pour Local development) ; restriction par **scope** (Builds / Functions / Runtime) **réservée aux forfaits Pro et Enterprise** ; seuls les Team Owners lisent et modifient les valeurs partagées.
 **[Vérifié]** Analyse automatique des secrets dans le build, qui fait échouer le déploiement — https://docs.netlify.com/build/environment-variables/secrets-controller/ ; **ne jamais** utiliser `SECRETS_SCAN_ENABLED=false`.
 
 ---
 
-## 5. Stratégie de branches et de revues (simple)
+### 5. Stratégie de branches et de revues (simple)
 
 **[Recommandation] « GitHub Flow » simplifié** :
 
@@ -203,7 +454,7 @@ gitGraph
 
 ---
 
-## 6. Outils de qualité
+### 6. Outils de qualité
 
 | Outil | Rôle | Quand | Remarque |
 |---|---|---|---|
@@ -225,7 +476,7 @@ Version de Node : fixée dans `.nvmrc` et `netlify.toml`, sur une version LTS su
 
 ---
 
-## 7. Ajouts proposés au `.gitignore` (à appliquer par l'orchestrateur)
+### 7. Ajouts proposés au `.gitignore` (à appliquer par l'orchestrateur)
 
 Le `.gitignore` actuel couvre déjà : `.env`, `.env.*` (sauf `.env.example`), clés (`*.pem`, `*.key`…), `secrets/`, sauvegardes (`*.dump`, `*.sql.gz`, `*.backup`, `backups/`), `node_modules/`, `dist/`, `build/`, `.netlify/`, `coverage/`, journaux et fichiers d'OS. **Attention : ne jamais ajouter `*.sql`**, cela ignorerait les migrations.
 
@@ -270,7 +521,7 @@ Remarque : `.env.*` avec `!.env.example` fonctionne déjà ; garder cette except
 
 ---
 
-## 8. Décisions à prendre
+### 8. Décisions à prendre
 
 1. **[Propriétaire]** Dépôt GitHub privé (recommandé).
 2. **[Propriétaire]** Publication automatique en production pendant le développement, verrouillée avant les vraies données (recommandé).
