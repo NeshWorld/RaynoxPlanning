@@ -30,6 +30,7 @@ Chaque question a une recommandation. Répondre « d'accord » valide la recomma
 | Q14 | **Notes du jour** (« livraison à 7 h », « inventaire ») : visibles tout de suite, ou seulement au prochain « Publier » comme les horaires ? | Comme les horaires : visibles au prochain « Publier » (L03 v2 le permet avec `day_note_published`). Si Q4 est validée, les absences restent visibles tout de suite et la table `absence_published` est inutile. | BDD |
 | Q13 | **Phrase de passe** d'un compte de test : affichée une seule fois, à changer à la première connexion. | D'accord. | UI/UX |
 
+| Q16 | **Nuit en deux morceaux** : un créneau 22:00 → 00:00 puis un autre 00:00 → 06:00 le lendemain. Aujourd'hui, le calcul y verrait deux journées et une alerte « repos 0 min ». | Deux créneaux qui se touchent à minuit forment **une seule période de travail** : aucune alerte de repos entre les deux. | QA (Q-QA-1) |
 | Q15 | **PostgreSQL sur ton PC** (pour développer en local) : installation classique sous Windows, ou Docker ? | **Installation classique** (installateur officiel avec pgAdmin) : Docker Desktop est plus lourd et la documentation consultée ne liste pas Windows 11 Home pour son moteur WSL 2. | Documentation (DT-6) |
 
 ## B. Questions de sécurité (avec recommandation de l'agent Cybersécurité)
