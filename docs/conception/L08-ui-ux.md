@@ -53,7 +53,7 @@ Petit lexique pour ce document :
 4. **L'état du planning est toujours visible.** Brouillon / publié / publié puis modifié, et « modifications non sauvegardées » ne doivent jamais être devinés.
 5. **Lecture rapide sur la grille, précision dans le panneau.** La grille semaine sert à voir et à modifier vite ; le panneau « journée » sert à ajuster finement avec l'axe du temps (voir §3).
 6. **Le clavier vaut la souris.** Toute action faisable au glisser est faisable au clavier (saisie d'heure, flèches).
-7. **Minimisation.** On n'affiche une donnée personnelle que si la personne qui regarde en a besoin pour son travail (motif d'absence, contrat).
+7. **Minimisation.** On n'affiche une donnée personnelle que si la personne qui regarde en a besoin pour son travail (contrat, absences).
 8. **Mobile = consulter.** Sur téléphone, on consulte ; l'édition est réservée à l'ordinateur (proposition, §8).
 
 ### 1.2 Hiérarchie visuelle
@@ -65,7 +65,7 @@ Petit lexique pour ce document :
 | **2 — Important** | Affectation (rayon du créneau), heures travaillées du jour, total semaine, écart au contrat | Filet coloré du rayon à gauche du bloc ; mention « Renfort F&L » si le rayon diffère du rayon habituel ; totaux en 12–13 px | Nécessaire pour vérifier la couverture et le contrat, mais lu après l'horaire. |
 | **3 — Secondaire** | Pauses calculées, contrat, rayon habituel, coupure d'une journée coupée, mini-barre de position dans la journée | Texte 11–12 px gris (contraste ≥ 4,5:1 malgré tout) | Utile au contrôle, pas à la lecture rapide. |
 | **4 — Contexte** | Jour férié, note du jour, état de publication des autres rayons | Hachures discrètes, pastille « Note » ou « Férié » dans l'en-tête de colonne, bulle au survol/toucher | Doit être repérable mais ne pas concurrencer les horaires. |
-| **Masqué par défaut** | Texte complet des notes, motif d'absence (selon les droits), détail du calcul des pauses, contrats des salariés d'autres rayons, historique | Bulle, panneau, ou non affiché selon les droits | Réduit le bruit et protège les données personnelles. |
+| **Masqué par défaut** | Texte complet des notes, détail du calcul des pauses, contrat et écart des collègues (pour un lecteur), rayons sans droit, historique. Aucun motif d'absence n'existe (D-012) | Bulle, panneau, ou non affiché selon les droits | Réduit le bruit et protège les données personnelles. |
 
 ---
 
@@ -101,7 +101,7 @@ Petit lexique pour ce document :
 │ ● Caisses · 24 h     │        │ ✂ 4 h  │        │ ✂ 4 h  │        │        │                   │
 │ 24 h · 1 h 12 · ✓    │        │▌16–20  │        │▌16–20  │        │ 6 h    │ 4 h · 12 min      │
 ├──────────────────────┼────────┴────────┴────────┴────────┴────────┴────────┼───────────────────┤
-│ Inès Valadier        │ Congé payé · lun. 26 → sam. 31 oct.  (hachuré)       │  ▨ —              │
+│ Inès Valadier        │ CONGÉS · lun. 26 → sam. 31 oct. (fond plein)         │  ▨ —              │
 ├──────────────────────┴───────────────────────────────────────────────────────┴───────────────────┤
 │ ● Fruits et légumes · 2 salariés  ┆PUBLIÉ┆ 21 oct. · 🔒 lecture seule                           │
 │   … lignes en lecture seule, colonne salarié réduite (nom + rayon)                              │
@@ -127,7 +127,7 @@ Petit lexique pour ce document :
 | Rayon habituel + contrat | ● Caisses · contrat 35 h | Pastille de couleur **et** nom du rayon. |
 | Total planifié | Planifié **35 h** | Recalculé immédiatement à chaque modification. |
 | Total pauses | Pauses 1 h 45 | Somme des pauses calculées par jour. |
-| Écart au contrat | `✓ = contrat` / `⚠ +1 h` / `⚠ −2 h` / « Congé · écart non calculé » | Vert discret si nul, pastille ambre avec signe et icône sinon. |
+| Écart au contrat | `✓ = contrat` / `⚠ +1 h` / `⚠ −2 h` / « Congés / absence cette semaine » (L11 Q3) | Vert discret si nul, pastille ambre avec signe et icône sinon. |
 
 **[Recommandation]** Pour les salariés **d'un autre rayon** affichés en lecture seule, la colonne se réduit au nom et au rayon : le contrat et les totaux ne sont pas nécessaires à un manager d'un autre rayon (minimisation, à confirmer avec Cybersécurité).
 
@@ -211,7 +211,7 @@ Une mini-barre décorative de la position des créneaux (inspirée de l'option B
 
 **[Décision à prendre par le propriétaire]**
 1. Valider l'option A (grille + panneau journée) comme mode d'édition principal.
-2. La vue C (jour du rayon, temps vertical) doit-elle être dans la première version, ou plus tard ?
+2. ~~La vue C doit-elle être dans la première version ?~~ **v2 : hors MVP (D-013).** Le point 3 ci-dessous (glisser vers un autre jour ou un autre salarié) est aussi hors MVP ; seul le glisser **dans le panneau journée** reste dans le MVP.
 3. Le glisser-déposer d'un créneau **d'un jour à un autre** ou **d'un salarié à un autre** directement dans la grille est-il souhaité dès la première version ? (Je propose : oui pour déplacer/copier un créneau entier, avec `Ctrl` pour copier ; c'est indépendant de l'axe du temps.)
 
 ---
@@ -227,18 +227,18 @@ Toutes les modifications sont **locales et immédiates** (recalcul instantané �
 | Modifier les heures | Panneau : champs Début / Fin ; glisser une poignée | Saisie ; dans le panneau `↑`/`↓` déplace le bord actif d'un pas | Formats acceptés : `9`, `9h`, `9h30`, `09:30`, `930`. Affichage toujours normalisé en `HH:MM`. |
 | Redimensionner | Poignée haute / basse du bloc (panneau) | `↑`/`↓` sur le bord actif, `Tab` pour passer d'un bord à l'autre | Bulle flottante pendant le glisser : « 20:15 · 7 h 15 ». |
 | Déplacer dans la journée | Glisser le bloc (panneau) | `Maj+↑`/`Maj+↓` | La durée est conservée. |
-| Déplacer / copier vers un autre jour ou salarié | Glisser le bloc dans la grille ; `Ctrl` = copier | `Ctrl+X` / `Ctrl+C` / `Ctrl+V` sur cellules | **[Décision à prendre par le propriétaire]** (voir §3.4, point 3). |
+| Déplacer / copier vers un autre jour ou salarié | Glisser le bloc dans la grille ; `Ctrl` = copier | `Ctrl+X` / `Ctrl+C` / `Ctrl+V` sur cellules | **v2 : hors MVP (D-013).** |
 | Plusieurs créneaux / journée coupée | « + Ajouter un créneau » dans le panneau ; saisie `9-12 16-20` | Idem | La coupure est affichée « ✂ coupure 4 h », non comptée. |
-| Changer le rayon d'un créneau | Menu « Rayon » du créneau (panneau) ou clic droit → « Affecter à… » | Menu accessible au clavier | Le bloc prend la couleur du rayon cible, bordure pointillée, étiquette « Renfort F&L ». Le rayon habituel du salarié ne change pas. Le créneau apparaît aussi, en ligne « Renfort », dans le planning du rayon cible. |
+| Changer le rayon d'un créneau | Menu « Rayon » du créneau (panneau) ou clic droit → « Affecter à… » | Menu accessible au clavier | Le bloc prend la couleur du rayon cible, bordure pointillée, étiquette « Renfort F&L ». Le rayon habituel du salarié ne change pas. Le créneau apparaît aussi, en ligne « Renfort », dans le planning du rayon cible. **v2** : c'est l'opération `transfer` de la sauvegarde, permise seulement avec l'Édition sur **les deux** rayons (C5). Sinon, le rayon est grisé dans le menu avec la mention « droit Lecture seulement », et c'est l'éditeur du rayon cible qui place le renfort (D-015). |
 | Supprimer | Bouton « Supprimer » ; touche `Suppr` | `Suppr` | **[Recommandation]** Pas de boîte de confirmation pour un créneau : suppression immédiate + message « Créneau supprimé · [Annuler] » pendant 8 s, et `Ctrl+Z` toujours possible. Confirmation obligatoire seulement pour les suppressions en masse (vider un jour, une semaine). |
-| Annuler / rétablir | Boutons ↶ ↷ dans la barre d'outils (infobulle décrivant l'action : « Annuler : déplacement du créneau de Noé Garnier ») | `Ctrl+Z` / `Ctrl+Y` (et `Ctrl+Maj+Z`) | L'historique porte sur les modifications **depuis l'ouverture de la page**, y compris après une sauvegarde. Il ne survit pas au rechargement (l'historique détaillé est une fonctionnalité différée). Les raccourcis ne s'appliquent pas pendant la saisie dans un champ texte (le champ garde son propre Ctrl+Z). |
-| Dupliquer une semaine | Bouton « Dupliquer la semaine… » | — | Boîte de dialogue : semaine source, semaine(s) cible(s), salariés concernés, que faire des congés/absences et jours fériés de la semaine cible (proposé : ne pas créer de créneau sur un congé ou un jour d'absence, signaler les jours fériés), et que faire si la cible contient déjà des créneaux (remplacer / ajouter / annuler). Le résultat est un **brouillon**, jamais publié automatiquement. |
+| Annuler / rétablir | Boutons ↶ ↷ dans la barre d'outils (infobulle décrivant l'action : « Annuler : déplacement du créneau de Noé Garnier ») | `Ctrl+Z` / `Ctrl+Y` (et `Ctrl+Maj+Z`) ; sur Mac : `Cmd+Z` / `Cmd+Maj+Z` (et `Cmd+Y`), en réponse à L09 SC-08 | L'historique porte sur les modifications **depuis l'ouverture de la page**, y compris après une sauvegarde. Il ne survit pas au rechargement (l'historique détaillé est une fonctionnalité différée). Les raccourcis ne s'appliquent pas pendant la saisie dans un champ texte (le champ garde son propre Ctrl+Z). |
+| Dupliquer une semaine (**v2 : hors MVP**, D-013 ; contrat seulement esquissé) | Bouton « Dupliquer la semaine… » | — | Boîte de dialogue : semaine source, semaine(s) cible(s), salariés concernés, que faire des congés/absences et jours fériés de la semaine cible (proposé : ne pas créer de créneau sur un congé ou un jour d'absence, signaler les jours fériés), et que faire si la cible contient déjà des créneaux (remplacer / ajouter / annuler). Le résultat est un **brouillon**, jamais publié automatiquement. |
 
 **Pas de magnétisme.** **[Recommandation]** 15 minutes par défaut ; `Alt` pendant le glisser pour un pas de 5 minutes ; la saisie clavier accepte toujours n'importe quelle minute. **[Décision à prendre par le propriétaire]** Pas par défaut (5, 15 ou 30 min), et s'il est paramétrable par magasin.
 
 **Recalcul immédiat.** Heures du jour, pause du jour, total semaine, écart au contrat, alertes de repos et de chevauchement : recalculés dans le navigateur à chaque modification (moins de 50 ms visés), puis recalculés par le serveur à la sauvegarde, qui fait foi (voir §15).
 
-**Chevauchement** (deux créneaux du même salarié qui se recouvrent) : autorisé à l'écran pendant l'édition (pour ne pas gêner un glisser), signalé immédiatement par une alerte rouge-brun « Chevauchement 30 min » avec hachures. **[Décision à prendre par le propriétaire]** Le serveur doit-il refuser de sauvegarder un chevauchement (code `SHIFT_OVERLAP`) ou seulement l'alerter ? Je recommande de **refuser à la sauvegarde** : un chevauchement est une erreur, pas une situation de travail.
+**Chevauchement** (deux créneaux du même salarié qui se recouvrent) : autorisé à l'écran pendant l'édition (pour ne pas gêner un glisser), signalé immédiatement par une alerte rouge-brun « Chevauchement 30 min » avec hachures. **v2 (L11 Q1, `contrats-api.md` §3.4.2)** : dans le **même rayon**, la sauvegarde est refusée (422 `SHIFT_OVERLAP`, tous les cas d'un coup) ; l'interface marque les cellules et garde les modifications à l'écran. Entre **deux rayons** : alerte non bloquante `SHIFT_OVERLAP_OTHER_DEPARTMENT`.
 
 ---
 
@@ -250,18 +250,20 @@ L'indicateur se trouve dans la barre d'outils, toujours visible, à gauche des b
 
 | État | Libellé et forme | Qui le voit |
 |---|---|---|
-| Brouillon jamais publié | Pastille **BROUILLON** à bordure pointillée + « non visible des salariés » | Managers du rayon, SUPER_ADMIN |
-| Publié, identique au brouillon | Pastille **PUBLIÉ** à bordure pleine + coche + « le 21 oct. à 17:05 par C. Montel » | Tous ceux qui ont le droit de voir |
-| Publié puis modifié | Pastilles **PUBLIÉ** + **MODIFICATIONS NON PUBLIÉES (3)** + lien « Voir ce que voient les salariés » | Managers, SUPER_ADMIN ; les salariés continuent de voir la version publiée |
+| Jamais sauvegardé (`NEVER_SAVED`) | Grille vide + encart « Aucun créneau pour la semaine 45 » | Éditeurs du rayon, SUPER_ADMIN |
+| Brouillon jamais publié (`DRAFT_ONLY`) | Pastille **BROUILLON** à bordure pointillée + « non visible des salariés » | Éditeurs du rayon, SUPER_ADMIN |
+| Publié, identique au brouillon (`PUBLISHED`) | Pastille **PUBLIÉ** à bordure pleine + coche + « le 21 oct. à 17:05 par C. Montel » | Tous ceux qui ont le droit de voir |
+| Publié puis modifié (`PUBLISHED_WITH_CHANGES`, D-009) | Pastilles **PUBLIÉ 23 OCT.** + **3 MODIFICATIONS NON PUBLIÉES** (inversée, sombre ; jamais ambre, couleur réservée aux alertes) + « L'équipe voit encore la version du 23 oct. » + lien « Voir ce que voit l'équipe » (`mode=published`) ; étiquette « modifié » sur les cellules concernées | Éditeurs, SUPER_ADMIN. Un lecteur ne voit que la version publiée et l'état `NOT_PUBLISHED` ou `PUBLISHED` |
 
 Indépendamment : **modifications non sauvegardées** (« ● 2 modifications non sauvegardées · dernière sauvegarde 10:42 »). Si on quitte la page ou change de semaine avec des modifications non sauvegardées : boîte « Sauvegarder avant de quitter ? [Sauvegarder] [Quitter sans sauvegarder] [Rester] ».
 
-**[Recommandation]** Pas de sauvegarde automatique silencieuse pour la première version : le cahier des charges distingue clairement Sauvegarder et Publier, et une sauvegarde manuelle est plus facile à comprendre. En revanche, une **copie de secours locale** (dans le navigateur, effacée à la sauvegarde) évite de perdre le travail si l'onglet se ferme. **[Décision à prendre par le propriétaire]** Sauvegarde automatique du brouillon toutes les N minutes : oui / non. (À valider aussi avec Cybersécurité, car une copie locale contient des données de planning.)
+**[Recommandation]** Pas de sauvegarde automatique silencieuse pour la première version : le cahier des charges distingue clairement Sauvegarder et Publier, et une sauvegarde manuelle est plus facile à comprendre. En revanche, une **copie de secours locale** (dans le navigateur, effacée à la sauvegarde) évite de perdre le travail si l'onglet se ferme. **v2** : sauvegarde automatique hors MVP (D-013). Copie locale : règles de L05 T-30 et L09 RV-09 (effacée à la déconnexion et quand un autre utilisateur se connecte, absente en Lecture et en aperçu, sans noms ni contrats, expirée après 24 h).
 
 ### 5.2 Boutons
 
 - **Sauvegarder** : bouton secondaire (contour), raccourci `Ctrl+S`. Désactivé s'il n'y a rien à sauvegarder. Pendant l'envoi : « Sauvegarde… » avec indicateur ; succès : « Sauvegardé à 10:47 » discret (3 s) ; échec : bandeau d'erreur persistant avec « Réessayer » (les modifications restent à l'écran).
-- **Publier…** : bouton principal (plein, sombre), les points de suspension indiquent qu'une confirmation suit. Publier sauvegarde aussi.
+- **Publier…** : bouton principal (plein, sombre) ; les points de suspension indiquent qu'une confirmation suit. Libellé selon l'état : « Publier… » (jamais publié), « Publier les modifications (N)… » (publié puis modifié), « À jour » désactivé (publié, rien de nouveau). Publier sauvegarde aussi : techniquement, **deux requêtes** (sauvegarde puis publication, chacune avec sa clé d'idempotence, `contrats-api.md` §3.5) ; le récapitulatif s'appuie sur la réponse de la sauvegarde.
+- Pour les tests Playwright, le nom accessible commence toujours par « Publier » : `getByRole('button', { name: /^Publier/ })`.
 
 ### 5.3 Confirmation de publication (récapitulatif)
 
@@ -282,7 +284,7 @@ Indépendamment : **modifications non sauvegardées** (« ● 2 modifications no
 
 Le libellé du bouton reprend le nombre d'alertes : on ne publie pas par réflexe sans les avoir vues. Si aucune alerte : « Publier ».
 
-**[Décision à prendre par le propriétaire]** Après publication, une modification reste-t-elle en brouillon jusqu'à republication (recommandé : oui, les salariés gardent la version publiée), et faut-il prévenir les salariés concernés (les notifications push sont différées ; un simple marqueur « modifié le … » sur leur planning est possible) ?
+**v2 : tranché par D-009** (invisible jusqu'à la republication). Le salarié voit le marqueur « Modifié le … » sur les jours concernés (`changedInLatestPublication` de `/me/schedule`).
 
 ### 5.4 Conflit de version (un autre manager a modifié entre-temps)
 
@@ -302,9 +304,9 @@ Principe (verrouillage optimiste, proposé dans le cadrage) : le navigateur envo
 └──────────────────────────────────────────────────────────────┘
 ```
 
-- **Recharger et réappliquer** : le client recharge la version serveur puis rejoue ses modifications ; s'il n'y a pas de recouvrement (créneaux différents), c'est transparent ; s'il y en a, les cellules en conflit sont marquées et le manager choisit cellule par cellule.
-- **Jamais d'option « Écraser »** par défaut pour un manager. **[Décision à prendre par le propriétaire]** SUPER_ADMIN peut-il forcer l'écrasement ?
-- **[Recommandation]** Prévention : un bandeau discret « Marc Ferrandi consulte aussi ce planning » si le Backend peut l'indiquer à faible coût (sinon, différé).
+- **Recharger et réappliquer** : le client prend `details.currentDraft.shifts` et `currentDraftVersion` dans le 409 (`contrats-api.md` §3.4.4). Il calcule « les modifications de Marc » en comparant avec la version qu'il avait chargée, rejoue ses propres opérations (sauf celles de `missingShiftIds`, qui sont signalées), puis relit la semaine (`GET …?mode=draft`) pour obtenir les totaux et alertes du serveur. Sans recouvrement, c'est transparent ; sinon, les cellules en conflit sont marquées et l'éditeur choisit cellule par cellule.
+- **Pas d'option « Écraser »**, pour personne (L11 Q10).
+- Indicateur « Marc Ferrandi consulte aussi ce planning » : hors MVP (`contrats-api.md` §6).
 - Le nom de l'autre manager n'est affiché que s'il a le droit de modifier ce même planning (il est donc connu de l'utilisateur).
 
 ---
@@ -316,10 +318,13 @@ Principe (verrouillage optimiste, proposé dans le cadrage) : le navigateur envo
 | **Repos quotidien < 11 h** (y compris entre dimanche et lundi de deux semaines) | Cellule du jour où la période suivante commence + compteur sur la ligne + barre récapitulative | Pastille ambre, icône triangle, contour de cellule | « ⚠ Repos 9 h » ; détail : « 9 h de repos entre vendredi 21:00 et samedi 06:00 (référence 11 h) » |
 | Repos < 11 h avec la **semaine précédente** | Cellule du lundi | Idem + flèche « ← » | « ⚠ Repos 10 h depuis dim. 25 » ; un clic ouvre la semaine précédente |
 | Repos < 11 h avec la **semaine suivante** | Cellule du dimanche | Idem + flèche « → » | « ⚠ Repos 9 h avant lun. 9 » |
-| **Écart au contrat** | Colonne salarié | Pastille ambre avec signe | « ⚠ +1 h » / « ⚠ −2 h » ; neutre « Congé · écart non calculé » |
-| **Chevauchement** | Cellule | Hachures + bordure rouge-brun + icône « ⨯ » | « Chevauchement 30 min » |
-| Créneau sur un **jour d'absence ou de congé** | Cellule | Pastille ambre | « ⚠ Créneau pendant un congé » |
-| Créneau sur un **jour férié** | Cellule | Information (gris) | « Jour férié travaillé » **[Hypothèse]** utile pour la paie |
+| **Écart au contrat** (`CONTRACT_OVER` : avertissement ; `CONTRACT_UNDER` : information) | Colonne salarié | Pastille ambre avec signe (au-dessus) ; information grise (en dessous) | « ⚠ +1 h » / « −2 h » ; neutre « Congés / absence cette semaine » (`ABSENCE_IN_WEEK`) ; « Férié dans la semaine » à côté de l'écart (`HOLIDAY_IN_WEEK`) |
+| **Chevauchement entre deux rayons** (`SHIFT_OVERLAP_OTHER_DEPARTMENT`) | Cellule | Hachures + bordure rouge-brun + icône « ⨯ » | « Chevauchement 30 min avec un autre rayon » (le nom du rayon n'apparaît que si on y a accès). Dans le même rayon : refus à la sauvegarde (§4) |
+| Créneau sur un **jour d'absence ou de congés** (`SHIFT_DURING_ABSENCE`) | Cellule | Pastille ambre, créneau grisé « non compté » | « ⚠ Créneau pendant une absence » |
+| Créneau sur un **jour férié** (`HOLIDAY_WORKED`) | Cellule | Information (gris) | « Férié travaillé » |
+| Salarié désactivé avec des créneaux (`EMPLOYEE_INACTIVE_SHIFT`) | Ligne salarié | Pastille ambre | « ⚠ Salarié désactivé » |
+
+**v2** : les codes et leurs détails viennent du serveur (`alerts[]`, `regles-metier.md` §10). Le texte est construit par l'interface à partir du code et des chiffres (`contrats-api.md` §3.3.3). Un lecteur ne voit aucune alerte sur les lignes de ses collègues.
 
 Règles :
 - **Non bloquantes** : jamais de modale qui interrompt la saisie ; on peut sauvegarder et publier (sauf chevauchement, voir §4).
@@ -327,7 +332,8 @@ Règles :
 - **Pas uniquement la couleur** : icône + texte + forme (contour, hachure).
 - **Navigables** : la barre récapitulative liste les alertes ; chaque lien sélectionne la cellule concernée ; `F8` passe à l'alerte suivante **[Recommandation]**.
 - **Calcul du repos** : de la fin du dernier créneau d'une journée au début du premier créneau de la journée de travail suivante. La coupure d'une journée coupée n'est pas un repos quotidien. **[Décision à prendre par le propriétaire]** Seuil et exceptions (le cahier des charges les dit configurables).
-- **Écart au contrat** : **[Décision à prendre par le propriétaire]** Comment comptent les congés et absences (heures « théoriques » ajoutées, ou écart simplement non calculé comme dans la maquette) ? À partir de quel écart afficher l'alerte (tolérance) ? Le sous-contrat est-il une alerte ou une simple information (cas des contrats modulés) ?
+- **Écart au contrat** : congés et absences → écart non calculé (L11 Q3). Reste ouvert : la tolérance (0 par défaut) et la nature du sous-contrat, une information dans la proposition actuelle (`regles-metier.md` R-4.3).
+- **Nuit en deux morceaux** (22:00 → 00:00 puis 00:00 → 06:00) : une seule période, aucune alerte de repos (L11 Q16).
 
 ---
 
@@ -348,7 +354,7 @@ Règles :
 
 - En dessous de 768 px de large, l'application affiche la **vue journalière** (un jour à la fois), en une colonne.
 - Cibles tactiles d'au moins **44 × 44 px** (boutons de jours : 54 px de haut ; onglets : 56 px).
-- **[Recommandation] Lecture seule sur téléphone pour tout le monde dans la première version**, y compris les managers : l'édition fine d'horaires au doigt est source d'erreurs, et cela simplifie fortement la première version. Exception proposée : l'action rapide « Absence maladie » pour les responsables (§9), qui est une action simple et souvent urgente (le matin, avant d'arriver au bureau). **[Décision à prendre par le propriétaire]**
+- **[Recommandation] Lecture seule sur téléphone pour tout le monde dans la première version**, y compris les managers : l'édition fine d'horaires au doigt est source d'erreurs, et cela simplifie fortement la première version. Exception : l'action rapide « **Déclarer une absence** » pour les personnes qui ont l'Édition (§9.5), simple et souvent urgente (le matin, avant d'arriver au bureau). **v2 : recommandation reprise en L11 Q6.**
 - Les managers voient sur téléphone le bandeau d'état du brouillon (« Brouillon · non visible des salariés ») ; les salariés ne voient que les plannings publiés.
 
 ### 8.2 Vue « Jour » (manager ou salarié, rayon)
@@ -422,55 +428,58 @@ Navigation entre les jours : boutons de la bande, flèches (semaine précédente
 
 ---
 
-## 9. Congés et absences
+## 9. Congés et absences (v2 : D-012)
 
 ### 9.1 Dans la grille
 
-- Une cellule étirée sur les jours concernés, hachurée, avec un **libellé texte** (« Congé payé · lun. 26 → sam. 31 oct. »).
-- Demi-journée : la moitié haute ou basse de la cellule, libellé « Congé (matin) ».
-- Un créneau existant sur un jour de congé n'est pas supprimé automatiquement : il est signalé par une alerte (§6).
+- Deux catégories seulement, **sans aucun motif** : **CONGÉS** (`LEAVE` : fond plein, bordure continue) et **ABSENT** (`ABSENT` : bordure en tirets épais, double hachure). Le texte les distingue aussi : jamais la couleur seule.
+- Une cellule étirée sur les jours concernés, avec le libellé et les dates (« CONGÉS · lun. 26 → sam. 31 oct. »).
+- Demi-journée : **hors MVP** (l'API ne porte que des dates).
+- Un créneau existant sur un jour d'absence est **neutralisé** (`neutralized: true`, regles-metier.md R-6.1) : il reste affiché, grisé et barré, avec la mention « non compté » et l'alerte SHIFT_DURING_ABSENCE. Il n'est jamais supprimé automatiquement.
+- Semaine avec des congés ou une absence : l'écart au contrat est remplacé par « Congés / absence cette semaine » (L11 Q3).
 
-### 9.2 Minimisation (à confirmer avec Cybersécurité)
+### 9.2 Qui voit quoi (L04, contrats-api.md §3.7)
 
 | Qui regarde | Ce qui s'affiche |
 |---|---|
-| Le salarié lui-même | Type précis (« Congé payé », « Absence maladie ») |
-| Manager du rayon du salarié, SUPER_ADMIN | Type précis (nécessaire pour gérer) **[Hypothèse]** |
-| Collègue du même rayon (salarié) | « Absent » ou « Congé » ? **[Décision à prendre par le propriétaire]** Proposé : « Absent » pour tout, sans motif |
-| Manager d'un autre rayon | « Absent », sans motif (c'est ce que montre la maquette pour Karim Lebrec) |
+| SUPER_ADMIN, Édition sur le rayon | Catégorie, dates, auteur de la déclaration ; aussi pour un renfort entrant |
+| Lecture sur le rayon (collègues) | Catégorie et dates, sur les **semaines publiées** seulement (C10), sans auteur |
+| Le salarié lui-même | Ses absences, dans « Mon planning » |
+| Aucun droit sur le rayon | Rien |
 
-Les justificatifs (arrêt de travail) ne sont **pas** gérés par l'application dans la première version **[Recommandation]** : ce sont des données de santé, très sensibles.
+Personne ne voit de motif : aucun motif n'est saisi ni stocké.
 
-### 9.3 Vue mensuelle des congés
+### 9.3 Vue mensuelle des absences (MVP)
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│ Congés et absences   [‹] Novembre 2026 [›]  [Année ▾]  Rayon [Caisses ▾] │
+│ Absences et congés  [‹] Novembre 2026 [›]  [Année ▾]  Rayon [Caisses ▾] │
 ├──────────────┬──┬──┬──┬──┬──┬──┬──┬──┬── … ──┬──┬──┬──┤
 │              │ 1│ 2│ 3│ 4│ 5│ 6│ 7│ 8│       │28│29│30│
 │              │D▨│L │M │M │J │V │S │D │       │S │D │L │
 ├──────────────┼──┼──┼──┼──┼──┼──┼──┼──┼── … ──┼──┼──┼──┤
-│ Inès Valadier│  │CP│CP│CP│  │  │  │  │       │  │  │  │
-│ Théo Bellanger│ │  │  │  │  │AB│AB│  │       │  │  │  │
-│ …            │  │  │  │  │  │  │  │  │       │  │  │  │
+│ Inès Valadier│  │C │C │C │  │  │  │  │       │  │  │  │
+│ Théo Bellanger│ │  │  │  │  │A┆│A┆│  │       │  │  │  │
 ├──────────────┴──┴──┴──┴──┴──┴──┴──┴──┴── … ──┴──┴──┴──┤
-│ Légende : CP congé payé · AB absent · ▨ férié · S45 S46 … (semaines ISO en bas) │
-│ [+ Saisir un congé]   [Absence maladie (aujourd'hui)]           │
+│ Légende : C = Congés (plein) · A = Absent (tirets) · ▨ férié · S45 S46 … │
+│ [+ Saisir des congés]   [Déclarer une absence]                  │
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-Navigation mois / année ; numéros de semaine ISO sous les jours ; sur téléphone, une liste par personne et par période plutôt qu'une grille.
+Une seule requête : GET /absences?departmentId=…&month=2026-11 (salariés, absences, jours fériés). Sur téléphone : une liste par personne et par période.
 
 ### 9.4 Personnes absentes du jour
 
-Encadré « Absents aujourd'hui » en haut de la vue Jour (téléphone) et en tête de colonne du jour courant (ordinateur, au survol de « 2 absents »).
+Encadré « Absences » dans la vue Jour (téléphone), et infobulle « 2 absents » en tête de la colonne du jour courant (ordinateur). Libellés CONGÉS / ABSENT.
 
-### 9.5 Action rapide « Absence maladie »
+### 9.5 Action rapide « Déclarer une absence »
 
-- Réservée aux responsables autorisés (manager du rayon, SUPER_ADMIN) ; le bouton n'existe pas pour les autres (et le serveur refuse quand même).
-- Accessible depuis le menu d'une ligne salarié, la vue mensuelle et, sur téléphone, depuis la fiche du jour.
-- Formulaire minimal : salarié (prérempli), du (aujourd'hui) au (aujourd'hui), « Confirmer ». Pas de champ de commentaire libre (risque d'y écrire des informations médicales) **[Recommandation]**.
-- Après confirmation : « Absence enregistrée pour Karim Lebrec, mar. 27 et mer. 28. Ses 2 créneaux ne sont plus comptés. [Annuler] ». **[Décision à prendre par le propriétaire]** Les créneaux concernés sont-ils supprimés, conservés mais neutralisés (proposé), et l'absence est-elle visible des salariés immédiatement ou à la publication ?
+- Réservée à la personne qui a l'**Édition** sur le rayon du salarié, et au SUPER_ADMIN. Le bouton n'existe pas pour les autres, et le serveur refuse de toute façon.
+- Accessible depuis la barre d'outils, le menu d'une ligne salarié, la vue mensuelle et, sur téléphone, la vue Jour.
+- Formulaire : salarié, catégorie (**Absent** par défaut, ou Congés), du (aujourd'hui) au (aujourd'hui), « Confirmer ». **Aucun champ de texte libre** (un champ de motif serait d'ailleurs refusé en 422).
+- Envoi : POST /absences avec une clé d'idempotence (pas de doublon si la requête est rejouée pendant un réveil du serveur).
+- Succès : « Absence enregistrée pour Karim Lebrec, mar. 27 et mer. 28. Ses 2 créneaux ne sont plus comptés. [Annuler] ». « Annuler » envoie un DELETE (un 404 lors d'un réessai compte comme un succès).
+- Visible tout de suite (L11 Q4). Si une absence existe déjà sur ces dates : 422 ABSENCE_OVERLAP, message « Une absence existe déjà sur ces dates ».
 
 ---
 
@@ -515,7 +524,8 @@ Les pages d'administration ont un **fond de bandeau différent** (gris foncé) p
 - **Lecture seule** : tous les boutons d'action sont masqués (pas seulement grisés) ; si une action est tentée par raccourci : « Action impossible en mode aperçu ». Le serveur refuse de toute façon toute écriture pendant l'aperçu.
 - **Bouton « Revenir à ma session »** toujours visible dans le bandeau, raccourci `Échap` sur une confirmation légère.
 - Choix de la personne : recherche par nom, filtre par rôle et rayon ; rappel « L'aperçu est journalisé » **[Hypothèse]** (traçabilité, à confirmer avec Cybersécurité).
-- **[Recommandation]** Durée maximale de l'aperçu (ex. 15 min) puis retour automatique.
+- **v2 : durée de 30 min**, fixée et contrôlée **par le serveur** (état dans la session du SUPER_ADMIN, L04 v1.1, `contrats-api.md` §3.10). Le bandeau affiche « Fin automatique à 10:42 » (`preview.expiresAt`). À l'expiration, le serveur termine l'aperçu : l'interface relit `/me`, retire le bandeau et annonce « L'aperçu est terminé ». Une écriture tentée pendant l'aperçu reçoit 403 `PREVIEW_READ_ONLY` : message « Action impossible en mode aperçu ». Après un rechargement, le bandeau réapparaît grâce à l'en-tête `X-Raynox-Preview`. Tous les onglets du SUPER_ADMIN passent en aperçu (c'est voulu).
+- Pendant l'aperçu, la recherche de salariés et l'administration répondent comme pour la cible (donc indisponibles). Seuls « Revenir à ma session » (`DELETE /admin/preview`) et la déconnexion restent permis.
 
 ---
 
@@ -524,13 +534,17 @@ Les pages d'administration ont un **fond de bandeau différent** (gris foncé) p
 | État | Affichage | Action proposée |
 |---|---|---|
 | **Chargement** | Squelettes : en-tête de semaine réel (connu tout de suite), lignes grises animées à la place des salariés et des cellules. Animation désactivée si l'utilisateur a demandé « réduire les animations ». | — |
-| Chargement long (> 5 s) | Le squelette reste + « Le chargement prend plus de temps que prévu… » | [Réessayer] |
-| **Vide** (aucun créneau cette semaine) | Grille avec salariés et cellules vides + encart « Aucun créneau pour la semaine 45. » | [Dupliquer la semaine 44] [Commencer à saisir] |
+| **Réveil du serveur** (pas de réponse en 3 s, ou 502 / 503 / 504 / corps non JSON) | Avant la connexion : écran plein « Démarrage du serveur… » (maquette `demarrage-connexion.html`). Après : bandeau « Démarrage du serveur, cela peut prendre jusqu'à une minute… », sans effacer l'écran. Lectures réessayées à 1, 2, 4 et 8 s puis toutes les 10 s, pendant 90 s (`contrats-api.md` §4.2) | Après 90 s : « Le serveur ne répond pas » + [Réessayer] |
+| Écriture pendant le réveil | « Sauvegarder » et « Publier » affichent « En attente du serveur… » ; réessai automatique avec la même clé d'idempotence | — |
+| **Mot de passe provisoire** (`PASSWORD_CHANGE_REQUIRED`) | Écran « Choisissez votre mot de passe » avant tout le reste | [Enregistrer et continuer] |
+| **MFA** (`MFA_REQUIRED` / `MFA_ENROLLMENT_REQUIRED`) | Écran du code à 6 chiffres / écran d'activation (QR code + codes de secours) | — |
+| **Réauthentification** (`REAUTH_REQUIRED`) | Boîte « Confirmez votre mot de passe », puis la requête est rejouée avec la même clé | [Confirmer] [Annuler] |
+| **Vide** (aucun créneau cette semaine) | Grille avec salariés et cellules vides + encart « Aucun créneau pour la semaine 45. » | [Commencer à saisir] (« Dupliquer la semaine 44 » : hors MVP) |
 | Vide (aucun salarié dans le rayon) | « Aucun salarié rattaché à ce rayon. » | Lien vers Administration (SUPER_ADMIN seulement) |
 | **Erreur réseau** au chargement | Encart à la place de la grille : « Impossible de charger le planning. Vérifiez votre connexion. » | [Réessayer] |
 | **403 — pas les droits** | « Vous n'avez pas accès au planning de ce rayon. » (sans dire ce qu'il contient) | [Revenir à mon planning] |
 | 404 | « Cette semaine ou ce rayon n'existe pas. » | [Cette semaine] |
-| **Session expirée** (401) | Boîte modale « Votre session a expiré. Vos modifications non sauvegardées sont conservées sur cet écran. » | [Se reconnecter] → retour sur la même semaine, modifications réappliquées si possible |
+| **Session expirée** (401 ; `reason` : `IDLE_TIMEOUT` après 15 min pour le SUPER_ADMIN et 30 min pour les autres, `ABSOLUTE_TIMEOUT`, `REVOKED`) | Boîte modale « Votre session a expiré (inactivité). Vos modifications non sauvegardées sont conservées sur cet écran. » | [Se reconnecter] → retour sur la même semaine, modifications réappliquées si possible |
 | **Sauvegarde en cours** | Bouton « Sauvegarde… » désactivé + indicateur ; la grille reste utilisable | — |
 | **Sauvegarde réussie** | « Sauvegardé à 10:47 » (discret, 3 s), compteur de modifications remis à zéro | — |
 | **Sauvegarde échouée** (réseau / 500) | Bandeau rouge-brun persistant « La sauvegarde a échoué. Vos modifications sont toujours à l'écran. » | [Réessayer] |
@@ -578,7 +592,7 @@ Les messages d'erreur ne montrent jamais de trace technique ni d'identifiant int
 | `AlertSummaryBar` | Liste des alertes de la semaine | aucune (masquée), n alertes, repliée | — |
 | `DurationText` | Affiche une durée en minutes au format `7 h 30` (+ texte lisible pour lecteur d'écran) | — | courte, longue |
 | `RayonSwatch` / `RayonTag` | Pastille / étiquette de rayon | — | point, filet, étiquette « Renfort » |
-| `AbsenceSpan` | Congé / absence étirée | congé, absence, demi-journée ; avec / sans motif selon droits | — |
+| `AbsenceSpan` | Congés / absence étirée sur plusieurs jours | **Congés** (fond plein), **Absent** (tirets épais) ; jamais de motif (D-012) | — |
 | `HolidayMarker`, `NotePopover` | Férié, note, bulle accessible | fermé, ouvert (survol / focus / toucher) | ordinateur, téléphone |
 | `ConfirmDialog` | Confirmation (publication, suppression en masse, quitter sans sauvegarder) | — | avec récapitulatif |
 | `ConflictDialog` | Conflit de version 409 | — | — |
@@ -587,79 +601,75 @@ Les messages d'erreur ne montrent jamais de trace technique ni d'identifiant int
 | `PreviewBanner` | Bandeau « Voir en tant que… » | — | — |
 | `MobileDayStrip`, `MobileDayView`, `MyScheduleView` | Vues téléphone | chargement, vide, non publié | — |
 | `LeaveMonthView` | Vue mensuelle des congés | — | grille (ordinateur), liste (téléphone) |
-| `SickLeaveQuickAction` | Action rapide « Absence maladie » | fermé, formulaire, envoi, succès (avec Annuler), erreur | — |
+| `DeclareAbsenceAction` | Action rapide « Déclarer une absence » | fermé, formulaire, envoi, succès (avec Annuler), erreur (`ABSENCE_OVERLAP`) | ordinateur, téléphone |
+| `PlanningStateBanner` | États `NEVER_SAVED` / `DRAFT_ONLY` / `PUBLISHED` / `PUBLISHED_WITH_CHANGES` + « L'équipe voit encore la version du … » | — | barre d'outils, téléphone |
+| `ModifiedMarker` | Étiquette « modifié » d'une cellule changée depuis la publication | — | — |
+| `WakeScreen` | Démarrage du serveur, réessais, « Le serveur ne répond pas » | attente, prêt, échec après 90 s | plein écran (avant connexion), bandeau (données déjà affichées) |
+| `ReauthDialog` | « Confirmez votre mot de passe » sur `REAUTH_REQUIRED`, puis rejoue la requête avec la même clé | mot de passe, code MFA | — |
+| `OneTimeSecret` | Phrase de passe affichée une seule fois + Copier + « J'ai noté » | affiché, copié, fermé | — |
+| `PermissionMatrix` | Personnes × rayons, Aucun / Lecture / Édition | lecture, modifié (non enregistré), enregistrement, erreur | tableau (ordinateur), cartes (téléphone) |
 
 ---
 
-## 15. Besoins envers le Backend (à transmettre à l'Agent 3, copie Agent 4)
+## 15. Besoins envers le Backend (v2 : alignés sur contrats-api.md v1)
 
-### 15.1 Données par écran
+### 15.1 Une requête par écran
 
-| Écran | Données nécessaires (une seule requête souhaitée) |
-|---|---|
-| Vue semaine (manager) | Semaine ISO, dates, jours fériés de la semaine, notes des jours, **changement d'heure éventuel** ; pour chaque rayon visible : état (brouillon / publié / publié-modifié), numéro de version, date et auteur de publication, droit de modifier (oui/non) ; salariés (id, nom affiché, rayon habituel, contrat hebdomadaire en minutes **seulement si autorisé**) ; créneaux (id, salarié, date, début, fin, rayon) ; congés/absences (type ou « absent » selon les droits) ; **derniers créneaux de la semaine précédente et premiers de la semaine suivante** (pour le repos entre deux semaines) ; renforts entrants d'autres rayons ; paramètres (pause par heure, repos de référence, pas de magnétisme). |
-| Vue jour téléphone / Mon planning | Même structure, filtrée côté serveur sur la **version publiée** pour un salarié ; jamais de brouillon dans la réponse. |
-| Vue mensuelle congés | Congés/absences d'un mois par salarié (filtrés selon les droits), jours fériés du mois. |
-| Voir en tant que… | Les mêmes réponses que celles que recevrait la personne observée, construites par le serveur avec **ses** droits, et marquées « aperçu, lecture seule ». |
-
-Le frontend a besoin que le serveur lui dise **ce que l'utilisateur a le droit de faire** (ex. `canEdit`, `canPublish`, `canDeclareSickLeave` par rayon) pour afficher ou masquer les boutons — sachant que le serveur revérifie chaque action.
+| Écran (maquette v2) | Requêtes | Remarque |
+|---|---|---|
+| Démarrage (demarrage-connexion.html) | GET /health puis GET /health/db | Avant toute autre requête ; aussi quand un onglet revient au premier plan après plus de 10 min |
+| Connexion, MFA, nouveau mot de passe | allauth : POST /auth/login, POST /auth/2fa/authenticate, POST /account/password/change ; puis GET /auth/csrf et GET /me | /me décide de l'écran suivant (mustChangePassword, mfa*, preview) |
+| Vue semaine d'un rayon (édition ou lecture) | GET /departments/{id}/weeks/{isoWeek} | **Une** requête. Les autres rayons affichés en dessous : une requête par rayon, en parallèle |
+| Panneau journée, saisie | Aucune (calcul local) ; GET …/employees/{id}/context pour placer quelqu'un qui n'est pas dans la grille | — |
+| Sauvegarder | POST …/draft/save (lot, Idempotency-Key) | La réponse renvoie la vue complète recalculée |
+| Publier | POST …/draft/save (s'il reste des modifications) puis POST …/publications | Deux clés d'idempotence |
+| « Voir ce que voit l'équipe » | GET …/weeks/{isoWeek}?mode=published | — |
+| Vue Jour sur téléphone | Le même GET …/weeks/{isoWeek}, filtré par jour dans le navigateur | — |
+| Mon planning | GET /me/schedule?week=… | Toujours la version publiée |
+| Absences du mois, déclaration | GET /absences?month=…, POST /absences | — |
+| Administration des droits (admin-droits.html) | GET /admin/permissions, puis un PUT ou un DELETE par case modifiée | Voir revues/frontend.md (enregistrement de plusieurs cases) |
+| Rattachement, compte de test, réinitialisation | POST /admin/employees/{id}/assignments, POST /admin/users, POST /admin/users/{id}/password-reset | Réauthentification (REAUTH_REQUIRED → ReauthDialog) |
+| Aperçu | POST / DELETE /admin/preview | — |
 
 ### 15.2 Calculs : instantané côté client, vérité côté serveur
 
-| Calcul | Client (affichage immédiat) | Serveur (fait foi) |
-|---|---|---|
-| Durée d'un créneau, d'un jour, de la semaine | Oui | Oui, renvoyé après sauvegarde |
-| Pause (3 min par heure, paramétrable) | Oui, avec le paramètre reçu | Oui |
-| Écart au contrat | Oui | Oui |
-| Repos < 11 h (y compris entre semaines) | Oui, avec les créneaux voisins reçus | Oui |
-| Chevauchement | Oui (alerte) | Oui (refus à la sauvegarde si décidé) |
-| Changement d'heure (nuit de 23 h / 25 h) | Approximation acceptable | **Oui, seul juge** |
+Le navigateur recalcule **tout de suite** les durées, les pauses (PER_DAY_FLOOR), les écarts, les repos (avec neighbors et externalShifts) et les chevauchements, pour un affichage immédiat. Le serveur recalcule à chaque sauvegarde et **fait foi** : l'interface remplace ses valeurs par celles de la réponse. Les deux implémentations (Python et TypeScript) sont vérifiées par les mêmes cas JSON (regles-metier.md §11). Les changements d'heure restent jugés par le serveur.
 
-**[Recommandation]** Une **seule implémentation** des règles de calcul en TypeScript, partagée par le navigateur et les fonctions serveur (si l'architecte retient TypeScript côté serveur), pour éviter que le client et le serveur affichent deux chiffres différents. Si le serveur est en Python, prévoir des **cas de test communs** (mêmes entrées, mêmes résultats attendus) pour les deux implémentations. À trancher avec l'Architecte.
+### 15.3 Sauvegarde, publication, conflit
 
-**[Décision à prendre par le propriétaire]** Règle d'arrondi de la pause (la maquette utilise des durées journalières multiples de 20 min pour que la pause tombe juste : 7 h → 21 min ; il faut savoir quoi faire avec 7 h 30 → 22,5 min), et si la pause se calcule par jour, par créneau ou par semaine. **[Hypothèse]** dans ce document : la pause est calculée **par jour** sur le temps travaillé du jour, et **n'est pas déduite** des heures travaillées (elle est affichée à part).
+Conformes aux contrats : lot transactionnel avec expectedDraftVersion ; createdIds remplace les identifiants tmp-… ; transfer pour changer de rayon ; 409 avec le brouillon actuel complet (§5.4) ; aucun réessai automatique sur une erreur 4xx ; une seule sauvegarde en cours à la fois.
 
-### 15.3 Granularité des sauvegardes
+### 15.4 Besoins envers la BDD
 
-**[Recommandation]** « Sauvegarder » envoie **un lot de modifications** (créer / modifier / supprimer des créneaux) pour **un planning (rayon × semaine)**, avec le numéro de version chargé, en **une seule transaction** (tout passe ou rien ne passe). Réponse : nouvelle version + valeurs recalculées + alertes. Ce format :
-- correspond au bouton Sauvegarder (pas une requête par glisser) ;
-- facilite le verrouillage optimiste et la gestion du conflit 409 (§5.4), avec la liste des créneaux touchés de part et d'autre ;
-- permet au client de garder des identifiants temporaires pour les créneaux créés, remplacés par les UUID du serveur dans la réponse.
-
-« Publier » = sauvegarder le lot + figer une version publiée, en une transaction, avec l'idempotence (un double clic ne publie pas deux fois).
-
-Autres besoins : codes d'erreur stables (`SHIFT_OVERLAP`, `VERSION_CONFLICT`, `FORBIDDEN_RAYON`…) avec `details` exploitables (ids des créneaux en cause) ; endpoint « absence maladie » simple et rapide ; en-tête ou champ indiquant « mode aperçu » ; aucune donnée non autorisée dans les réponses (le masquage n'est jamais fait par le frontend seul).
-
-### 15.4 Besoins envers la BDD (Agent 4)
-
-- Un créneau a un **rayon d'affectation** propre, distinct du rayon habituel du salarié (affectation temporaire = rayon différent).
-- Distinguer **brouillon** et **version publiée** d'un même planning (rayon × semaine), avec numéro de version.
-- Contrat hebdomadaire en minutes, avec dates de validité (un contrat peut changer en cours d'année).
-- Types d'absence avec une notion de **sensibilité** (pour savoir qui voit le motif).
-- Couleur de rayon stockée comme **identifiant de palette** (`teal`, `plum`…), pas comme code couleur libre.
-- Jours fériés et notes rattachés à une date (et éventuellement à un rayon).
+Le « niveau de sensibilité des types d'absence » est abandonné (D-012). Les autres besoins de la v0.1 sont couverts par L03 v2 (rayon d'affectation par planning, brouillon et version publiée, contrats datés, couleur = identifiant de palette).
 
 ---
 
-## 16. Questions ouvertes pour le propriétaire
+## 16. Questions pour le propriétaire (v2)
 
-1. Valider l'**option A** (grille + panneau journée avec axe vertical) ; la vue jour du rayon (option C) est-elle à prévoir dans la première version ?
-2. Glisser-déposer d'un créneau vers un autre jour ou un autre salarié dès la première version ?
-3. **Pas de magnétisme** par défaut : 5, 15 ou 30 min ?
-4. **Périmètre d'un planning** : un planning par rayon et par semaine (hypothèse de la maquette, chaque rayon a son propre état brouillon/publié) ou un planning unique pour le magasin ?
-5. Un manager voit-il les **autres rayons** en lecture seule (utile pour les renforts) ? Avec quelles informations ?
-6. **Droits sur les affectations inter-rayons** : le manager Caisses peut-il placer une caissière en renfort F&L sans l'accord du manager F&L ? Le manager F&L doit-il valider ?
-7. **Après publication**, les modifications restent-elles en brouillon jusqu'à republication ? Faut-il un marqueur « modifié » pour les salariés ?
-8. **Chevauchement** : alerte seulement, ou refus à la sauvegarde ?
-9. **Écart au contrat** : tolérance, sous-contrat = alerte ou information, et comment comptent congés et absences ?
-10. **Pause** : arrondi, calcul par jour / créneau / semaine, déduite ou non des heures travaillées ?
-11. **Repos de 11 h** : exceptions à prévoir ?
-12. **Téléphone en lecture seule** pour tous, sauf « absence maladie » ?
-13. Ce que voient les **collègues** d'une absence : « Absent » ou « Congé » / « Maladie » ?
-14. Couleurs de rayon : **palette fermée** préparée (recommandé) ou couleur libre ?
-15. Ordre par défaut des salariés dans la grille.
-16. Sauvegarde automatique du brouillon : oui / non ?
-17. SUPER_ADMIN peut-il **forcer l'écrasement** en cas de conflit ?
-18. Notes : sur une journée seulement ou aussi sur un créneau ? Visibles des salariés ?
-19. Créneaux **passant minuit** (inventaire de nuit) : à prévoir dans l'interface ? (La grille les afficherait sur le jour de début, avec la mention « → 02:00 le lendemain ».)
-20. Le salarié voit-il son propre **écart au contrat** ?
+### 16.1 Questions de la v0.1 désormais tranchées ou reprises dans L11
+
+| v0.1 | Sujet | Statut v2 |
+|---|---|---|
+| 1, 2 | Option A ; vue C ; glisser entre jours | Option A conservée ; vue C et glisser entre jours **hors MVP** (D-013). Validation finale de l'option A : à confirmer sur les maquettes v2 |
+| 4 | Périmètre d'un planning | **D-014** : par rayon |
+| 5, 6 | Autres rayons, renforts | **D-010, D-015** ; transfert = Édition sur les deux rayons (C5) |
+| 7 | Après publication | **D-009** |
+| 8 | Chevauchement | **L11 Q1** (refus dans le même rayon, alerte entre rayons) |
+| 9 | Écart et congés | **L11 Q3** |
+| 10 | Pause | **L11 Q2** (par jour, arrondi inférieur, non déduite) |
+| 12 | Téléphone | **L11 Q6** |
+| 13 | Ce que voient les collègues | **D-012 + L11 Q7** |
+| 16 | Sauvegarde automatique | Hors MVP (D-013) |
+| 17 | Écraser | **L11 Q10** : non |
+| 18 | Notes | **L11 Q9, Q14** |
+| 19 | Créneaux passant minuit | Prévus par l'API (endsNextDay) ; L11 Q16 (nuit en deux morceaux = une seule période) |
+| 20 | Son propre écart | **L11 Q5** |
+
+### 16.2 Questions encore ouvertes (interface)
+
+1. **Pas de magnétisme** par défaut : 15 min recommandé (paramètre snapMinutes). 5 ou 30 ?
+2. **Palette fermée** des rayons : liste des identifiants à figer avec la BDD (les exemples de contrats-api.md utilisent teal et plum ; les maquettes utilisent bleu Caisses, vert foncé F&L, prune Boucherie).
+3. Ordre par défaut des salariés dans la grille (rayon puis heure de début, recommandé).
+4. **Notes** : uniquement sur une journée (MVP) ; sur un créneau, plus tard.
+5. Affichage par défaut : **un seul rayon** à la fois (recommandé), ou tous les rayons visibles l'un sous l'autre ?

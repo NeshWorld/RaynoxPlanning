@@ -4,7 +4,7 @@
 |---|---|
 | Responsable | Agent 7 — Documentation / Accompagnement administrateur |
 | Relecteurs | Cybersécurité (Agent 5), Base de données (Agent 4), Architecte (Agent 1) |
-| Version | **2** (étape 4), 2026-10-23. v1 (étape 3) : première version. **v2** : calendrier aligné sur les phases 0 à 5 de `L07-plan-developpement.md` ; module E coupé en E1 (phase 1) et E2 (phase 4) ; module G avancé à la phase 1 ; nouvelle procédure E-00 (comptes techniques, phase 0) ; script SQL d'exemple aligné sur `L03-schema-relationnel.md` v2 (19 tables, `notes_version`, `day_note`, `day_note_published`, `must_change_password`) ; DT-6 rattachée à Q15 de L11 ; « Voir en tant que… » reporté après l'alpha (L07). |
+| Version | **2.1** (étape 4, compléments), 2026-10-23 : script SQL aligné sur **L03 v3** (`shift_draft.department_id`, `audience` retirée, couleur `amber` interdite, jointures prénom + nom, `db_default`, notes du magasin versionnées) ; clé privée `age` protégée par une **phrase de passe** (Cyber) ; proxy signé dans `netlify.toml` avec un secret par contexte (Architecte A-01) ; interdiction de revenir à un déploiement Render antérieur à une rotation de secret (Architecte A-07). Version **2** (étape 4), 2026-10-23. v1 (étape 3) : première version. **v2** : calendrier aligné sur les phases 0 à 5 de `L07-plan-developpement.md` ; module E coupé en E1 (phase 1) et E2 (phase 4) ; module G avancé à la phase 1 ; nouvelle procédure E-00 (comptes techniques, phase 0) ; script SQL d'exemple aligné sur `L03-schema-relationnel.md` v2 (19 tables, `notes_version`, `day_note`, `day_note_published`, `must_change_password`) ; DT-6 rattachée à Q15 de L11 ; « Voir en tant que… » reporté après l'alpha (L07). |
 | Statut | Proposition, à valider par le propriétaire. Calendrier calé sur L07 v1. |
 | Hypothèses de pile | Celles de L01 v2 et L06 v2 : interface React sur **Netlify Free**, API **Django** sur **Render Free** (Francfort), base **PostgreSQL** sur **Neon Free** (Francfort), sauvegardes **GitHub Actions** chiffrées avec **`age`**, dépôt GitHub **privé**. Décisions D-001 à D-021 du cadrage. |
 | Documents liés | `00-cahier-des-charges.md` §1 (Agent 7) ; `L01-architecture.md` v2 ; `L03-schema-relationnel.md` ; `L04-matrice-autorisations.md` ; `L05-analyse-risques.md` v2 (§4.9, §5, §9) ; `L06-structure-depot.md` v2 ; `contrats-api.md` ; `L11-decisions-ouvertes.md` |
@@ -361,7 +361,7 @@ SELECT environment FROM raynox.deployment_marker;
 | Personnes | `employee`, `employment_contract`, `department_assignment` | Les salariés, leurs contrats datés (minutes par semaine), leurs rattachements temporaires datés |
 | Comptes et droits | `app_user`, `department_permission` | Les comptes (avec `must_change_password` : vrai tant qu'un mot de passe temporaire n'a pas été changé) et les droits Lecture / Édition par rayon |
 | Planning | `planning_week`, `shift_draft`, `planning_publication`, `shift_published` | L'enveloppe rayon × semaine (avec deux compteurs : `draft_version` pour les créneaux, `notes_version` pour les notes), les créneaux du brouillon, chaque publication, les créneaux figés |
-| Absences et notes | `absence`, `day_note`, `day_note_published` | « Absent » / « Congés » ; les notes de journée en cours ; les notes de rayon **figées** à chaque publication |
+| Absences et notes | `absence`, `day_note`, `day_note_published` | « Absent » / « Congés » ; les notes de journée en cours ; les notes **du rayon et du magasin figées** à chaque publication |
 | Technique | `audit_event`, `deployment_marker`, `api_idempotency` | Le journal d'audit (ajout seul) ; l'étiquette « local / staging / production » ; la mémoire des écritures déjà faites (purgée après 24 h) |
 
 À cela s'ajoutent les tables de Django et d'allauth (sessions, MFA, index des sessions `usersessions_usersession`…), que **personne** ne lit à la main et auxquelles `raynox_readonly` n'a pas accès (L03 §2.5).
@@ -378,7 +378,10 @@ SELECT environment FROM raynox.deployment_marker;
 SELECT table_name, approx_rows FROM diag.v_table_sizes ORDER BY table_name;
 
 -- État des plannings : brouillon, publié, publié avec modifications non publiées
-SELECT department, week_start, draft_version, last_publication, source_draft_version
+-- (« modifications non publiées » si draft_version > source_draft_version
+--  OU notes_version > source_notes_version : une note seule suffit)
+SELECT department, week_start, draft_version, source_draft_version,
+       notes_version, source_notes_version, last_publication
 FROM diag.v_planning_status
 ORDER BY week_start DESC
 LIMIT 20;
@@ -525,11 +528,13 @@ Il n'existe **aucune** route secrète, aucun mot de passe maître, aucune variab
 
 *Variables d'environnement par contexte.* Sur Netlify, une variable a par défaut **une seule valeur pour tous les contextes** ; il faut définir explicitement une valeur par contexte (L05 T-14, [Vérifié par Cyber le 2026-10-22]). Règle : les secrets de production n'existent **que** dans le contexte Production ; la préproduction a ses propres valeurs, **différentes** (deux secrets de signature distincts, L05 T-14 condition 1). Sur Render, chaque service (production, préproduction) a ses propres variables.
 
+*Le proxy signé est dans `netlify.toml`.* Netlify exige que le proxy **signé** `/api/*` soit déclaré dans le fichier de configuration `netlify.toml`, et non dans un fichier `_redirects` (revue de l'Architecte A-01, L01 v2.1 §7.2). La règle contient une adresse « marqueur », remplacée au moment du build par la variable `API_ORIGIN` **du contexte** (production ou préproduction) ; le build échoue si le marqueur reste. Chaque contexte a **son propre** `API_PROXY_SIGNING_SECRET`. Ce que tu vérifies : `API_ORIGIN` et `API_PROXY_SIGNING_SECRET` ont bien une valeur **par contexte** chez Netlify, et le secret de chaque contexte est le même que celui du service Render correspondant. Tu ne modifies jamais `netlify.toml` toi-même : c'est un fichier à fort impact, relu par Cyber (L06 v2 §3).
+
 *Revenir en arrière.*
 
 | Où | Comment | Ce qu'il faut savoir |
 |---|---|---|
-| **Render** (API) | Service → **Deploys** → choisir un déploiement réussi → **Rollback** → **Rollback to this deploy** [Vérifié : https://render.com/docs/rollbacks, consulté le 2026-10-23] | Sur l'offre gratuite, retour possible **seulement vers les deux déploiements précédents les plus récents** [Vérifié : https://render.com/docs/free, consulté le 2026-10-23]. Un retour arrière depuis le tableau de bord **désactive le déploiement automatique** du service ; on le réactive dans **Settings** [Vérifié : rollbacks]. Les variables d'environnement reprennent celles du déploiement visé [Vérifié : rollbacks] : une variable corrigée depuis peut donc revenir à son ancienne valeur. |
+| **Render** (API) | Service → **Deploys** → choisir un déploiement réussi → **Rollback** → **Rollback to this deploy** [Vérifié : https://render.com/docs/rollbacks, consulté le 2026-10-23] | Sur l'offre gratuite, retour possible **seulement vers les deux déploiements précédents les plus récents** [Vérifié : https://render.com/docs/free, consulté le 2026-10-23]. Un retour arrière depuis le tableau de bord **désactive le déploiement automatique** du service ; on le réactive dans **Settings** [Vérifié : rollbacks]. Les variables d'environnement reprennent celles du déploiement visé [Vérifié : rollbacks] : une variable corrigée depuis peut donc revenir à son ancienne valeur. **Règle absolue : après la rotation d'un secret, ne jamais revenir à un déploiement antérieur à cette rotation** : il remettrait l'ancien secret, révoqué (panne) ou compromis (faille). On corrige en avant : nouveau déploiement de l'ancien code avec les variables actuelles (L01 v2.1 §6). |
 | **Netlify** (interface) | **Deploys** → choisir un déploiement réussi → **Publish deploy**. C'est instantané et ne reconstruit rien [Vérifié : https://docs.netlify.com/deploy/manage-deploys/manage-deploys-overview/, consulté le 2026-10-23] | Ce retour **ne consomme pas de crédits** [Vérifié : page des crédits citée plus haut]. Si la publication automatique est active, le prochain déploiement Git l'écrasera : utiliser **Lock to stop auto publishing** [Vérifié : manage deploys] |
 | **Base** (Neon) | **Aucun bouton** de retour arrière lié au code | Voir ci-dessous |
 
@@ -563,7 +568,21 @@ Il n'existe **aucune** route secrète, aucun mot de passe maître, aucune variab
 
 *Le montage (L02 v2 §5).* Chaque nuit, GitHub Actions : (1) copie la base de production avec `pg_dump` et le rôle `raynox_backup` ; (2) **restaure** cette copie dans un PostgreSQL jetable et vérifie les comptages ; (3) **chiffre** la copie avec ta clé **publique** `age` ; (4) la conserve comme **artefact** 30 jours. Si une étape échoue, le job est rouge et GitHub t'envoie un e-mail [Hypothèse : réglage par défaut des notifications].
 
-*Les deux clés `age`.* La clé **publique** sert à fermer le coffre : on peut la donner à tout le monde (elle est dans GitHub). La clé **privée** est la seule qui ouvre : elle reste sur ton PC **hors dossier synchronisé** et sur une clé USB ou une feuille au coffre. **Perdre les deux copies = n'avoir aucune sauvegarde** (L05 T-15, condition 2). Génération (une fois, en **phase 1**, quand le job de sauvegarde est mis en place) : `age-keygen -o C:\RaynoxCles\age-cle-privee.txt` ; la commande affiche la ligne `Public key: age1...` à donner au workflow [Vérifié : https://github.com/FiloSottile/age, consulté le 2026-10-23]. Installation possible sous Windows avec `winget install --id FiloSottile.age` [Vérifié, même page].
+*Les deux clés `age`.* La clé **publique** sert à fermer le coffre : on peut la donner à tout le monde (elle est dans GitHub). La clé **privée** est la seule qui ouvre : elle reste sur ton PC **hors dossier synchronisé** et sur une clé USB ou une feuille au coffre. **Perdre les deux copies = n'avoir aucune sauvegarde** (L05 T-15, condition 2). *La clé privée est protégée par une phrase de passe* (demande de la Cybersécurité). Ton PC est sous **Windows 11 Home**, sans BitLocker : un fichier de clé en clair serait lisible par quiconque accède au disque ou à la clé USB. `age` sait chiffrer le fichier de clé lui-même avec une phrase de passe ; lors du déchiffrement d'une sauvegarde, il la demande automatiquement (« *If an identity file passed to `-i` is a passphrase encrypted age file, it will be automatically decrypted* ») [Vérifié : https://github.com/FiloSottile/age, section « Passphrase-protected key files », consulté le 2026-10-23].
+
+Génération (une fois, en **phase 1**, quand le job de sauvegarde est mis en place) :
+
+```text
+age-keygen | age -p -o C:\RaynoxCles\age-cle-privee.age
+```
+
+- `age-keygen` fabrique une nouvelle paire de clés et l'écrit sur sa sortie.
+- `|` (le « tuyau ») envoie cette sortie à la commande suivante **sans l'écrire en clair sur le disque**. Tape cette commande dans l'**invite de commandes `cmd`** (ou Git Bash), pas dans Windows PowerShell 5.1, qui peut réencoder le texte transmis entre deux programmes [Hypothèse : comportement de PowerShell 5.1 avec les programmes externes ; à vérifier au premier essai en déchiffrant aussitôt un petit fichier de test].
+- `age -p` chiffre ce qu'il reçoit avec une **phrase de passe**, qu'il te demande deux fois. Choisis une phrase de passe générée par ton gestionnaire (au moins 5 mots), différente de toutes les autres.
+- `-o …\age-cle-privee.age` : le fichier obtenu, la clé privée **chiffrée**.
+- La ligne `Public key: age1...` s'affiche à l'écran : c'est la clé **publique** à donner au workflow. [Hypothèse : `age-keygen` l'affiche quand sa sortie est redirigée ; si ce n'est pas le cas, ne la reconstitue pas en déchiffrant la clé sur le disque, demande de l'aide.]
+
+Rangement : le fichier `.age` en deux copies (PC hors OneDrive + clé USB au coffre) ; la **phrase de passe** dans ton gestionnaire **et** sur une feuille rangée **ailleurs** que la clé USB. Il faut **les deux** pour lire une sauvegarde ; perdre la phrase de passe revient à perdre la clé. Installation de `age` possible sous Windows avec `winget install --id FiloSottile.age` [Vérifié, même page].
 
 *Lire le résultat du job.* GitHub → dépôt → onglet **Actions** → workflow de sauvegarde → dernière exécution [Vérifié : https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-workflow-runs/downloading-workflow-artifacts, consulté le 2026-10-23]. Coche verte = sauvegarde faite **et** restauration de test réussie. Dans le résumé : comptages par table (jamais de données). La checklist de L05 §9 exige une sauvegarde réussie de moins de 24 h avant tout déploiement.
 
@@ -572,7 +591,7 @@ Il n'existe **aucune** route secrète, aucun mot de passe maître, aucune variab
 | Étape | Commande ou action | Ce qu'elle fait |
 |---|---|---|
 | 1 | Actions → exécution récente → section **Artifacts** → télécharger | Récupère le fichier chiffré `*.dump.age` (illisible sans ta clé) |
-| 2 | `age -d -i C:\RaynoxCles\age-cle-privee.txt -o C:\RaynoxRestauration\sauvegarde.dump C:\RaynoxRestauration\sauvegarde.dump.age` | **Déchiffre** : `-d` = déchiffrer, `-i` = fichier de clé privée, `-o` = fichier de sortie [Vérifié : syntaxe `age -d -i key.txt`, page `age` citée]. Le dossier de sortie **n'est pas** synchronisé par OneDrive : la copie déchiffrée contient des empreintes de mots de passe et des secrets MFA. |
+| 2 | `age -d -i C:\RaynoxCles\age-cle-privee.age -o C:\RaynoxRestauration\sauvegarde.dump C:\RaynoxRestauration\sauvegarde.dump.age` | **Déchiffre** : `-d` = déchiffrer, `-i` = fichier de clé privée (ici chiffré : `age` te **demande la phrase de passe**), `-o` = fichier de sortie [Vérifié : syntaxe `age -d -i key.age`, page `age` citée]. Tape la phrase de passe au clavier, jamais en argument de la commande (elle resterait dans l'historique de PowerShell). Le dossier de sortie **n'est pas** synchronisé par OneDrive : la copie déchiffrée contient des empreintes de mots de passe et des secrets MFA. |
 | 3 | Créer une base locale vide `raynox_restore_test` et y exécuter le **script d'amorçage des rôles** (`backend/db/roles/`, L03 §5.2) | Les rôles ne sont pas dans la sauvegarde (L03 §5.5) : il faut les recréer d'abord |
 | 4 | `pg_restore --no-owner --role=raynox_owner -d raynox_restore_test C:\RaynoxRestauration\sauvegarde.dump` | Recharge tables et données dans la base de test (L03 §8). `--no-owner` : ne pas essayer de redonner les tables aux propriétaires d'origine ; `--role` : tout créer au nom de `raynox_owner` |
 | 5 | Requêtes de contrôle (comptages par table, totaux des dernières publications, dernière migration) | Compare avec le résumé du job |
@@ -712,7 +731,7 @@ Pour chaque procédure : identifiant, titre, puis le contenu prévu des 8 rubriq
 |---|---|---|---|---|---|---|---|---|---|---|
 | A-01 | Comprendre les blocs de RaynoxPlanning | Savoir qui fait quoi | Aucun | Lire le schéma ; suivre un clic « Publier » | Aucune | Schéma redessiné de mémoire | Confondre Netlify (interface) et Render (API) | Aucun | Sans objet | 0 |
 | A-02 | Où sont les secrets | Savoir où chaque secret vit et qui le lit | A-01 | Parcourir l'inventaire L06 §4.2 ; ouvrir les réglages de chaque hébergeur en **lecture** | Aucune | Tableau personnel « secret → emplacement » (sans valeurs) | Croire qu'une variable `VITE_` est privée | Afficher une valeur à l'écran pendant un partage d'écran | Sans objet | 1 |
-| A-03 | Lire et modifier une variable d'environnement | Changer un réglage sans casser | A-02, MFA | Choisir le service et le **contexte** ; modifier ; redéployer si nécessaire | Aucune (interfaces web) | Nouvelle valeur active après redéploiement | Oublier le contexte (production vs preview) ; oublier que Netlify a besoin d'un nouveau build | Mettre un secret de production dans le contexte preview | Remettre l'ancienne valeur (gardée dans le gestionnaire) et redéployer | 1 |
+| A-03 | Lire et modifier une variable d'environnement | Changer un réglage sans casser | A-02, MFA | Choisir le service et le **contexte** ; modifier ; redéployer si nécessaire. Pour le proxy : `API_ORIGIN` et `API_PROXY_SIGNING_SECRET` par contexte, utilisés par la règle signée de `netlify.toml` | Aucune (interfaces web) | Nouvelle valeur active après redéploiement | Oublier le contexte (production vs preview) ; oublier que Netlify a besoin d'un nouveau build ; chercher un fichier `_redirects` (il n'y en a pas) | Mettre un secret de production dans le contexte preview | Remettre l'ancienne valeur (gardée dans le gestionnaire) et redéployer | 1 |
 | A-04 | Pourquoi l'application est lente le matin | Distinguer veille et panne | A-01 | Ouvrir `/api/v1/health` ; attendre ; vérifier le statut Render | `GET /api/v1/health` : réveille l'API sans toucher la base | Réponse `{"status":"ok"}` en moins d'une minute | Recharger en boucle (ne sert à rien) | Aucun | Sans objet | 1 |
 
 #### Section B — Backend
@@ -726,7 +745,7 @@ Pour chaque procédure : identifiant, titre, puis le contenu prévu des 8 rubriq
 | B-05 | Identifier une erreur courante | Diagnostiquer seul | B-04 | Arbre de décision : 401/403/404/409/500/503, base injoignable, signature refusée | `GET /api/v1/health/db` : teste la base | Cause nommée | Chercher dans le code avant de lire le journal | Faible | Sans objet | 2 |
 | B-06 | Déployer en préproduction | Valider une PR | Module F | Fusionner la PR ; suivre les déploiements automatiques ; tester | Aucune (GitHub, Render, Netlify) | Nouvelle version visible en préproduction | Oublier une migration | Faible | Revert de la PR | 1 |
 | B-07 | Mettre en production | Livrer une version | B-06, G-01 vert, checklist L05 §9 | Sauvegarde → migrations → API → interface → vérification | Workflow de migration : applique les migrations avec `raynox_owner` | Version visible ; diagnostics OK | Ordre inversé (interface avant API) | Élevé si migration destructive | B-08, puis G-04 si la base doit revenir | 5 |
-| B-08 | Revenir à une version précédente | Annuler un déploiement raté | B-07 | Render : **Rollback** (2 derniers déploiements sur Free) ; Netlify : **Publish deploy** ; réactiver l'auto-déploiement | Aucune | Ancienne version en ligne | Oublier que la base ne revient pas ; oublier de réactiver l'auto-déploiement | Incompatibilité code ancien / schéma nouveau | Republier la version la plus récente | 3 (répétition), 5 |
+| B-08 | Revenir à une version précédente | Annuler un déploiement raté | B-07 | Render : **Rollback** (2 derniers déploiements sur Free) ; Netlify : **Publish deploy** ; réactiver l'auto-déploiement. **Jamais vers un déploiement antérieur à une rotation de secret** : redéployer l'ancien code à la place | Aucune | Ancienne version en ligne | Oublier que la base ne revient pas ; oublier de réactiver l'auto-déploiement ; revenir avant une rotation et remettre un secret révoqué | Incompatibilité code ancien / schéma nouveau | Republier la version la plus récente | 3 (répétition), 5 |
 | B-09 | Appliquer un correctif de sécurité Django | Rester à jour dans la semaine | B-06 | Lire l'annonce ; PR de mise à jour de `uv.lock` ; CI ; préproduction ; production | `uv lock --upgrade-package django` [Hypothèse : syntaxe à vérifier] : met à jour une seule dépendance | Version corrigée en production | Mettre à jour toutes les dépendances d'un coup | Régression | B-08 | 2 |
 
 #### Section C — PostgreSQL
@@ -781,7 +800,7 @@ Pour chaque procédure : identifiant, titre, puis le contenu prévu des 8 rubriq
 | # | Procédure | Résumé | Phase |
 |---|---|---|---|
 | G-01 | Lire le résultat du job de sauvegarde nocturne | Onglet Actions, coche verte, comptages, e-mail d'échec | 1 |
-| G-02 | Créer et ranger la paire de clés `age` | `age-keygen`, clé publique dans GitHub, clé privée en deux copies hors ligne | 1 |
+| G-02 | Créer et ranger la paire de clés `age` | `age-keygen \| age -p` : clé privée **chiffrée par une phrase de passe** ; clé publique dans GitHub ; deux copies du fichier de clé hors ligne ; phrase de passe dans le gestionnaire **et** sur papier, rangée **à part** des copies de la clé | 1 |
 | G-03 | Test mensuel de déchiffrement et de restauration | Module G, étapes 1 à 8 | 1 |
 | G-04 | Restaurer en cas d'incident | Voir C-11 | 5 |
 | G-05 | Sauvegarde manuelle depuis le PC si GitHub Actions est bloqué | `pg_dump` avec `raynox_backup`, chiffrement `age` immédiat, aucune copie en clair | 5 |
@@ -793,7 +812,7 @@ Chaque procédure G suivra aussi les 8 rubriques ; le tableau est abrégé ici p
 
 ### 3.2 Procédure modèle n° 1 : créer ses propres données de test en SQL dans la console Neon
 
-> **Statut de cette fiche.** Elle est alignée sur **L03 v2** (19 tables), qui n'est pas encore une migration réelle. Les noms de colonnes seront **revérifiés après la première migration** (`information_schema.columns`, étape 3), et la fiche sera corrigée si besoin avant d'entrer dans `docs/admin/`. Exécution prévue : **phase 2 de L07**, sur la **préproduction** (les 19 tables existent depuis la phase 1).
+> **Statut de cette fiche.** Elle est alignée sur **L03 v3** (19 tables), qui n'est pas encore une migration réelle. Les noms de colonnes seront **revérifiés après la première migration** (`information_schema.columns`, étape 3), et la fiche sera corrigée si besoin avant d'entrer dans `docs/admin/`. Exécution prévue : **phase 2 de L07**, sur la **préproduction** (les 19 tables existent depuis la phase 1).
 
 #### 1. Objectif
 
@@ -842,7 +861,7 @@ ORDER BY ordinal_position;
 ```
 
 - `information_schema.columns` : catalogue standard qui décrit toutes les colonnes de toutes les tables.
-- `column_default` vide pour `id` ou `created_at` ? C'est normal avec Django, qui calcule souvent ces valeurs **en Python** et non dans la base. C'est pourquoi le script ci-dessous fournit **toujours** `id`, `created_at` et `updated_at` lui-même.
+- `column_default` : la valeur par défaut que **la base** applique quand on n'en donne pas. L03 v3 (§2.0, règle 7) demande au Backend de déclarer les défauts avec **`db_default`** de Django, pour qu'ils soient écrits dans la base et que les insertions SQL faites à la main fonctionnent. Si la colonne est **vide**, le défaut est calculé seulement en Python, et un `INSERT` qui oublie la colonne échoue sur `NOT NULL`. Le script ci-dessous fournit **toujours** `id`, `created_at`, `updated_at` et les compteurs lui-même : il marche dans les deux cas.
 
 **Le script complet.**
 
@@ -894,12 +913,12 @@ INSERT INTO raynox.department
 VALUES
   (gen_random_uuid(), (SELECT id FROM raynox.store), 'Caisses (test)',           'teal',  1, true, now(), now()),
   (gen_random_uuid(), (SELECT id FROM raynox.store), 'Fruits et légumes (test)', 'plum',  2, true, now(), now()),
-  (gen_random_uuid(), (SELECT id FROM raynox.store), 'Boucherie (test)',         'amber', 3, true, now(), now());
+  (gen_random_uuid(), (SELECT id FROM raynox.store), 'Boucherie (test)',         'slate', 3, true, now(), now());
 ```
 
 - `INSERT INTO table (colonnes) VALUES (…), (…)` : ajoute plusieurs lignes d'un coup ; l'ordre des valeurs suit l'ordre des colonnes listées.
 - `(SELECT id FROM raynox.store)` : une **sous-requête** qui va chercher l'identifiant du magasin. Elle ne marche que s'il y a **une seule** ligne dans `store` (sinon : erreur « more than one row », et tout est annulé).
-- `palette_color` : un **identifiant de palette**, pas un code couleur (L03 §2.2). `teal` et `plum` sont cités par L08 ; `amber` est une supposition [Hypothèse] : remplace-la par un identifiant de la palette réelle si l'API le refuse. Deux rayons actifs ne peuvent pas avoir la même couleur (index unique).
+- `palette_color` : un **identifiant de palette**, pas un code couleur (L03 §2.2). `teal` et `plum` sont cités par L08 et les contrats d'API ; `slate` est une supposition [Hypothèse] : remplace-la par un identifiant de la palette réelle quand elle sera figée (L08). **Interdits** : `amber`, `orange` et `red`, réservés aux alertes et aux erreurs ; la base les refuse (`CHECK`, L03 v3 §2.2). Deux rayons actifs ne peuvent pas avoir la même couleur (index unique).
 - Le suffixe « (test) » rend la donnée **visiblement fictive**, à l'écran comme dans un export.
 
 ```sql
@@ -926,14 +945,15 @@ VALUES
 INSERT INTO raynox.employment_contract
   (id, employee_id, weekly_minutes, valid_from, valid_to, created_at, updated_at)
 SELECT gen_random_uuid(), e.id, v.weekly_minutes, DATE '2026-11-02', NULL, now(), now()
-FROM (VALUES ('Zoé', 2100), ('Hugo', 1440), ('Nina', 1800), ('Paul', 2100))
-       AS v(first_name, weekly_minutes)
-JOIN raynox.employee e ON e.first_name = v.first_name;
+FROM (VALUES ('Zoé', 'Exemple', 2100), ('Hugo', 'Démo', 1440),
+             ('Nina', 'Essai', 1800),   ('Paul', 'Fictif', 2100))
+       AS v(first_name, last_name, weekly_minutes)
+JOIN raynox.employee e ON e.first_name = v.first_name AND e.last_name = v.last_name;
 ```
 
 - `INSERT INTO … SELECT …` : au lieu de valeurs fixes, on insère le **résultat d'une requête**.
-- `(VALUES (…), (…)) AS v(first_name, weekly_minutes)` : un petit **tableau temporaire** écrit dans la requête, avec deux colonnes nommées.
-- `JOIN raynox.employee e ON e.first_name = v.first_name` : associe chaque ligne du tableau au salarié qui porte ce prénom, pour récupérer son `id`. Sur une base où d'autres salariés auraient le même prénom, ajoute `AND e.last_name = …`.
+- `(VALUES (…), (…)) AS v(first_name, last_name, weekly_minutes)` : un petit **tableau temporaire** écrit dans la requête, avec trois colonnes nommées.
+- `JOIN raynox.employee e ON e.first_name = v.first_name AND e.last_name = v.last_name` : associe chaque ligne du tableau au salarié qui porte **ce prénom et ce nom**, pour récupérer son `id`. Avec le prénom seul, un autre « Zoé » déjà présent en préproduction recevrait aussi un contrat, et la contrainte d'exclusion arrêterait le script. Joindre sur une combinaison **unique** est la règle à retenir.
 - `2100` minutes = 35 h ; `1440` = 24 h ; `1800` = 30 h. Les durées sont **toujours en minutes entières** (cadrage §3), entre 60 et 2 880 (`CHECK`, L03 §2.7).
 - `DATE '2026-11-02'` : un lundi. `valid_to = NULL` : contrat sans date de fin.
 - Deux contrats valides le même jour pour une même personne seraient **refusés** par la contrainte d'exclusion (L03 §2.7) : si tu relances le script après un `COMMIT`, c'est elle qui t'arrêtera.
@@ -965,41 +985,41 @@ VALUES
 ```sql
 -- ===== Bloc 7 : les créneaux du brouillon =====
 INSERT INTO raynox.shift_draft
-  (id, planning_week_id, week_start, employee_id, work_date, start_time, end_time,
+  (id, planning_week_id, department_id, week_start, employee_id, work_date, start_time, end_time,
    ends_next_day, created_at, updated_at)
-SELECT gen_random_uuid(), pw.id, pw.week_start, e.id,
+SELECT gen_random_uuid(), pw.id, pw.department_id, pw.week_start, e.id,
        v.work_date::date, v.start_time::time, v.end_time::time, false, now(), now()
 FROM (VALUES
-        ('Zoé',  '2026-11-02', '09:00', '12:30'),   -- lundi matin
-        ('Zoé',  '2026-11-02', '14:00', '18:00'),   -- lundi après-midi : journée coupée
-        ('Hugo', '2026-11-02', '13:00', '21:00'),   -- lundi, fin à 21 h…
-        ('Hugo', '2026-11-03', '06:00', '12:00'),   -- …reprise mardi 6 h : repos de 9 h < 11 h → alerte
-        ('Nina', '2026-11-04', '07:00', '10:00')    -- mercredi : renfort de Nina (F&L) aux Caisses
-     ) AS v(first_name, work_date, start_time, end_time)
-JOIN raynox.employee e       ON e.first_name = v.first_name
+        ('Zoé',  'Exemple', '2026-11-02', '09:00', '12:30'),   -- lundi matin
+        ('Zoé',  'Exemple', '2026-11-02', '14:00', '18:00'),   -- lundi après-midi : journée coupée
+        ('Hugo', 'Démo',    '2026-11-02', '13:00', '21:00'),   -- lundi, fin à 21 h…
+        ('Hugo', 'Démo',    '2026-11-03', '06:00', '12:00'),   -- …reprise mardi 6 h : repos de 9 h < 11 h → alerte
+        ('Nina', 'Essai',   '2026-11-04', '07:00', '10:00')    -- mercredi : renfort de Nina (F&L) aux Caisses
+     ) AS v(first_name, last_name, work_date, start_time, end_time)
+JOIN raynox.employee e       ON e.first_name = v.first_name AND e.last_name = v.last_name
 JOIN raynox.department d     ON d.name = 'Caisses (test)'
 JOIN raynox.planning_week pw ON pw.department_id = d.id AND pw.week_start = DATE '2026-11-02';
 ```
 
 - Chaque ligne du petit tableau `v` devient un créneau.
 - `v.work_date::date` : `::` **convertit** le texte `'2026-11-02'` en vraie date ; idem `::time` pour les heures.
-- `planning_week_id` et `week_start` viennent de l'enveloppe créée au bloc 6 (jointure `pw`). La base vérifie que le créneau tombe **dans** la semaine (L03 §2.10.2).
+- `planning_week_id`, `department_id` et `week_start` viennent **tous les trois** de l'enveloppe créée au bloc 6 (jointure `pw`), jamais tapés à la main. **Nouveau en L03 v3** : `department_id` est une copie du rayon du planning. La base la vérifie avec une **clé étrangère composée** `(planning_week_id, department_id, week_start)` : si tu mettais un autre rayon, l'insertion serait refusée. Cette copie permet de refuser un chevauchement dans un même rayon **d'une semaine à l'autre** (dimanche 22:00 → lundi 06:00, L03 v3 §2.10.2). La base vérifie aussi que le créneau tombe **dans** la semaine.
+- Jointure sur **prénom et nom** : en préproduction, un autre « Zoé » peut déjà exister.
 - `ends_next_day = false` : aucun créneau ne passe minuit ici. Pour un inventaire 22:00 → 02:00, il faudrait `true` (et la contrainte refuserait `false`).
 - On **n'écrit pas** `local_range` : c'est une colonne **générée** par la base (L03 §3.5). Essayer de l'écrire provoquerait une erreur.
-- La ligne de Nina illustre la règle « un créneau appartient au planning du rayon où il est effectué » (L03 §4.1) : il n'y a pas de colonne « rayon » sur le créneau.
-- Les deux créneaux de Zoé se suivent sans se chevaucher. Deux créneaux qui se chevauchent pour la même personne dans le même planning seraient refusés si la contrainte de DM-6 est activée (L11 Q1).
+- La ligne de Nina illustre la règle « un créneau appartient au planning du rayon où il est effectué » (L03 §4.1) : son `department_id` est celui des Caisses (le planning), pas celui de son rayon habituel.
+- Les deux créneaux de Zoé se suivent sans se chevaucher. Deux créneaux qui se chevauchent pour la même personne dans le même rayon seraient refusés par la contrainte `draft_no_overlap_same_department` (L03 v3, L11 Q1), même s'ils sont dans deux semaines voisines.
 
 ```sql
 -- ===== Bloc 8 : une note du jour pour le rayon Caisses, et son compteur =====
 INSERT INTO raynox.day_note
-  (id, store_id, department_id, note_date, body, audience, created_by, created_at, updated_at)
+  (id, store_id, department_id, note_date, body, created_by, created_at, updated_at)
 VALUES
   (gen_random_uuid(),
    (SELECT id FROM raynox.store),
    (SELECT id FROM raynox.department WHERE name = 'Caisses (test)'),
    DATE '2026-11-04',
    'Livraison exceptionnelle à 7 h (note de test)',
-   'ALL',                      -- visible de toute l'équipe du rayon, une fois publiée
    (SELECT id FROM raynox.app_user WHERE global_role = 'SUPER_ADMIN'),
    now(), now());
 
@@ -1010,12 +1030,12 @@ WHERE  week_start = DATE '2026-11-02'
 -- Doit afficher « UPDATE 1 » : exactement une ligne modifiée.
 ```
 
-- `day_note` : la **table de travail** des notes (L03 v2 §2.13). `department_id` renseigné = note **d'un rayon** ; `NULL` = note du magasin entier (réservée au SUPER_ADMIN, non versionnée).
+- `day_note` : la **table de travail** des notes (L03 v3 §2.13). `department_id` renseigné = note **d'un rayon** ; `NULL` = note du magasin entier (réservée au SUPER_ADMIN). **En L03 v3, les deux sortes de notes sont versionnées** : une note du magasin augmente le `notes_version` de **tous** les plannings de la semaine (il faudrait alors retirer la condition `department_id = …` du `UPDATE`).
 - `body` : texte brut, 280 caractères au plus (`CHECK`). **Jamais** d'information personnelle ou de santé dans une note (« X est malade ») : c'est le risque résiduel signalé par la stratégie de protection des données (§1.1).
-- `audience` : `'ALL'` (toute l'équipe du rayon) ou `'EDITORS'` (seulement les personnes qui ont l'Édition). La base met `'EDITORS'` par défaut, la valeur la plus prudente. La décision finale t'appartient (L08 q. 18).
-- Le `UPDATE` reproduit ce que fait l'application à **chaque** écriture d'une note de rayon : il augmente `notes_version`. **Si tu l'oublies**, l'application croira qu'il n'y a rien de nouveau à publier, et la note ne serait jamais montrée à l'équipe. C'est exactement le genre de règle que l'API applique pour toi, et que le SQL t'oblige à connaître.
+- Il n'y a **plus** de colonne `audience` (retirée en L03 v3) : une note publiée est visible de toutes les personnes qui ont accès au rayon (L04 N-02).
+- Le `UPDATE` reproduit ce que fait l'application à **chaque** écriture d'une note : il augmente `notes_version`. **Si tu l'oublies**, l'application croira qu'il n'y a rien de nouveau à publier, et la note ne serait jamais montrée à l'équipe. C'est exactement le genre de règle que l'API applique pour toi, et que le SQL t'oblige à connaître.
 - `UPDATE … WHERE …` : **toujours** un `WHERE`. Sans lui, la ligne modifierait **tous** les plannings. Le message « UPDATE 1 » confirme qu'une seule ligne a changé.
-- **Ce que tu ne fais pas** : écrire dans `day_note_published`. Cette table reçoit une **copie figée** des notes `'ALL'` du rayon au moment où quelqu'un clique sur « Publier » ; c'est elle que lisent les salariés (L03 v2 §2.13.1). Tant que personne n'a publié la W45, l'équipe ne voit pas la note : c'est voulu (D-009, L11 Q14).
+- **Ce que tu ne fais pas** : écrire dans `day_note_published`. Cette table reçoit une **copie figée** de toutes les notes de la semaine, celles du rayon **et** celles du magasin, au moment où quelqu'un clique sur « Publier » ; c'est elle que lisent les salariés (L03 v3 §2.13.1). Tant que personne n'a publié la W45, l'équipe ne voit pas la note : c'est voulu (D-009, L11 Q14).
 
 ```sql
 -- ===== Bloc 9 : des congés pour Paul =====
@@ -1031,8 +1051,8 @@ VALUES
 ```
 
 - `kind` n'accepte que `'ABSENT'` ou `'LEAVE'` (D-012). Il n'existe **aucune** colonne de motif : c'est voulu.
-- `end_date` est **incluse** : Paul est en congé jeudi et vendredi.
-- Une absence n'est **pas** soumise à « Publier » : c'est un fait, visible des personnes autorisées dès son enregistrement (L03 v2 §2.11, L11 Q4).
+- `end_date` est **incluse** : Paul est en congé jeudi et vendredi. Une absence dure au plus 366 jours (`CHECK`, L03 v3) : ici 2 jours.
+- Une absence n'est **pas** soumise à « Publier » : c'est un fait, visible des personnes autorisées dès son enregistrement (L03 §2.11, L11 Q4).
 
 ```sql
 -- ===== Bloc 10 : contrôles AVANT de valider =====
@@ -1084,7 +1104,9 @@ ROLLBACK;   -- 1re exécution : répétition à blanc. Remplacer par COMMIT; pou
 | `conflicting key value violates exclusion constraint "contract_no_overlap"` | Un contrat existe déjà sur la période | Normal si le script a déjà tourné |
 | `null value in column "id" … violates not-null constraint` | Une colonne obligatoire manque dans l'`INSERT` | Compare avec `information_schema.columns` (étape 3) |
 | `cannot insert a non-DEFAULT value into column "local_range"` | Tu as ajouté la colonne générée à la liste | Retire-la |
-| `new row … violates check constraint` | Valeur hors règle (pas un lundi, heure de fin avant le début, couleur mal formée, `kind` inconnu) | Lis le nom de la contrainte dans le message : il dit quelle règle |
+| `new row … violates check constraint` | Valeur hors règle (pas un lundi, heure de fin avant le début, couleur mal formée ou **réservée** comme `amber`, `kind` inconnu, absence de plus de 366 jours) | Lis le nom de la contrainte dans le message : il dit quelle règle |
+| `insert or update on table "shift_draft" violates foreign key constraint` | Le `department_id` ou le `week_start` du créneau ne correspond pas au planning | Reprends-les depuis `planning_week` (jointure `pw`), jamais à la main |
+| `conflicting key value violates exclusion constraint "draft_no_overlap_same_department"` | Deux créneaux de la même personne se chevauchent dans le même rayon, éventuellement d'une semaine à l'autre | Corrige les heures ; entre deux rayons différents, ce n'est qu'une alerte |
 | `permission denied for table …` | Le rôle de l'éditeur n'a pas accès au schéma `raynox` | Fais l'exercice en `psql` depuis ton PC avec le rôle approprié de préproduction [Hypothèse : comportement à confirmer au prototype] |
 
 Ces erreurs sont **rassurantes** : c'est la base qui te protège. Grâce à la transaction, une erreur n'a laissé aucune moitié de données.
@@ -1135,6 +1157,8 @@ Rendre **inutilisable**, le plus vite possible, un secret qui a pu être vu par 
 
 **Étape 3 — Révoquer et régénérer, à la source.**
 
+> **À partir de cette étape, plus aucun retour arrière Render vers un déploiement antérieur à la rotation.** Render rejoue un ancien déploiement avec **ses** variables d'origine [Vérifié : https://render.com/docs/rollbacks, 2026-10-23] : il remettrait le secret compromis. Si la nouvelle version pose problème, on **redéploie** (en avant) avec les variables actuelles.
+
 | Secret | Ce qu'un attaquant peut faire | Révoquer et régénérer | Puis mettre à jour | Effet visible |
 |---|---|---|---|---|
 | `DATABASE_URL` (rôle `raynox_app`) | Lire et modifier toutes les données métier | Nouveau mot de passe généré (32 caractères au moins), saisi avec `\password raynox_app` dans `psql` connecté avec le rôle d'administration Neon (C-12) | Variable `DATABASE_URL` du service Render concerné ; redéployer | Courte coupure de l'API |
@@ -1142,8 +1166,8 @@ Rendre **inutilisable**, le plus vite possible, un secret qui a pu être vu par 
 | `DATABASE_URL_BACKUP` (rôle `raynox_backup`) | Lire **toutes** les tables, y compris empreintes et secrets MFA | Même méthode pour `raynox_backup` | Secret GitHub du job de sauvegarde ; relancer le job pour vérifier | Aucun |
 | Rôle d'administration Neon (`neondb_owner` ou équivalent) | Presque tout sur le projet | Console Neon → **Roles** → **Reset password** (valeur générée, affichée une fois) [Vérifié : https://neon.com/docs/manage/roles, consulté le 2026-10-23] | Ton gestionnaire seulement : ce rôle ne doit être nulle part ailleurs | Aucun |
 | `DJANGO_SECRET_KEY` | Fabriquer des cookies de session ou des jetons valides | Nouvelle valeur générée (longue, aléatoire) | Variable Render du service ; redéployer. **Ne pas** garder l'ancienne clé comme clé de secours | **Tout le monde est déconnecté** (normal, L06 v2 §4.2) |
-| `API_PROXY_SIGNING_SECRET` | Appeler l'API directement en se faisant passer pour Netlify | Nouvelle valeur générée | **Les deux côtés en même temps** : Netlify (contexte concerné) **et** Render ; redéployer l'API, puis l'interface (un déploiement de production Netlify = 15 crédits) | API en 403 entre les deux mises à jour : quelques minutes |
-| Clé **privée** `age` | Déchiffrer **toutes** les sauvegardes, y compris les anciennes | Nouvelle paire `age-keygen` ; nouvelle clé publique dans GitHub ; relancer la sauvegarde | Les **anciennes** sauvegardes restent lisibles avec l'ancienne clé : supprimer les artefacts anciens dans GitHub et les copies hors ligne chiffrées avec l'ancienne clé, après avoir vérifié qu'une nouvelle sauvegarde est bonne | Aucun |
+| `API_PROXY_SIGNING_SECRET` | Appeler l'API directement en se faisant passer pour Netlify | Nouvelle valeur générée | **Les deux côtés en même temps** : Netlify (contexte concerné seulement : chaque contexte a son propre secret) **et** le service Render correspondant ; redéployer l'API, puis l'interface, pour que la règle signée de `netlify.toml` utilise la nouvelle valeur (un déploiement de production Netlify = 15 crédits) | API en 403 entre les deux mises à jour : quelques minutes |
+| Clé **privée** `age` | Déchiffrer **toutes** les sauvegardes, y compris les anciennes | Nouvelle paire, **protégée par une nouvelle phrase de passe** (`age-keygen | age -p`, module G) ; nouvelle clé publique dans GitHub ; relancer la sauvegarde. Si seule la phrase de passe a fuité, le fichier de clé reste protégé tant qu'il n'a pas été copié : par prudence, traiter comme une fuite de la clé | Les **anciennes** sauvegardes restent lisibles avec l'ancienne clé : supprimer les artefacts anciens dans GitHub et les copies hors ligne chiffrées avec l'ancienne clé, après avoir vérifié qu'une nouvelle sauvegarde est bonne | Aucun |
 | Mot de passe ou session d'un compte GitHub, Netlify, Render, Neon, messagerie | Prendre le contrôle du compte | Changer le mot de passe ; « déconnecter toutes les sessions » ; vérifier que le MFA est toujours le tien ; régénérer les codes de secours | Gestionnaire | Reconnexion nécessaire sur tes appareils |
 | Jeton d'accès personnel GitHub (si tu en crées un) | Agir sur le dépôt en ton nom | Le **supprimer** dans les paramètres GitHub ; en créer un nouveau seulement si nécessaire | Là où il était utilisé | Aucun |
 | Ton mot de passe SUPER_ADMIN de l'application | Se connecter (le MFA le protège encore) | Le changer dans l'application ; vérifier tes sessions ; si le MFA est aussi douteux, le réenregistrer | Gestionnaire | Reconnexion |
@@ -1242,6 +1266,7 @@ Il n'y a **pas de retour arrière vers l'ancien secret** : il est compromis par 
 | **Contrainte** (`CHECK`, `UNIQUE`, exclusion) | Règle que la base vérifie elle-même à chaque écriture et qui refuse une donnée incohérente, quel que soit le programme. |
 | **Cookie de session** | Petit fichier que le navigateur garde pour prouver que tu es connecté. Ici `HttpOnly` : le JavaScript de la page ne peut pas le lire. |
 | **CSRF** | Attaque où un autre site fait agir ton navigateur à ta place. Le jeton CSRF prouve que la demande vient bien de notre page. |
+| **DDL** | Les commandes SQL qui changent la **structure** de la base (`CREATE`, `ALTER`, `DROP TABLE`), par opposition à celles qui changent les **données** (`INSERT`, `UPDATE`, `DELETE`). L'API n'a pas le droit au DDL. |
 | **Déploiement** | Mettre une nouvelle version du code en ligne. |
 | **Deploy preview** | Version de test du site créée par Netlify pour une branche ou une PR, à une adresse distincte. |
 | **Django** | Bibliothèque Python qui fournit l'essentiel d'un backend : comptes, sessions, sécurité, accès à la base, migrations. |
@@ -1249,6 +1274,7 @@ Il n'y a **pas de retour arrière vers l'ancien secret** : il est compromis par 
 | **Frontend** | La partie qui s'affiche dans le navigateur (React sur Netlify). |
 | **gitleaks** | Outil qui cherche des secrets dans les fichiers et dans l'historique Git. |
 | **Hachage** (empreinte) | Transformation à sens unique d'un mot de passe : on peut vérifier un mot de passe, pas le retrouver. Ici Argon2id. |
+| **Idempotence** (clé d'idempotence) | Pouvoir renvoyer la même demande sans risque de la faire deux fois. Chaque écriture porte un identifiant unique ; si le serveur le reconnaît, il renvoie la réponse déjà faite au lieu de recommencer (table `api_idempotency`). |
 | **Journal** (log) | Liste chronologique de ce que fait un programme : demandes reçues, erreurs. |
 | **MFA** | Authentification à plusieurs facteurs : le mot de passe **plus** une deuxième preuve (passkey, code d'une application). |
 | **Migration** | Fichier qui décrit une modification de la structure de la base, appliqué dans l'ordre. |
@@ -1256,6 +1282,7 @@ Il n'y a **pas de retour arrière vers l'ancien secret** : il est compromis par 
 | **Neon** | Hébergeur de la base PostgreSQL (Francfort). |
 | **Netlify** | Hébergeur de l'interface et du proxy `/api`. |
 | **ORM** | Couche qui traduit du code Python en requêtes SQL **paramétrées**, ce qui protège des injections SQL. |
+| **Playwright** | Outil de test qui pilote un vrai navigateur pour cliquer dans l'application comme un utilisateur (tests « de bout en bout »). |
 | **Passkey** | Clé d'accès liée à ton téléphone ou ton PC, qui remplace ou complète le mot de passe, et résiste à l'hameçonnage. |
 | **Phrase de passe** | Mot de passe composé de plusieurs mots au hasard (« cerise lampe orage tiroir ») : long, donc solide, et facile à recopier. |
 | **PostgreSQL** | Le système de base de données utilisé. |
@@ -1338,7 +1365,7 @@ Pages consultées par l'Agent 7 le **2026-10-23** (les autres faits marqués [V�
 | Netlify Free : limite stricte, « Site not available », 15 crédits par déploiement de production, previews et retours arrière sans crédit | https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/how-credits-work/ |
 | Docker Desktop : licence gratuite sous 250 salariés et 10 M$ ; prérequis Windows (WSL 2, virtualisation, 8 Go) ; éditions citées | https://docs.docker.com/subscription/desktop-license/ ; https://docs.docker.com/desktop/setup/install/windows-install/ |
 | Installateur PostgreSQL pour Windows (serveur, pgAdmin, StackBuilder) | https://www.postgresql.org/download/windows/ |
-| `age` : installation `winget`, `age-keygen -o`, `age -r`, `age -d -i` | https://github.com/FiloSottile/age |
+| `age` : installation `winget`, `age-keygen`, `age -r`, `age -d -i` ; fichiers de clé protégés par phrase de passe (`age-keygen \| age -p`, déchiffrement automatique avec `-i`) | https://github.com/FiloSottile/age |
 | Téléchargement d'artefacts GitHub Actions (interface et `gh run download`) | https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-workflow-runs/downloading-workflow-artifacts |
 
 ---

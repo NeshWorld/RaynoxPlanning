@@ -4,7 +4,7 @@
 |---|---|
 | Responsable | Agent 6 — QA / Tests |
 | Relecteurs | Backend (Agent 3), Cybersécurité (Agent 5), Frontend (Agent 2) |
-| Version | **1.1** (étape 4), 2026-10-23. v1 (étape 3) → v1.1 : phases alignées sur **L07** (§9.2) ; **Q16 de L11 v2** appliquée en hypothèse (T-49 modifié, T-62 et T-63 ajoutés) ; schéma **L03 v2** (19 tables, `day_note_published`, `api_idempotency`, purge par l'API) ; aperçu selon **L04 v1.1** (C9) et son report après l'alpha dans L07 ; revue croisée dans `revues/qa.md` |
+| Version | **1.1** (étape 4), 2026-10-23. v1 (étape 3) → v1.1 : phases alignées sur **L07** (§9.2) ; **Q16 de L11 v2** appliquée en hypothèse (T-49 modifié, T-62 et T-63 ajoutés) ; schéma **L03 v2 puis v3** (19 tables, `day_note_published`, `api_idempotency`, purge par l'API, `shift_draft.department_id`) ; aperçu selon **L04 v1.2** (AV-13 à AV-15, codes 403 tranchés, AA-06 réécrit) et son report après l'alpha dans L07 ; demandes des revues : **BDD** (L03 v3 : DB-08 bis, DB-09 élargi, DB-13 à DB-17, T-64/T-65 chevauchement entre semaines, `audience` retirée, BK-02/BK-06/BK-08), **Cyber** (SC-16 bis IP partagée, SC-18 Argon2id, SC-19 journaux propres RB-14, ID-S11 autorisation avant rejeu, AT-07 à AT-09), **Architecte** (proxy signé dans `netlify.toml` avec un secret par contexte : NT-01 à NT-03, P-03 bis ; chemin `/healthz` : SG-15 à SG-17) ; revue croisée QA dans `revues/qa.md` |
 | Statut | Proposition. Aucun test n'est écrit ni exécuté : ce document décrit **quoi** tester, **où**, **comment** et **quand**. Les extraits de code sont du **pseudo-code** illustratif. |
 | Documents d'entrée | Cahier des charges (fait foi), `00-cadrage.md` (D-001 à D-021), L01 v2, L03, L04, L05 v2, L06 v2, L08 + `rapports/maquettes-v2.md`, `contrats-api.md` v1, `regles-metier.md` v1, L11 v2 |
 | Contexte | Alpha d'environ 3 utilisateurs, données **inventées** (D-013, D-021) ; budget **0 €** (D-008) ; Django 5.2 + Ninja + allauth sur Render Free, React/TS sur Netlify Free, Neon Free, GitHub Actions en dépôt privé |
@@ -68,7 +68,7 @@ flowchart TB
 
 | Niveau | Outil | Ce qui est testé | Où (L06) | Quand |
 |---|---|---|---|---|
-| **Règles pures** | pytest (Python, **fait foi**) et Vitest (copie TypeScript) | Les 41 cas de `regles-metier.md` §11 + 20 cas ajoutés (§2.4) ; conversions `YYYY-Www` ; validité des heures | `backend/planning/rules/` + `packages/rules-ts/`, cas dans `shared/rules-fixtures/` | Chaque PR |
+| **Règles pures** | pytest (Python, **fait foi**) et Vitest (copie TypeScript) | Les 41 cas de `regles-metier.md` §11 + 24 cas ajoutés (§2.4, T-42 à T-65) ; conversions `YYYY-Www` ; validité des heures | `backend/planning/rules/` + `packages/rules-ts/`, cas dans `shared/rules-fixtures/` | Chaque PR |
 | **Unitaires hors règles** | pytest ; Vitest | Middleware `x-nf-sign` (jetons forgés), `TABLE_DES_RÈGLES`, projection des champs, réducteur « annuler / rétablir », client de réessai (temporisations, même clé) | `backend/tests/`, `frontend/src/**` | Chaque PR |
 | **API** | pytest + pytest-django + client HTTP de Django, **PostgreSQL de même version majeure que Neon** | Matrice L04 ligne par ligne (§3), IDOR, canari, champs absents, 409, idempotence, publication, aperçu, CSRF, en-têtes, droits des rôles PostgreSQL | `backend/tests/` (scénarios d'autorisation : QA, L06 §3) | Chaque PR |
 | **Bout en bout** | Playwright (Chromium et WebKit sous Linux ; profils ordinateur et téléphone) | Parcours réels : édition, `Ctrl+Z`/`Ctrl+Y`, sauvegarde, publication, conflit à deux onglets, aperçu, écran de réveil, vue téléphone | `frontend/e2e/` **[Recommandation]** (le dossier n'existe pas dans L06 v2) | À partir de la **phase 3 de L07** ; sous-ensemble à chaque PR, complet chaque nuit ouvrée (§10) |
@@ -185,7 +185,7 @@ POUR chaque fichier F de shared/rules-fixtures/*.json :
 ```
 
 - Les **deux** suites tournent à chaque PR. Une PR qui modifie `rules/`, `rules-ts/` ou `rules-fixtures/` doit avoir les deux suites vertes.
-- **Test de complétude** : un test vérifie que les identifiants `T-01` à `T-63` existent tous dans les fichiers, et que le nombre de cas `portee: "serveur"` est ≤ 3 (sinon la copie TypeScript devient trop différente de la référence). [Recommandation] Aucun cas de changement d'heure en `serveur` (`regles-metier.md` §11.1).
+- **Test de complétude** : un test vérifie que les identifiants `T-01` à `T-65` existent tous dans les fichiers, et que le nombre de cas `portee: "serveur"` est ≤ 3 (sinon la copie TypeScript devient trop différente de la référence). [Recommandation] Aucun cas de changement d'heure en `serveur` (`regles-metier.md` §11.1).
 - **Test différentiel nocturne** [Recommandation] : un script Python génère 500 situations aléatoires **avec une graine fixe** (créneaux de nuit, journées coupées, semaines 43, 44, 13, 53, deux rayons), calcule les résultats de référence et les écrit dans un fichier temporaire ; Vitest relit ce fichier et compare. Cela trouve les écarts que personne n'a pensé à écrire. Les cas qui révèlent un écart sont **ajoutés** à `shared/rules-fixtures/` avec un identifiant `G-…`.
 
 ### 2.3 En cas d'écart entre Python et TypeScript
@@ -204,7 +204,7 @@ POUR chaque fichier F de shared/rules-fixtures/*.json :
 - **Ordre des créneaux** : les mêmes créneaux fournis dans un ordre différent donnent le même résultat (T-59).
 - **ICU** : Node doit disposer des données de fuseaux complètes [Hypothèse : c'est le cas des versions LTS de Node, à vérifier au démarrage].
 
-### 2.4 Cas ajoutés (T-42 à T-61)
+### 2.4 Cas ajoutés (T-42 à T-65)
 
 Valeurs **calculées le 2026-10-23** avec Python `zoneinfo` (base IANA), hors du projet **[Vérifié par calcul]**. Mêmes paramètres par défaut que `regles-metier.md` §11.
 
@@ -233,7 +233,14 @@ Valeurs **calculées le 2026-10-23** avec Python `zoneinfo` (base IANA), hors du
 | T-62 | Minuit (Q16) | Presque collés à minuit, **pas** collés | `2026-10-26 22:00→00:00 +1` et `2026-10-27 00:15→06:00` | pas de fusion (écart de 15 min) ; deux périodes ; repos **15** → `DAILY_REST_SHORT` daté du 27, `restMinutes = 15` (borne de la règle Q16) |
 | T-63 | Minuit (Q16) | Période fusionnée, puis reprise le lendemain | `2026-10-26 22:00→00:00 +1`, `2026-10-27 00:00→06:00`, puis `2026-10-27 16:00→20:00` et `2026-10-28 05:00→…` | la période fusionnée commence le 26 à 22:00 et inclut **toute** la journée du 27 (R-7.1 : la coupure 06:00→16:00 n'est pas un repos) ; fin de période le 27 à 20:00 ; repos jusqu'au 28 05:00 = **540** → alerte datée du 28. **[Hypothèse]** : la fusion se fait **par journée entière** (la journée du 26 et celle du 27 deviennent une période) ; à confirmer par Backend dans `regles-metier.md` R-7.1 |
 
-**Ce que Q16 laisse ouvert (signalé dans `revues/qa.md`)** : (1) la fusion vaut-elle seulement pour une jonction **exactement à 00:00**, ou pour **tout** couple de créneaux qui se touchent sur deux `workDate` consécutives (ex. `20:00→02:00 +1` puis `02:00→06:00` le lendemain) ? [Recommandation QA : tout couple qui se touche, la règle « minuit » étant un cas particulier] ; (2) une chaîne sur trois jours (`22:00→00:00`, `00:00→00:00 +1`…) : la fusion est transitive ; (3) la pause reste calculée **par `workDate`** (R-3, option A), donc une nuit coupée à minuit peut perdre une minute de pause par rapport à la même nuit saisie d'un bloc (T-49 : 6 + 18 = 24, identique ici ; mais `21:50→00:00 +1` puis `00:00→06:10` donnent ⌊6,5⌋ + ⌊18,5⌋ = **24** min, contre ⌊25⌋ = **25** pour `21:50→06:10 +1` saisi d'un bloc : à faire trancher, cas T-64 à écrire après la décision).
+**Ce que Q16 laisse ouvert (signalé dans `revues/qa.md`)** : (1) la fusion vaut-elle seulement pour une jonction **exactement à 00:00**, ou pour **tout** couple de créneaux qui se touchent sur deux `workDate` consécutives (ex. `20:00→02:00 +1` puis `02:00→06:00` le lendemain) ? [Recommandation QA : tout couple qui se touche, la règle « minuit » étant un cas particulier] ; (2) une chaîne sur trois jours (`22:00→00:00`, `00:00→00:00 +1`…) : la fusion est transitive ; (3) la pause reste calculée **par `workDate`** (R-3, option A), donc une nuit coupée à minuit peut perdre une minute de pause par rapport à la même nuit saisie d'un bloc (T-49 : 6 + 18 = 24, identique ici ; mais `21:50→00:00 +1` puis `00:00→06:10` donnent ⌊6,5⌋ + ⌊18,5⌋ = **24** min, contre ⌊25⌋ = **25** pour `21:50→06:10 +1` saisi d'un bloc : à faire trancher, cas à écrire après la décision).
+
+| # | Famille | Scénario | Entrée | Résultat attendu |
+|---|---|---|---|---|
+| T-64 | Chevauchement entre semaines (L03 v3 B-01, `revues/bdd.md` 5-03) | Même salarié, **même rayon**, dimanche → lundi | planning R1 `2026-W44` : `2026-11-01 22:00→06:00 +1` ; planning R1 `2026-W45` : `2026-11-02 05:00→09:00` | **`SHIFT_OVERLAP`**, `overlapMinutes = 60` (le créneau de la semaine voisine est pris dans `neighbors`, R-8 étendu au même rayon) |
+| T-65 | Chevauchement entre semaines | Même cas, **deux rayons** (W44 dans R1, W45 dans R2) | idem | sauvegarde **acceptée** ; alerte **`SHIFT_OVERLAP_OTHER_DEPARTMENT`**, `overlapMinutes = 60`, visible dans les vues W44 et W45 |
+
+Tests d'API associés : la sauvegarde de W45 (T-64) renvoie **422 `SHIFT_OVERLAP`** avec un **détail exploitable** (référence du créneau de W44), et non le 422 « sans détail fin » du filet de la base (`contrats-api.md` §3.4.2 étape 12) ; même refus si c'est W44 qui est sauvegardée en second ; T-65 donne 200 + alerte ; le filet de la base est testé par DB-15 à DB-17. Le test de complétude du §2.2 couvre donc `T-01` à `T-65`.
 
 Remarque : les cas dépendant d'une décision ouverte (DM-6, DM-7, DM-8, refus de l'heure non unique) portent la décision dans `decisions`. S'ils changent, ils changent **ensemble**.
 
@@ -299,7 +306,7 @@ Profils : **SA** ; **Éd** = E1 ; **Lec** = L1 (sur une ressource qui n'est **pa
 | P-10 | Totaux et alertes du brouillon | 401 | 200 | 200 | 403F | 403D | 403D | 403F | Alertes du brouillon (ex. repos de 9 h de la maquette) **absentes** de tout corps reçu par Lec |
 | P-11 | `GET …/weeks/2026-W44/publications` | 401 | 200 | 200 | 403F | 403D | 403D | 403F | — |
 
-¹ `contrats-api.md` ne précise pas si une **écriture** sur un rayon sans droit renvoie `FORBIDDEN_DEPARTMENT` ou `FORBIDDEN` : voir Q-QA-3. Le test vérifie au minimum le **403** et l'absence d'écriture.
+¹ **Tranché par L04 v1.2 §4.1** (réponse à Q-QA-3) : écriture avec Lecture → 403 `FORBIDDEN` ; écriture sans aucun droit sur le rayon → 403 `FORBIDDEN_DEPARTMENT` ; objet précis non visible → 404. Le test vérifie le **code d'erreur exact** et l'absence d'écriture.
 
 #### 3.2.2 Créneaux (L04 §3.2), tous via `POST …/draft/save`
 
@@ -407,7 +414,7 @@ Pour **chaque** route déclarée par Django Ninja et allauth (liste lue dans le 
 | BR-04 | Méthode non sûre avec `Origin: https://autre-site.netlify.app`, puis `Origin: null` | 403 `CSRF_FAILED` |
 | BR-05 | Méthode non sûre pendant un aperçu (sauf `DELETE /admin/preview` et déconnexion) | 403 `PREVIEW_READ_ONLY` |
 | BR-06 | Toute réponse, **y compris** 401, 403, 404, 405, 413, 415, 422, 429, 500, 503 | `Cache-Control: private, no-store` ; pas d'`ETag` ni de `Last-Modified` ; `X-Request-Id` présent |
-| BR-07 | Requête sans `x-nf-sign` valide | 403 générique, même corps pour toutes les causes (§5.4) |
+| BR-07 | Requête sans `x-nf-sign` valide, sur **toute** route du résolveur d'URL **et** sur des chemins hors `/api/` (`/`, `/admin/`, `/static/…`, chemin inventé) | 403 générique, même corps pour toutes les causes (§5.4) ; **seule** exception : `/healthz`, si ce chemin est retenu (SG-15 à SG-17) |
 | BR-08 | Route d'administration appelée par E1 | 403 `FORBIDDEN` |
 | BR-09 | Corps avec un champ inconnu (`role`, `departmentId`, `publishedAt`, `authorId`, `reason`) | 422 `VALIDATION_ERROR` (AC-08, AA-03), base inchangée |
 
@@ -465,19 +472,22 @@ Fonction de test commune : `verifier_cles_absentes(corps, cles_interdites, sauf_
 | AV-02 | P(L1) lit R2 | 403D, comme L1 | API |
 | AV-03 | P(L1) envoie **chaque** écriture (balayage BR-05), y compris changer **son propre** mot de passe et les endpoints allauth | 403 `PREVIEW_READ_ONLY` ; **état de la base comparé avant / après : identique** (hors `audit_event` `PREVIEW.WRITE_DENIED`) | API |
 | AV-04 | E1 appelle `POST /admin/preview` | 403 ; audit `DENIED` | API |
-| AV-05 | Cible désactivée, soi-même, cible SA | 403 `PREVIEW_TARGET_INVALID` | API |
+| AV-05 | Cible désactivée ; cible = soi-même | 403 `PREVIEW_TARGET_INVALID`. Un **autre** SUPER_ADMIN ne peut pas exister (index unique, L03 §2.4) : ce cas est remplacé par DB-14 | API |
 | AV-06 | Journal après un aperçu | `PREVIEW.START` et `PREVIEW.END` ; auteur = SA ; `preview_target_user_id` = L1 ; nombre de lectures et d'écritures refusées | API |
 | AV-07 | En-têtes `Set-Cookie` pendant tout l'aperçu | Aucun cookie d'un autre nom ; la **valeur** du cookie de session ne correspond jamais à une session de L1 ; aucune ligne `django_session` créée pour L1 | API |
 | AV-08a | **Expiration à 30 min** : horloge injectée à `startedAt + 29 min 59 s` | Toujours en aperçu (`X-Raynox-Preview` présent) | API |
 | AV-08b | Horloge à `startedAt + 30 min` puis lecture | Aperçu terminé : réponse de SA normal, `X-Raynox-Preview` absent, audit `PREVIEW.END` motif `EXPIRED` | API |
 | AV-08c | Horloge à `startedAt + 30 min` puis **écriture** | 403 `PREVIEW_READ_ONLY` avec `details.previewEnded: true` (le SA voit que l'aperçu vient de finir) ; l'écriture suivante est traitée normalement | API |
-| AV-09 | L1 est désactivé pendant l'aperçu | La requête suivante sort de l'aperçu | API |
-| AV-10 | Déconnexion pendant l'aperçu | Session supprimée, aperçu terminé | API |
-| AV-11 | Deux onglets du SA, l'un ouvre l'aperçu | L'autre onglet reçoit aussi `X-Raynox-Preview` et une écriture y est refusée ; l'interface affiche le bandeau après rechargement | E2E |
+| AV-09 (L09) | L1 est désactivé pendant l'aperçu | La requête suivante sort de l'aperçu | API |
+| AV-10 (L09) | Déconnexion pendant l'aperçu | Session supprimée, aperçu terminé | API |
+| AV-11 (L09) | Deux onglets du SA, l'un ouvre l'aperçu | L'autre onglet reçoit aussi `X-Raynox-Preview` et une écriture y est refusée ; l'interface affiche le bandeau après rechargement | E2E |
 | AV-12 | Bandeau, titre d'onglet « [Aperçu] … », bouton « Revenir à ma session » | Visibles sur ordinateur **et** téléphone ; tous les boutons d'action **absents** ; `Ctrl+S` affiche « Action impossible en mode aperçu » | E2E |
-| AV-13 | (L04 v1.1, C9) Second `POST /admin/preview` alors qu'un aperçu est déjà actif | Refusé (403) ; le premier aperçu continue | API |
-| AV-14 | (L04 AV-10) Le SA se **reconnecte** ou se **réauthentifie** pendant un aperçu | Plus d'aperçu après l'opération ; audit `PREVIEW.END`. Conséquence testée : un `REAUTH_REQUIRED` reçu en aperçu ne peut pas servir à « rejouer » une écriture (la réauthentification met fin à l'aperçu) | API |
-| AV-15 | (L04 AV-11) Rôle SUPER_ADMIN retiré ou compte du SA désactivé (par script) pendant l'aperçu | Aperçu terminé à la requête suivante (et 401 si le compte est désactivé) | API |
+| AV-13 | (L04 v1.2 AV-13) Pendant l'aperçu, écriture envoyée depuis un **autre onglet**, ou par un outil HTTP avec le même cookie | 403 `PREVIEW_READ_ONLY` ; base inchangée | API |
+| AV-14 | (L04 v1.2 AV-14) Le SA se **reconnecte** ou se **réauthentifie** pendant un aperçu | Plus d'aperçu après l'opération ; audit `PREVIEW.END`. Conséquence testée : un `REAUTH_REQUIRED` reçu en aperçu ne peut pas servir à « rejouer » une écriture (la réauthentification met fin à l'aperçu) | API |
+| AV-15 | (L04 v1.2 AV-15) Rôle SUPER_ADMIN retiré ou compte du SA désactivé (par script) pendant l'aperçu | Aperçu terminé à la requête suivante (et 401 si le compte est désactivé) | API |
+| AV-16 (L09) | (C9) Second `POST /admin/preview` alors qu'un aperçu est déjà actif | Refusé (403) ; le premier aperçu continue | API |
+
+Numérotation : AV-01 à AV-08 et AV-13 à AV-15 sont ceux de **L04 v1.2** ; AV-09 à AV-12 et AV-16, marqués « (L09) », sont propres à ce plan.
 
 Remarques :
 - L08 §11.2 recommande 15 min, L04 C9 et `contrats-api.md` 30 min. Le test suit **30 min** (valeur du contrat d'API) ; voir §11.
@@ -497,16 +507,22 @@ Exécutés **dans la CI** sur le conteneur PostgreSQL jetable, après création 
 | DB-06 | Attributs du rôle (`pg_roles`) | `rolsuper`, `rolcreaterole`, `rolcreatedb`, `rolbypassrls` = faux ; `statement_timeout = 10s` |
 | DB-07 | Droits par défaut (`pg_default_acl`) | Aucun droit par défaut accordé à `raynox_app` (L03 §5.2) |
 | DB-08 | En `raynox_owner` : `UPDATE audit_event` ; `DELETE` d'une ligne récente | Refusés par le déclencheur `audit_event_guard` |
-| DB-09 | En `raynox_readonly` : `SELECT` sur `raynox.app_user`, `django_session`, tables MFA | Refusé ; `SELECT` sur `diag.*` accepté |
+| DB-08 bis | En `raynox_owner` : `DELETE` d'une ligne de **plus de 12 mois** (horodatage fabriqué par le test) | **Accepté** (la purge légitime doit passer) |
+| DB-09 | En `raynox_readonly` : `SELECT` sur `raynox.app_user`, `django_session`, tables MFA, `usersessions_usersession`, `api_idempotency` | Refusé ; `SELECT` sur `diag.*` accepté |
 | DB-10 | En `raynox_backup` : `INSERT` quelconque | Refusé |
 | DB-11 | Schéma `public` : `CREATE TABLE public.x` par `raynox_app` | Refusé |
 | DB-12 | **Les tests d'API eux-mêmes** se connectent en `raynox_app` | Vérifié en début de suite (`SELECT current_user`) : si la suite tourne en superutilisateur, elle **échoue** |
+| DB-13 | (`revues/bdd.md` 5-02) `api_idempotency` en `raynox_app` : `INSERT`, `SELECT`, `DELETE` ; `UPDATE` | Les trois premiers acceptés, `UPDATE` refusé ; et DB-05 vérifie que `DELETE` n'est accordé, parmi les tables techniques ou immuables, **que** sur `api_idempotency` (et sur les tables métier prévues par L03 v3) |
+| DB-14 | (`revues/bdd.md` 5-06) Insérer un second compte `global_role = 'SUPER_ADMIN'` | Refusé par l'index unique partiel |
+| DB-15 | (L03 v3, FK composée de `shift_draft`) Insérer en `raynox_app` un créneau dont `department_id` diffère de celui de son `planning_week` | Refusé (`violates foreign key constraint`) : le rayon d'un créneau ne peut jamais diverger de celui de son planning |
+| DB-16 | (L03 v3, exclusion `draft_no_overlap_same_department`) Insérer directement deux créneaux du même salarié, **même rayon**, semaines différentes, qui se chevauchent (dim. W44 22:00→06:00 +1 et lun. W45 05:00→09:00) | Refusé au `COMMIT` (filet de la base) |
+| DB-17 | Mêmes créneaux dans **deux rayons** différents | Acceptés par la base (le chevauchement entre rayons n'est qu'une alerte) |
 
 Le point DB-12 est essentiel : par défaut, pytest-django crée sa base de test avec un compte qui a le droit de créer des bases, et toute la suite tournerait alors avec des droits que la production n'a pas. **[Hypothèse, à régler par Backend]** : créer la base et appliquer les migrations avec `raynox_owner` dans une fixture de session, puis ouvrir les connexions de test avec `raynox_app`.
 
 ### 3.8 Autres tests d'autorisation de L04 §6 repris tels quels
 
-AT-01 à AT-06, AP-01 à AP-12, AC-01 à AC-10, AA-01 à AA-11, AD-01 à AD-08, AV-01 à AV-08, AF-01 à AF-04 (59 cas) sont **tous** repris. La plupart sont des cellules de la table §3.2 ; les autres sont des scénarios (AP-04, AP-09, AP-10, AD-03, AF-01) détaillés aux §4 et §5. Un test de complétude vérifie que chaque identifiant de L04 §6 est référencé par au moins un test (marqueur pytest `@pytest.mark.l04("AP-03")`).
+AT-01 à AT-09, AP-01 à AP-12, AC-01 à AC-10, AA-01 à AA-11, AD-01 à AD-08, AV-01 à AV-08 et AV-13 à AV-15, AF-01 à AF-04 (65 cas, L04 v1.2) sont **tous** repris. AT-07 (mot de passe temporaire) = SC-13 ; AT-08 (autorisation **revérifiée avant de renvoyer une réponse mémorisée**) = ID-S11 ; AT-09 (aucun secret dans `api_idempotency`) = ID-S7. AA-06 suit la réécriture de L04 v1.2 (vue semaine sans champ contractuel + 403 sur la route d'administration + « Mon planning » limité à soi). La plupart sont des cellules de la table §3.2 ; les autres sont des scénarios (AP-04, AP-09, AP-10, AD-03, AF-01) détaillés aux §4 et §5. Un test de complétude vérifie que chaque identifiant de L04 §6 est référencé par au moins un test (marqueur pytest `@pytest.mark.l04("AP-03")`).
 
 ### 3.9 Combien de tests d'autorisation ?
 
@@ -516,9 +532,9 @@ AT-01 à AT-06, AP-01 à AP-12, AC-01 à AC-10, AA-01 à AA-11, AD-01 à AD-08, 
 | Balayage des routes BR-01 à BR-09 | 9 tests × environ 45 routes ≈ **400** cas générés |
 | IDOR ID-01 à ID-09 | 9 (dont ID-07 = 100 requêtes) |
 | Canari | 5 profils × environ 15 routes × 3 à 6 variantes de paramètres ≈ **300** requêtes |
-| Aperçu AV-01 à AV-15 | 17 (dont 2 E2E) ; **inactifs au MVP** si L07 est confirmé (report après l'alpha) |
-| Droits PostgreSQL DB-01 à DB-12 | 12 |
-| **Total** | **≈ 1 150 cas** (≈ 420 + 400 + 9 + 300 + 14 + 12, l'énumération ID-07 comptant pour un cas) générés à partir d'environ **60 fonctions de test** écrites à la main. Durée estimée : 1 à 2 min de CI (requêtes locales, base jetable) **[Hypothèse]** |
+| Aperçu AV-01 à AV-16 | 18 (dont 2 E2E) ; **inactifs au MVP** si L07 est confirmé (report après l'alpha) |
+| Droits PostgreSQL DB-01 à DB-17 | 18 |
+| **Total** | **≈ 1 165 cas** (≈ 420 + 400 + 9 + 300 + 18 + 18, l'énumération ID-07 comptant pour un cas ; les 18 cas d'aperçu sont inactifs tant que la fonction est reportée) générés à partir d'environ **60 fonctions de test** écrites à la main. Durée estimée : 1 à 2 min de CI (requêtes locales, base jetable) **[Hypothèse]** |
 
 Le nombre exact sera compté par la suite elle-même (rapport pytest), et non tenu à la main.
 
@@ -679,6 +695,9 @@ C'est une fonction **purement navigateur** (L04 S-08) : seule une exécution ré
 | SC-14 | MFA (RB-05) | API | M (Édition, MFA non vérifié) → 403 `MFA_REQUIRED` sur toutes les routes de données (AT-03) ; attribuer Édition à un compte sans MFA → 403 `MFA_ENROLLMENT_REQUIRED` à sa requête suivante |
 | SC-15 | Délais de session (L05 §4.5, L11 S3) | API (horloge injectée) | SA : 401 `IDLE_TIMEOUT` après 15 min d'inactivité, `ABSOLUTE_TIMEOUT` après 8 h ; Édition 30 min / 12 h ; Lecture 30 min |
 | SC-16 | Limitation des tentatives de connexion (T-07) | API | Ralentissement puis verrouillage temporaire selon la configuration allauth ; message **identique** pour un compte existant ou inexistant ; compteurs partagés entre les 2 processus (cache en base) |
+| SC-16 bis | **IP partagée derrière le proxy** (revue Cyber QA-2, L05 T-07 v2.2) : toutes les requêtes arrivent avec la **même** `REMOTE_ADDR` (celle du proxy) | API | 10 échecs (et plus, jusqu'au verrouillage) sur le compte A, puis connexion du compte B avec son bon mot de passe et la même adresse → **200** ; puis 30 échecs répartis sur 30 identifiants inventés depuis cette adresse → les comptes réels B et C se connectent toujours. Variante : un `X-Forwarded-For` falsifié **sans** signature ne change pas le compteur (SG-11). La limitation par IP n'est activée qu'après identification de l'en-tête fiable (P-08) ; tant que ce n'est pas le cas, test que **seule** la limitation par compte s'applique |
+| SC-18 | Hachage des mots de passe (RB-06, revue Cyber QA-3) | API | `PASSWORD_HASHERS[0]` est Argon2 ; un compte créé a une empreinte au format `argon2$argon2id$…` ; paramètres lus dans l'empreinte ≥ m = 19 456 Kio, t = 2, p = 1 (L05 §4.1) ; aucun mot de passe en clair dans aucune table (recherche du mot de passe de test dans un `pg_dump` de la base de test) |
+| SC-19 | **Journaux propres** (RB-14, revue Cyber QA-1) | API | Capture de **tous** les journaux techniques (`caplog` de pytest, niveau DEBUG compris) pendant : connexion échouée, connexion réussie, création de compte (mot de passe temporaire), réinitialisation, enregistrement d'une note, sauvegarde d'un planning, erreur 500 provoquée, 422 de validation. **Échec** si l'on y trouve : le mot de passe saisi (y compris le mot de passe **erroné**), le mot de passe temporaire, une valeur de cookie de session ou CSRF, un en-tête `Cookie` ou `Authorization`, la valeur de `x-nf-sign`, le texte de la note, un corps de requête ou de réponse, une chaîne de connexion. Les valeurs recherchées sont **générées au lancement** (marqueurs uniques). Même contrôle sur les `details` d'`audit_event` (liste blanche, L05 §6.2). En CI, le même test tourne avec la configuration de journalisation **de production** |
 | SC-17 | Régénération de session à la connexion (T-08) | API | L'identifiant de session avant et après connexion diffère ; le jeton CSRF change |
 
 ---
@@ -717,12 +736,23 @@ Le vrai réveil ne se reproduit pas en CI. On teste donc **séparément** : le c
 | ID-S8 | `DELETE` rejoué | 404, traité comme succès par le client (Vitest) |
 | ID-S9 | Purge des clés après 24 h (horloge injectée) | Ligne supprimée par la purge que l'API exécute elle-même (au plus une fois par heure, L03 v2 §2.17 bis) ; une clé de moins de 24 h n'est jamais supprimée |
 | ID-S10 | La clé n'est **pas** consommée si l'écriture échoue (422) | Le réessai corrigé avec la même clé est traité normalement |
+| ID-S11 | (L04 AT-08, revue Cyber) Écriture réussie avec une clé, **puis** le droit de l'auteur est retiré (ou son compte désactivé), **puis** réessai avec la même clé | 403 (ou 401) : l'autorisation est **revérifiée avant** de renvoyer la réponse mémorisée ; la réponse mémorisée n'est jamais renvoyée à quelqu'un qui n'a plus le droit de la voir |
+| ID-S12 | Anonymisation d'un salarié (L03 v3 §7.3) | La table `api_idempotency` est **vidée** |
 
 **Budget de temps (coupure à 26 s)** : un test d'API mesure, sur le jeu de données de test (30 salariés, 8 rayons, 6 semaines de créneaux), la durée de chaque route ; échec si une route dépasse **2 s** en CI **[Recommandation]**. C'est une alerte précoce : en production, la marge doit rester très large par rapport à 26 s, même avec le réveil de Neon. La vraie mesure (réveil Render + Neon à travers le proxy) se fait au **prototype** (§5.3, point P-04).
 
 ### 5.2 Ce qui ne se teste qu'à travers le vrai proxy
 
-Ni pytest ni Playwright en local ne passent par Netlify. Ces points sont donc vérifiés **sur la préproduction** (données fictives), d'abord au **prototype** (L01 §17), puis à chaque changement de `netlify.toml`, `_redirects` ou des réglages de cookies.
+Ni pytest ni Playwright en local ne passent par Netlify. Ces points sont donc vérifiés **sur la préproduction** (données fictives), d'abord au **prototype** (L01 §17), puis à chaque changement de `netlify.toml` ou des réglages de cookies.
+
+**Mise à jour v1.1 (`revues/architecte.md` A-01, L01 v2.1 §7.2, L06 v2.1)** : le proxy **signé** est déclaré dans **`netlify.toml`** (Netlify exige que les proxys signés y soient définis), et non dans un `_redirects` généré. La règle `/api/*` porte `force = true` et une cible « marqueur » remplacée au build par `API_ORIGIN` du contexte ; **un secret de signature par contexte**. Tests ajoutés :
+
+| # | Test | Niveau | Attendu |
+|---|---|---|---|
+| NT-01 | Lecture de `netlify.toml` (test de configuration en CI) | CI | Une règle `[[redirects]]` `from = "/api/*"`, `status = 200`, `force = true`, `signed = "API_PROXY_SIGNING_SECRET"` ; elle précède la règle de repli de la SPA (`/*` → `/index.html`) ; aucune règle `/api/*` ailleurs (pas de `_redirects` qui la masquerait) |
+| NT-02 | Build simulé avec `API_ORIGIN` de préproduction, puis de production | CI | Le marqueur est remplacé par l'origine attendue ; **le build échoue** si le marqueur subsiste ou si `API_ORIGIN` est vide ; aucune origine codée en dur |
+| NT-03 | `frontend/dist/` après build | CI | Aucun fichier statique sous `dist/api/` (il serait masqué par `force`, mais il ne doit pas exister) |
+| P-03 bis | Preview qui vise volontairement l'API de **production** (prototype) | Manuel | 403 : la preview signe avec **son** secret, que l'API de production ne connaît pas [Hypothèse de l'Architecte : Netlify signe avec la valeur du contexte du déploiement, **à vérifier** ici] ; et, en plus, `deploy_context` refusé (SG-07) |
 
 ### 5.3 Test du prototype : cookies à travers le proxy (RB-17) et autres points
 
@@ -767,6 +797,9 @@ Le middleware n° 0 (`contrats-api.md` §5.1) reçoit des jetons **fabriqués pa
 | SG-11 | `X-Forwarded-For` et `X-Forwarded-Proto` fournis par le client **sans** signature valide | Jamais lus (vérifier que la limitation de débit et `request.is_secure()` ne les utilisent pas) |
 | SG-12 | Corps et temps de réponse des 403 | **Même corps** pour SG-01 à SG-09 (pas d'indice sur la cause) |
 | SG-13 | Démarrage avec `DEBUG = True` et `APP_ENV = production` | L'API refuse de démarrer (RB-16) |
+| SG-15 | (L01 v2.1 §7.3, `revues/architecte.md` A-02) Si un chemin de santé est configuré pour les sondes de Render : `GET /healthz` **sans** signature | 200, corps vide ou `{"status":"ok"}` **et rien d'autre** (ni version, ni hôte, ni heure) ; **ne touche pas la base** (vérifié : aucune requête SQL pendant l'appel) ; `Cache-Control: no-store`. Si **aucun** chemin de santé n'est retenu (option MVP de L01 v2.1) : `/healthz` → 403 comme le reste |
+| SG-16 | L'exemption ne vaut que pour **le chemin exact** : `/healthz/`, `/healthz?x=1` avec un autre résultat attendu, `/HEALTHZ`, `/healthz/../api/v1/me`, `/api/healthz`, `/api/v1/health` et `POST /healthz` | Tous **403** sans signature (la liste blanche compare le chemin normalisé, en `GET`/`HEAD` seulement) [Recommandation : à préciser par Backend pour `?…`] |
+| SG-17 | Test de complétude : la liste blanche du middleware de signature contient **au plus** l'entrée `/healthz` | Échec si une autre entrée y est ajoutée (revue Cyber obligatoire) |
 | SG-14 | Démarrage avec un `deployment_marker` différent de `APP_ENV` | L'API refuse de démarrer (L03 §2.17) |
 
 ### 5.5 CSRF, `SameSite=Strict`, origine
@@ -800,7 +833,7 @@ Couverts par BR-03, BR-04, SC-17 et P-07. En plus :
 | **Ruff (règles `S`)** | CI | Reprend l'essentiel des règles de Bandit : SQL construit par chaîne, `eval`, mots de passe en dur, `subprocess` dangereux, `DEBUG` | Toute alerte non justifiée | PR |
 | **Bandit** | CI | Analyse de sécurité Python plus complète | — | **Facultatif** : chaque semaine en information au début (L06 le place « plus tard ») **[Recommandation]** |
 | **Règles propres au projet** | CI | Recherche de `extra(`, `RawSQL`, `cursor.execute(f"`, `filter(**`, `dangerouslySetInnerHTML`, `on_delete=models.CASCADE`, `is_superuser=True`, `csrf_exempt` | Toute occurrence non relue (L01 §5.3) | PR |
-| **Tests de configuration** | pytest | SG-13, SG-14, CS-03, CS-05 ; admin Django non montée ; `DEBUG` faux par défaut | — | PR |
+| **Tests de configuration** | pytest + script CI | SG-13 à SG-17, CS-03, CS-05, NT-01 à NT-03 ; admin Django non montée ; `DEBUG` faux par défaut ; SC-18 (Argon2id) ; SC-19 (journaux propres, RB-14) | — | PR |
 
 ### 6.1 Ce que ces outils **ne garantissent pas**
 
@@ -825,13 +858,13 @@ Le job (propriétaire : BDD ; contrôles : QA) restaure **chaque** sauvegarde da
 | # | Critère de réussite | Comment (sans afficher de données) |
 |---|---|---|
 | BK-01 | `pg_dump` et `pg_restore` se terminent sans erreur | `pg_restore --exit-on-error` ; les rôles sont d'abord recréés par le script d'amorçage (les rôles ne sont pas dans la sauvegarde, L03 §5.5) |
-| BK-02 | Même nombre de lignes par table que la source | Comptages pris **dans le même instantané** que la sauvegarde [Recommandation à BDD : transaction `REPEATABLE READ` avec instantané exporté, transmis à `pg_dump --snapshot`], sinon une écriture nocturne ferait échouer le test à tort |
+| BK-02 | Même nombre de lignes par table que la source | Comptages pris **dans le même instantané** que la sauvegarde : **réponse de la BDD (L03 v3 §8)** — connexion en `REPEATABLE READ`, `pg_export_snapshot()`, comptages, connexion gardée ouverte pendant `pg_dump --snapshot=…`, par la connexion directe (pas de pooler) [Hypothèse BDD : à tester au prototype sur Neon] |
 | BK-03 | Cohérence des publications | Pour les publications des 3 derniers mois : `count(*)` et `sum(worked_minutes)` de `shift_published` égaux à `shift_count` et `total_worked_minutes` (L03 §8) |
 | BK-04 | Dernière migration appliquée | Nom de la dernière ligne de `django_migrations` = celui attendu par la version déployée |
 | BK-05 | Marqueur d'environnement | `deployment_marker.environment = 'production'` |
-| BK-06 | Structure de protection présente | Contraintes d'exclusion, déclencheur `audit_event_guard`, colonne générée `local_range` : présents (comptage dans le catalogue PostgreSQL) |
+| BK-06 | Structure de protection présente | Contraintes d'exclusion (dont `draft_no_overlap_same_department`), FK composée `shift_draft (planning_week_id, department_id, week_start)`, `CHECK` des couleurs réservées, déclencheur `audit_event_guard`, colonne générée `local_range`, index unique du SUPER_ADMIN : présents (comptage dans le catalogue PostgreSQL) |
 | BK-07 | Droits rejoués | DB-02, DB-03 et DB-05 (§3.7) passent sur la base restaurée |
-| BK-08 | Taille plausible | Taille de la sauvegarde > seuil minimal et pas plus de 50 % inférieure à la précédente [Recommandation : seuils à fixer par BDD] (détecte une sauvegarde vide ou tronquée) |
+| BK-08 | Taille plausible | Taille de la sauvegarde > seuil minimal et baisse limitée par rapport à la précédente, **seuils définis par la BDD dans L03 v3 §8** (le test lit ces seuils, il ne les recopie pas) (détecte une sauvegarde vide ou tronquée) |
 | BK-09 | Artefact chiffré | Le fichier téléversé commence par l'en-tête `age` ; **aucun** fichier non chiffré dans l'artefact ; le PostgreSQL jetable est détruit |
 | BK-10 | Journal propre | Le journal du job ne contient que des comptages et des noms de tables (pas de `SELECT *`, pas de `set -x`) ; vérifié en relisant le script en revue et, chaque semaine en préproduction, par une recherche de noms du jeu de données fictif dans le journal |
 | BK-11 | Fraîcheur | Une vérification (diagnostics C-05 et checklist) signale si la dernière sauvegarde réussie a plus de 24 h |
@@ -921,13 +954,13 @@ Une phase est **terminée** quand tous ses critères sont remplis **et vérifié
 
 | Phase L07 | Critères de L07 | Précision QA : tests et preuves exigés | Risques bloquants levés |
 |---|---|---|---|
-| **0 — Prototype technique** (données fictives, jeté ensuite) | RB-17 (cookie traverse le proxy) ; 403 sans `x-nf-sign` ; réveil mesuré ; DDL refusé pour `raynox_app` ; prototype jeté | Fiche §5.3 **P-01a à P-01f** (pas seulement « le cookie revient » : les **deux** `Set-Cookie`, leurs attributs, le CSRF P-07 et l'absence de cache P-06, car RB-17 de L05 les inclut), **P-02, P-03, P-04** (durée + code Netlify consignés), **P-10** (DB-01 à DB-11 sur Neon) ; rôle du SQL Editor de Neon noté (Q-L10-2). Preuve : fiche datée, captures d'en-têtes sans valeur de cookie | **RB-17**, RB-18 (premier niveau), RB-10 (sur Neon) |
-| **1 — Socle sécurisé** | MFA du SA en préproduction via le proxy ; droits PostgreSQL au vert ; une sauvegarde nocturne + restauration de test réussies ; déchiffrement par le propriétaire ; gitleaks et bundle propres, historique compris | CI complète verte et **obligatoire pour fusionner** (§6) ; **DB-01 à DB-12** (dont DB-12 : tests exécutés en `raynox_app`) ; **BK-01 à BK-11** sur la préproduction + « tester le test » (§7.1) ; fiche §7.2 consignée ; **SG-01 à SG-14**, **CS-01 à CS-05**, **BR-01 à BR-09** sur les routes existantes ; **SC-13, SC-14, SC-15, SC-16, SC-17** ; test T-14 de L05 (une preview qui vise l'API de production reçoit 403) | RB-01, RB-02, RB-05 (application), RB-06, RB-07 (montage), RB-08, RB-10, RB-11, RB-16, RB-18 |
-| **2 — Règles métier et API** | 100 % des cas JSON en Python ; tous les tests d'autorisation (dont absence du brouillon en lecture) ; 409 sans perte | **T-01 à T-63** en Python (TypeScript en phase 3) ; table §3.2 pour **toutes les routes livrées en phase 2** (planning, créneaux, absences, « Mon planning », notes) ; **ID-01 à ID-09** ; **canari §3.4** ; §3.5 ; **SC-01 à SC-06, SC-09 à SC-12** au niveau API ; **ID-S1 à ID-S10** ; budget 2 s. Décisions **DM-6, DM-7, DM-8 et Q16** obtenues avant le début de la phase (sinon cas marqués « hypothèse ») | **RB-03, RB-04**, RB-12, RB-14 |
-| **3 — Grille de la semaine** | 100 % des cas JSON en TypeScript, aucun écart avec Python ; Playwright des scénarios du cahier ; bundle propre | **T-01 à T-63** en Vitest sous 4 fuseaux + **test différentiel** sans écart ; E2E **SC-01 à SC-06 et SC-08** (SC-07 duplication : hors MVP, exclu) ; **RV-01 à RV-09** ; §2.6 ; §8.3 (clavier, axe) sur les écrans de la phase | RB-03 (aucune règle seulement dans l'interface) |
+| **0 — Prototype technique** (données fictives, jeté ensuite) | RB-17 (cookie traverse le proxy) ; 403 sans `x-nf-sign` ; réveil mesuré ; DDL refusé pour `raynox_app` ; prototype jeté | Fiche §5.3 **P-01a à P-01f** (pas seulement « le cookie revient » : les **deux** `Set-Cookie`, leurs attributs, le CSRF P-07 et l'absence de cache P-06, car RB-17 de L05 les inclut), **P-02, P-03, P-03 bis** (secret par contexte, règle signée de `netlify.toml`), **P-04** (durée + code Netlify consignés), **P-08**, **P-10** (DB-01 à DB-11 sur Neon) ; **SG-15/SG-16** si un chemin `/healthz` est retenu pour Render (le déploiement doit réussir avec ce chemin) ; rôle du SQL Editor de Neon noté (Q-L10-2) ; comptages BK-02 dans l'instantané testés sur Neon. Preuve : fiche datée, captures d'en-têtes sans valeur de cookie | **RB-17**, RB-18 (premier niveau), RB-10 (sur Neon) |
+| **1 — Socle sécurisé** | MFA du SA en préproduction via le proxy ; droits PostgreSQL au vert ; une sauvegarde nocturne + restauration de test réussies ; déchiffrement par le propriétaire ; gitleaks et bundle propres, historique compris | CI complète verte et **obligatoire pour fusionner** (§6) ; **DB-01 à DB-17** (dont DB-12 : tests exécutés en `raynox_app`) ; **BK-01 à BK-11** sur la préproduction + « tester le test » (§7.1) ; fiche §7.2 consignée ; **SG-01 à SG-17**, **NT-01 à NT-03**, **CS-01 à CS-05**, **BR-01 à BR-09** sur les routes existantes ; **SC-13 à SC-19** (dont SC-16 bis : IP partagée, SC-18 : Argon2id, SC-19 : journaux propres) ; test T-14 de L05 (une preview qui vise l'API de production reçoit 403) | RB-01, RB-02, RB-05 (application), RB-06, RB-07 (montage), RB-08, RB-10, RB-11, RB-14 (premier niveau), RB-16, RB-18 |
+| **2 — Règles métier et API** | 100 % des cas JSON en Python ; tous les tests d'autorisation (dont absence du brouillon en lecture) ; 409 sans perte | **T-01 à T-65** en Python (TypeScript en phase 3), dont le chevauchement entre semaines T-64/T-65 au niveau API ; table §3.2 pour **toutes les routes livrées en phase 2** (planning, créneaux, absences, « Mon planning », notes) ; **ID-01 à ID-09** ; **canari §3.4** ; §3.5 ; **SC-01 à SC-06, SC-09 à SC-12** au niveau API ; **SC-19** rejoué sur les nouvelles routes ; **ID-S1 à ID-S12** ; AF-02 (erreurs sans fuite) ; budget 2 s. Décisions **DM-6, DM-7, DM-8 et Q16** obtenues avant le début de la phase (sinon cas marqués « hypothèse ») | **RB-03, RB-04**, RB-12, RB-14 |
+| **3 — Grille de la semaine** | 100 % des cas JSON en TypeScript, aucun écart avec Python ; Playwright des scénarios du cahier ; bundle propre | **T-01 à T-65** en Vitest sous 4 fuseaux + **test différentiel** sans écart ; E2E **SC-01 à SC-06 et SC-08** (SC-07 duplication : hors MVP, exclu) ; **RV-01 à RV-09** ; §2.6 ; §8.3 (clavier, axe) sur les écrans de la phase | RB-03 (aucune règle seulement dans l'interface) |
 | **4 — Absences, administration, téléphone** | E2E mobile ; autorisations des routes d'administration | Table §3.2.3 (A-01 à A-06), §3.2.4, §3.2.6, §3.2.7, §3.2.8 ; **SC-09, SC-10, SC-11, SC-13** en E2E ; **AA-03** (aucun motif) ; §8.1 et §8.2 (profils téléphone Chromium **et** WebKit) ; flux « phrase de passe affichée une seule fois » et rejeu `passwordAlreadyShown` (ID-S7) | RB-03, RB-04 (routes d'administration) |
-| **5 — Recette et alpha** | Checklist L05 §9 signée par Cyber ; recette QA + checklist du propriétaire ; cinq gestes de L10 ; accord explicite du propriétaire | Recette §9.3 cochée **sur la préproduction** ; re-exécution complète de la CI sur la version à déployer ; **7 sauvegardes nocturnes vertes consécutives** ; test de déchiffrement de moins d'un mois ; aucune vulnérabilité critique/élevée ouverte (RB-15) ; les « cinq gestes » prouvés par une trace consignée (carnet de bord daté, `revues/qa.md` C-16) | RB-07, RB-08, RB-15 |
-| **Après l'alpha** — « Voir en tant que… » (L07, priorité 1) | — | **AV-01 à AV-15** (§3.6), ligne U-11/U-12 et colonne « Aperçu » de la table §3.2, BR-05. **Tant que la fonction n'est pas livrée** : test que `POST /admin/preview` répond **404** (route absente) et qu'aucune réponse ne porte `X-Raynox-Preview` | **RB-09** (dès que la fonction existe) |
+| **5 — Recette et alpha** | Checklist L05 §9 signée par Cyber ; recette QA + checklist du propriétaire ; cinq gestes de L10 ; accord explicite du propriétaire | Recette §9.3 cochée **sur la préproduction** ; re-exécution complète de la CI sur la version à déployer ; **7 sauvegardes nocturnes vertes consécutives** ; test de déchiffrement de moins d'un mois ; aucune vulnérabilité critique/élevée ouverte (RB-15) ; les « cinq gestes » prouvés par une trace consignée (carnet de bord daté, `revues/qa.md` C-14) | RB-07, RB-08, RB-15 |
+| **Après l'alpha** — « Voir en tant que… » (L07, priorité 1) | — | **AV-01 à AV-16** (§3.6), ligne U-11/U-12 et colonne « Aperçu » de la table §3.2, BR-05. **Tant que la fonction n'est pas livrée** : test que `POST /admin/preview` répond **404** (route absente) et qu'aucune réponse ne porte `X-Raynox-Preview` | **RB-09** (dès que la fonction existe) |
 | **Avant de vraies données** (L07 « Avant de vraies données », L05 alpha 2) | Conditions de L11 §D | RB-13 levé (DPA vérifiés, registre, mention d'information, décision écrite et datée, L05 §8.3) ; revue Cyber finale ; re-exécution complète des tests sur la version déployée | **RB-13** (exigence n° 10 du cahier) |
 
 Règle : un test d'autorisation rouge (RB-04) **bloque toute phase** à partir de la phase 2, quelle que soit la raison.
@@ -1045,11 +1078,11 @@ Les durées réelles seront **mesurées** sur les premières exécutions et ce t
 | # | Avec | Point | Position QA |
 |---|---|---|---|
 | DQ-1 | L06 v2 §6 | Playwright classé « plus tard (quelques parcours manuels au MVP) » | **Désaccord** : `Ctrl+Z`/`Ctrl+Y` (imposé par le cahier), la vue téléphone et l'aperçu sont des comportements **du navigateur** ; un parcours manuel ne protège pas des régressions. Je demande Playwright **dès la phase 3**, limité à ~20 parcours, sous Linux (coût : §10). Ajouter `frontend/e2e/` à l'arborescence L06. |
-| DQ-2 | L04 AA-06, AA-08 | « `GET /api/employees/{id}/contract` → 404 » | Cette route n'existe pas dans `contrats-api.md` : les contrats ne sont lus que par `/admin/employees/{id}/contracts` (403 pour un non-SA) ou comme champ de la vue semaine. Je teste donc l'**absence du champ** et le **403** sur la route d'administration. À confirmer par Cyber : faut-il une route non-admin (et alors 404) ? |
+| DQ-2 | L04 AA-06, AA-08 | « `GET /api/employees/{id}/contract` → 404 » | **Résolu** : L04 v1.2 a réécrit AA-06 et AA-08 (absence du champ dans la vue semaine, 403 sur `/admin/employees/{id}/contracts`, « Mon planning » limité à soi). |
 | DQ-3 | L08 §11.2 vs L04 C9 / `contrats-api.md` | Durée de l'aperçu : 15 min ou 30 min | Le test suit **30 min** (contrat d'API). Aligner L08. |
 | DQ-4 | L04 J-02 | « Consulter son propre historique de connexions » | Aucun endpoint dans `contrats-api.md` : soit ajouter la route, soit marquer J-02 hors MVP. |
 | DQ-5 | L03 §6.2 / L08 §15.3 vs `contrats-api.md` §3.5 | Publication en une transaction ou en deux requêtes | Je teste la version **contrats-api** (deux requêtes). Conséquence testée : entre la sauvegarde et la publication, un autre éditeur peut sauvegarder → la publication reçoit 409, et c'est voulu. |
-| DQ-6 | L03 §2.13 vs `contrats-api.md` §3.8b | `audience` par défaut `EDITORS` (L03) ou `ALL` (contrats) | Le test des notes N-02 dépend de ce choix ; à trancher (L08 q. 18). |
+| DQ-6 | L03 §2.13 vs `contrats-api.md` §3.8b | `audience` par défaut `EDITORS` (L03) ou `ALL` (contrats) | **Résolu** (L03 v3, `revues/bdd.md` B-02) : colonne `audience` **retirée du MVP** ; une note publiée est visible de toute personne qui a Lecture sur le rayon (N-02). Test ajouté : aucun schéma d'entrée n'accepte un champ `audience` (422). |
 
 ### 11.2 Questions ouvertes
 
@@ -1057,12 +1090,12 @@ Les durées réelles seront **mesurées** sur les premières exécutions et ce t
 |---|---|---|---|
 | **Q-QA-1** | **Minuit pile (T-49)**, devenue **L11 Q16** | Propriétaire, Backend | **v1.1** : recommandation de Q16 appliquée en **[Hypothèse]** (une seule période, pas d'alerte). Restent ouverts : jonction à une autre heure que minuit, fusion par journée entière (T-63), pause par `workDate` (§2.4). `regles-metier.md` R-7.1 doit être mis à jour par Backend. |
 | Q-QA-2 | La CI doit-elle pouvoir lancer Playwright contre la **préproduction** ? Les deploy previews sont privées par défaut (L01 §9) : il faudrait un accès automatisé, donc un secret de plus. | Architecte, Cyber | Non au MVP : la préproduction est vérifiée à la main (§5.3). |
-| Q-QA-3 | Une **écriture** sur un rayon sans droit (P-05, P-06, notes) renvoie-t-elle `FORBIDDEN_DEPARTMENT` ou `FORBIDDEN` ? | Backend | `FORBIDDEN_DEPARTMENT`, par cohérence avec la lecture (L04 §4.1, ligne « collection d'un rayon »). |
+| Q-QA-3 | Code d'une **écriture** sur un rayon sans droit | Backend, Cyber | **Tranché (L04 v1.2 §4.1)** : Lecture → `FORBIDDEN` ; aucun droit → `FORBIDDEN_DEPARTMENT` ; objet non visible → 404. Appliqué au §3.2. |
 | Q-QA-4 | Lecture de **ses** sessions (U-09) pendant un aperçu | Backend, Cyber | 403 `FORBIDDEN` (L04 : « Non ») |
 | Q-QA-5 | Endpoint de J-02 | Backend, Cyber | Hors MVP |
 | Q-QA-6 | Bibliothèque d'analyse d'accessibilité (`@axe-core/playwright`) et bibliothèque d'horloge figée côté Python | Frontend, Backend, Cyber (nouvelles dépendances de développement) | Les accepter (outils de test, absents du bundle) |
-| Q-QA-7 | Seuils de BK-08 (taille de sauvegarde) et seuil d'alerte d'énumération (ID-07) | BDD, Cyber | À fixer à la première mesure |
-| Q-QA-8 | Comptages de BK-02 dans le même instantané que `pg_dump` | BDD | Oui (transaction `REPEATABLE READ` + `--snapshot`) |
+| Q-QA-7 | Seuils de BK-08 (taille de sauvegarde) et seuil d'alerte d'énumération (ID-07) | BDD, Cyber | BK-08 : **tranché** (L03 v3 §8) ; ID-07 : reste à fixer par Cyber |
+| Q-QA-8 | Comptages de BK-02 dans le même instantané que `pg_dump` | BDD | **Tranché** (L03 v3 §8), à vérifier au prototype sur Neon |
 | Q-QA-9 | Exécution des tests d'API avec `raynox_app` et non un superutilisateur (DB-12) | Backend | Obligatoire ; montage pytest-django à concevoir |
 | Q-QA-10 | Les cas T-36 à T-38, T-32 à T-35, T-26/T-29 dépendent de DM-6, DM-7, DM-8 | Propriétaire | Répondre à L11 Q1 à Q3 avant la phase 2 ; sinon les cas sont écrits avec la recommandation et marqués |
 
@@ -1081,5 +1114,5 @@ Les durées réelles seront **mesurées** sur les premières exécutions et ce t
 ## 12. Sources
 
 - GitHub, « How use of GitHub Actions is measured » (quota de 2 000 minutes et 500 Mo pour GitHub Free en dépôt privé, blocage sans moyen de paiement, gratuité pour les dépôts publics, cache de 10 Go) : https://docs.github.com/en/billing/concepts/product-billing/github-actions — consulté le **2026-10-23** [Vérifié]. Arrondi par job et coefficients Windows ×2 / macOS ×10 : même documentation, **vus via les résultats de recherche** le 2026-10-23 (https://docs.github.com/ja/billing/managing-billing-for-your-products/managing-billing-for-github-actions), non relus sur la page actuelle [Non vérifié sur la page].
-- Python, `zoneinfo` et `datetime.isocalendar` : valeurs des cas T-42 à T-61 calculées le 2026-10-23 [Vérifié par calcul].
+- Python, `zoneinfo` et `datetime.isocalendar` : valeurs des cas T-42 à T-65 calculées le 2026-10-23 [Vérifié par calcul].
 - Repris des autres livrables, vérifiés par leurs auteurs : Netlify (proxy, 26 s, `x-nf-sign`), Render Free (veille, réveil), Neon (rôles, veille), Django (CSRF, cookies), allauth headless, OWASP, CNIL — voir L01 v2, L04 §4.2, L05 §11, `contrats-api.md` §8.

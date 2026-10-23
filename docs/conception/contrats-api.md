@@ -52,13 +52,22 @@ Légende : **[Vérifié]** (source consultée, lien et date) · **[Non vérifié
 |---|---|---|---|
 | C-1 | Colonne `key` renommée **`idempotency_key`** ; seuls les succès sont mémorisés ; **`authorize` est rejouée avant de renvoyer une réponse mémorisée** | L03 v2 §2.17 bis et §12.2 ; condition de Cyber (`strategie-protection-donnees.md` §11 ter.1) | §4.3 |
 | C-2 | Les notes publiées sont lues dans la table **`day_note_published`** (et non dans une colonne `notes_snapshot`) ; nouveau compteur **`notesVersion`** ; « déjà publié » seulement si `draftVersion` **et** `notesVersion` sont inchangés ; l'état « modifications non publiées » tient compte des notes | L03 v2 §2.9, §2.13.1, §6.2 | §3.3.2, §3.5, §3.8b |
-| C-3 | Valeur par défaut d'`audience` des notes : explicite dans l'API | QA DQ-6 | §3.8b |
-| C-4 | Nouvelle route **`GET /api/v1/employees/{employeeId}/contract`** (lecture d'un contrat, 404 si invisible) | QA DQ-2, L04 AA-06 à AA-08 | §3.8c |
+| C-3 | Colonne `audience` des notes **retirée** (L03 v3) : un lecteur voit toutes les notes publiées (L04 N-02) ; notes du magasin versionnées aussi ; `shift_draft.department_id` imposé par une FK composée : le refus des chevauchements dans un même rayon couvre deux semaines voisines | QA DQ-6, L03 v3 B-01 à B-03, revue BDD 2-01 à 2-04 | §3.4.2, §3.8b |
+| C-4 | **Pas** de route « contrat » hors administration (L04 v1.2 AA-06) | QA DQ-2, Cyber | §3.8c |
 | C-5 | Nouvelle route **`GET /api/v1/me/login-history`** (J-02) ; lecture de ses sessions refusée en aperçu | QA DQ-4, Q-QA-4, Q-QA-5 | §2.2, §3.6b |
 | C-6 | Règle exacte entre `FORBIDDEN_DEPARTMENT` et `FORBIDDEN` pour une **écriture** | QA Q-QA-3 | §1.6 bis |
 | C-7 | Aperçu : acteur relu à chaque requête, expiration **absolue**, refus d'un second aperçu (`PREVIEW_ALREADY_ACTIVE`), aperçu effacé à la connexion et à la réauthentification | Cyber §11 bis.1, L04 v1.1 C9, AV-09 à AV-11 | §3.10 |
 | C-8 | Absences : visibles en Lecture **dès leur enregistrement** pour les semaines déjà publiées (C10 confirmée) | L04 v1.1, L11 Q4 et Q7 | §3.7 |
-| C-9 | Cas de test T-42 à T-61 et hypothèse **H-Q16** (créneaux qui se touchent à minuit) | L09 §2.4, L11 Q16 | `regles-metier.md` |
+| C-9 | Cas de test T-42 à T-63 (QA) et T-64 (Backend) ; hypothèse **H-Q16** (créneaux qui se touchent à minuit) | L09 §2.4, L11 Q16 | `regles-metier.md` |
+| C-10 | Lecture : **rien** des autres rayons (ni `externalShifts`, ni `neighbors` des collègues), et seulement **ses propres** alertes | Cyber API-1, L04 v1.2 C2 | §3.3.2 |
+| C-11 | Limitation de débit **par compte**, plus un plafond global ; pas de limite par IP tant que l'IP fiable n'est pas prouvée | Cyber API-2 | §5.2 bis |
+| C-12 | `netlify.toml` (proxy signé, une cible et un secret par contexte) ; `GET /healthz` hors signature pour Render | Architecte A-01, A-02 | §1.1, §3.1 |
+| C-13 | Purges techniques courtes (`api_idempotency`, sessions expirées) faites par l'API ; table de cache en base créée par migration | Architecte A-04, A-06 | §4.3, §5.2 bis |
+| C-14 | Réessais : 90 s automatiques, puis toutes les 15 s avec « Réessayer maintenant » | QA C-04 | §4.2 |
+| C-15 | Deux totaux distincts : heures **dans ce rayon** et heures de l'équipe **tous rayons** | QA C-05 | §3.3.2 |
+| C-16 | Mot de passe temporaire : phrase de passe de 5 mots (au moins 64 bits) | QA C-08, L11 Q13 / S4 | §3.9.3 |
+| C-17 | Paramètres `breakRule` et `contractToleranceMinutes` ; bornes de `weeklyMinutes` ; `updated_at` fiable pour le verrouillage optimiste | BDD 2-06 à 2-08 | §3.7, §3.9.2, §3.9.6 |
+| C-18 | Si « Voir en tant que… » est reporté après l'alpha (L07), ses routes ne sont **pas montées** en production | Cyber API-6, QA C-01 | §3.10 |
 
 ---
 
@@ -67,6 +76,8 @@ Légende : **[Vérifié]** (source consultée, lien et date) · **[Non vérifié
 ### 1.1 Adresses et versions
 
 - **Préfixe** : `/api/v1` pour nos endpoints. Le navigateur appelle `https://<site>.netlify.app/api/v1/...` ; le proxy Netlify relaie vers Render (L01 §7). Même origine : pas de CORS.
+- **Proxy signé** (v1.1, revue Architecte A-01) : la règle `/api/*` est déclarée **dans `netlify.toml`** (Netlify n'accepte la signature `x-nf-sign` que là, pas dans `_redirects`), avec `force = true`. Sa cible est un marqueur remplacé **au build** par l'origine de l'API du contexte (production ou préproduction), et le build échoue si le marqueur subsiste. Il y a **un secret de signature par contexte**. L'API vérifie la signature **et** le `deploy_context` (§5.2). Détail : L01 v2.1 §7.2, L06 v2.1.
+- **Seule exception à la signature** : `GET /healthz`, hors de `/api/`, pour les sondes de Render (§3.1).
 - **Authentification allauth** : sous `/api/auth/browser/v1/...` (§2). Ce préfixe a sa propre version, celle d'allauth.
 - **Version d'API** : un changement **incompatible** (champ retiré ou renommé, sens modifié) crée `/api/v2`. Un ajout de champ facultatif reste en v1. L'API reste compatible avec la version précédente de l'interface pendant au moins un déploiement (L01 §9).
 - `GET /api/v1/...` ne modifie **jamais** rien (L04 §4.2, point 3).
@@ -285,7 +296,7 @@ Pendant un **aperçu**, la lecture et la révocation de **ses** sessions sont re
 2. Avant **chaque** requête non sûre, elle lit le cookie `__Host-csrftoken` dans `document.cookie` et l'envoie dans `X-CSRFToken` [Vérifié : méthode décrite par Django, https://docs.djangoproject.com/en/5.2/howto/csrf/]. Le cookie CSRF doit donc rester lisible par le JavaScript (`CSRF_COOKIE_HTTPONLY = False`, valeur par défaut [Vérifié, settings Django 5.2]). Ce n'est pas une faiblesse : le jeton ne sert qu'à prouver que la requête vient de notre page, et le cookie de **session** reste `HttpOnly`.
 3. Django **change** le jeton à la connexion. Relire le cookie à chaque requête évite tout jeton périmé [Hypothèse forte : comportement de `rotate_token` à la connexion].
 4. Django vérifie aussi `Origin` contre `CSRF_TRUSTED_ORIGINS` = **l'origine exacte** du site, sans joker (L04 §4.2, RB-18).
-5. Django Ninja : la protection CSRF est désactivée par défaut, mais activée **automatiquement** pour l'authentification par cookie (`django_auth`, `APIKeyCookie`) [Vérifié via les résultats de recherche du 2026-10-23 citant https://django-ninja.dev/reference/csrf/ ; lecture directe de la page impossible par l'outil (404), et cette page était lue par l'Architecte dans L01 §3.1]. **[Recommandation]** Ne pas dépendre de ce seul automatisme : le middleware `CsrfViewMiddleware` de Django reste actif sur tout `/api/`, et un test vérifie qu'une écriture sans jeton échoue sur **chaque** route (L04 AT-04).
+5. Django Ninja : la protection CSRF est désactivée par défaut, mais activée **automatiquement** pour l'authentification par cookie (`django_auth`, `APIKeyCookie`) [**Non vérifié en source primaire** : vu seulement via les résultats de recherche du 2026-10-23 citant https://django-ninja.dev/reference/csrf/, page renvoyant 404 à l'outil. La v1 disait à tort que l'Architecte l'avait lue : il l'avait lui aussi vue via des résultats de recherche (revue Architecte A-14, corrigé dans L01 v2.1 §3.1)]. **[Recommandation]** Ne pas dépendre de ce seul automatisme : le middleware `CsrfViewMiddleware` de Django reste actif sur tout `/api/`, et un test vérifie qu'une écriture sans jeton échoue sur **chaque** route (L04 AT-04).
 
 ### 2.5 Réglages de session et de cookies (rappel des exigences)
 
@@ -332,7 +343,7 @@ Vue d'ensemble :
 
 | # | Méthode et chemin | L04 |
 |---|---|---|
-| 3.1 | `GET /api/v1/health`, `GET /api/v1/health/db` | — (public, sans donnée) |
+| 3.1 | `GET /healthz` (sondes de Render, hors signature) ; `GET /api/v1/health`, `GET /api/v1/health/db` (réveil depuis l'interface) | — (public, sans donnée) |
 | 3.2 | `GET /api/v1/departments` | P-01 |
 | 3.3 | `GET /api/v1/departments/{departmentId}/weeks/{isoWeek}` | P-02, P-03, P-04, P-09, P-10, S-06, S-07, A-04, A-05, E-01, E-05, N-02, N-03 |
 | 3.3.4 | `GET /api/v1/departments/{departmentId}/weeks/{isoWeek}/employees/{employeeId}/context` | S-07, A-05, E-02 (C4) |
@@ -343,18 +354,25 @@ Vue d'ensemble :
 | 3.7 | `GET/POST /api/v1/absences`, `PATCH/DELETE /api/v1/absences/{id}` | A-01 à A-06 |
 | 3.8 | `GET /api/v1/employees/search` | E-02 |
 | 3.8b | Notes : `POST /api/v1/departments/{departmentId}/notes`, `PATCH/DELETE /api/v1/notes/{id}` | N-01 |
-| 3.8c | `GET /api/v1/employees/{employeeId}/contract` (v1.1) | E-05, E-06 |
 | 3.9 | `/api/v1/admin/...` | E-03 à E-08, U-01 à U-10, C-02 à C-05, J-01 |
 | 3.10 | `POST/DELETE /api/v1/admin/preview` | U-11, U-12, C9 |
 
 ### 3.1 Santé (réveil)
 
+#### `GET /healthz` — sonde de Render (v1.1, revue Architecte A-02)
+
+- **Pourquoi** : si Render est configuré avec un chemin de santé, ses sondes arrivent **directement**, sans passer par Netlify, donc **sans** `x-nf-sign`. Sans exemption, le middleware n° 0 les refuserait en 403 et chaque déploiement échouerait.
+- **Règle** : `GET /healthz` est le **seul** chemin exempté de la vérification de signature. Il est **hors** de `/api/`, et le proxy Netlify ne le relaie pas. L'exemption est une **liste blanche d'un chemin exact** (`/healthz`, méthode `GET` seulement, sans paramètre), et non un préfixe.
+- **Réponse 200** : corps texte `ok`. Aucune session, aucune base, aucune version, aucun nom d'hôte, aucun en-tête de diagnostic. Toute autre méthode → 405.
+- **Test** : un test parcourt **toutes** les routes montées et vérifie qu'aucune autre n'échappe à la signature (L09 §5.4).
+- Au MVP, L01 v2.1 §7.3 recommande de **ne configurer aucun** chemin de santé sur Render. Cette route est prête pour le cas où le prototype montrerait qu'il en faut un.
+
 #### `GET /api/v1/health`
 
-- **Droit** : public (pas de session). Passe quand même par la signature du proxy, comme toute route.
+- **Droit** : public (pas de session). Passe par le proxy et par la **vérification de la signature**, comme toute route de `/api/`. Il sert au **réveil** depuis l'interface (§4.2).
 - **Réponse 200** : `{ "status": "ok" }`. **Rien d'autre** : ni version, ni nom d'hôte, ni horodatage du serveur, ni secret. La version déployée est réservée aux diagnostics du SUPER_ADMIN (C-05).
 - **Ne touche pas la base** : il répond dès que le processus Django tourne, ce qui suffit à réveiller Render.
-- Limité à 30 requêtes par minute et par client [Recommandation].
+- **Pas de limite par client** (l'IP vue par l'API est commune à tous derrière le proxy, §5.2 bis), seulement un plafond **global** large (600 requêtes par minute) : il ne lit rien et ne coûte presque rien [Recommandation, Cyber API-2].
 
 #### `GET /api/v1/health/db`
 
@@ -412,12 +430,15 @@ Une semaine jamais sauvegardée renvoie **200** avec des listes vides et `planni
       "number": 2, "publishedAt": "2026-10-22T15:05:00Z",
       "publishedBy": { "displayName": "Claire Montel" }, "sourceDraftVersion": 5, "sourceNotesVersion": 1
     },
-    "unpublishedChanges": { "changedShiftCount": 3, "affectedEmployeeIds": ["…", "…"], "notesChanged": true }
+    "unpublishedChanges": { "changedShiftCount": 3, "affectedEmployeeIds": ["…", "…"],
+                            "changedDays": [ { "employeeId": "…", "date": "2026-10-30" }, { "employeeId": "…", "date": "2026-10-31" } ],
+                            "notesChanged": true, "publishedWorkedMinutesInDepartment": 6360 }
   },
   "permissions": { "level": "EDIT", "canEdit": true, "canPublish": true,
                    "canManageAbsences": true, "canManageNotes": true, "canSeeContracts": true },
   "settings": { "timeZone": "Europe/Paris", "breakMinutesPerHour": 3, "breakRule": "PER_DAY_FLOOR",
-                "minDailyRestMinutes": 660, "snapMinutes": 15, "rulesVersion": 1 },
+                "minDailyRestMinutes": 660, "snapMinutes": 15, "contractToleranceMinutes": 0, "rulesVersion": 1 },
+  "departmentTotals": { "workedMinutesInDepartment": 6420, "teamWorkedMinutesAllDepartments": 6600 },
   "employees": [
     {
       "id": "…", "firstName": "Noé", "lastName": "Garnier", "displayName": "Noé Garnier",
@@ -457,14 +478,17 @@ Règles de construction :
 
 | Champ | Contenu exact | Projection selon les droits |
 |---|---|---|
+| `planning.unpublishedChanges` (v1.1, revue UI/UX) | Différence entre le brouillon et la **dernière publication**, calculée par le serveur en comparant `shift_draft.id` et `shift_published.source_shift_id` (créneau ajouté, supprimé ou dont un champ horaire ou le salarié a changé). `changedDays` = couples (salarié, jour) touchés, pour marquer les cellules « modifié » **sans seconde requête** ; `publishedWorkedMinutesInDepartment` = total du rayon dans la version publiée (« version publiée : 106 h », L08 §5.3). Absent si le planning n'a jamais été publié. | **Absent** pour Lec(R) (P-04) |
 | `planning.state` | `NEVER_SAVED`, `DRAFT_ONLY`, `PUBLISHED`, `PUBLISHED_WITH_CHANGES` (déduit, L03 v2 §2.9). `PUBLISHED_WITH_CHANGES` si `draftVersion > sourceDraftVersion` **ou** `notesVersion > sourceNotesVersion` de la dernière publication. Pour un lecteur : `PUBLISHED` ou `NOT_PUBLISHED` seulement. | `draftVersion`, `notesVersion`, `draftUpdatedBy`, `unpublishedChanges`, `lastPublication.source*Version` : **absents** pour Lec(R) (P-04) |
 | `employees` | Salariés dont le **rayon effectif** est R au moins un jour de la semaine (rattachement daté compris, D-011), **plus** ceux qui ont un créneau dans le planning de R (renfort entrant, `membership: "REINFORCEMENT_ONLY"`). `membership` : `MEMBER`, `TEMPORARY_ASSIGNMENT`, `REINFORCEMENT_ONLY`. Salariés actifs, plus les inactifs qui ont un créneau cette semaine. | `weeklyContractMinutes`, `contractDeltaMinutes`, `contractDeltaStatus` : seulement si E-05 l'autorise (SA, Éd(R), et **jamais** pour un renfort entrant, E-06) ; absents pour Lec(R) (C2), sauf pour la propre ligne du lecteur (Conc.) |
+| `employees[].totals` | `workedMinutes` = tous rayons (R-2) ; `workedMinutesThisDepartment` = planning de R seulement | **Lec(R)** (v1.1, L04 v1.2 C2) : pour un **collègue**, seulement `workedMinutesThisDepartment`, `breakMinutes` et `days[]` calculés **sur R** ; `workedMinutes` tous rayons est **absent** (il révélerait ses heures ailleurs). Pour **sa propre** ligne : tout. |
+| `departmentTotals` (v1.1, QA C-05) | `workedMinutesInDepartment` = Σ des créneaux comptés **du planning de R** (même nombre que `total_worked_minutes` de la publication, aux créneaux neutralisés près) ; `teamWorkedMinutesAllDepartments` = Σ des totaux tous rayons des salariés de la liste | Lec(R) : seulement `workedMinutesInDepartment`. Libellés d'interface distincts : « Heures planifiées dans ce rayon » et « Heures de l'équipe, tous rayons » (choix d'affichage : L08 §2.5). |
 | `shifts` | Créneaux du planning de R dans la version demandée (`shift_draft` ou dernière `shift_published`). `workedMinutes` = durée réelle (R-1). `neutralized: true` = créneau pendant une absence (R-6), affiché mais non compté. | — |
-| `externalShifts` | Créneaux des salariés de la liste dans **d'autres** rayons, cette semaine : renforts **sortants** (S-07, L03 §4.2) et autres engagements. Version utilisée pour chaque autre rayon R2 : le **brouillon** si l'utilisateur est SA ou a Éd(R2), sinon la **version publiée** (C4 : jamais le brouillon d'un rayon sans Édition) [Recommandation]. La même règle sert aux totaux tous rayons et aux alertes. | Lec(R) : seulement les créneaux publiés, sans `departmentId` si Lecture n'est pas accordée sur R2 (`kind: "OTHER_DEPARTMENT"`) [Recommandation, à valider par Cyber, L03 §4.3] |
-| `neighbors` | Pour chaque salarié de la liste : ses créneaux dont `workDate` tombe dans les **3 jours avant** `startDate` et les **2 jours après** `endDate` (justification : `regles-metier.md` R-7.5), tous rayons confondus (même règle de version que `externalShifts`). Sert au repos de 11 h entre deux semaines (R-7.5). | Idem |
+| `externalShifts` | Créneaux des salariés de la liste dans **d'autres** rayons, cette semaine : renforts **sortants** (S-07, L03 §4.2) et autres engagements. Version utilisée pour chaque autre rayon R2 : le **brouillon** si l'utilisateur est SA ou a Éd(R2), sinon la **version publiée** (C4 : jamais le brouillon d'un rayon sans Édition). La même règle sert aux totaux tous rayons et aux alertes. | SA, Éd(R) : comme décrit. **Lec(R)** (v1.1, Cyber API-1, L04 v1.2 C2 et S-07) : **aucun** créneau d'un collègue dans un autre rayon, même anonymisé ; seulement **ses propres** créneaux ailleurs (il les voit de toute façon dans « Mon planning »). La proposition v1 « autre rayon, sans nom » est **retirée**. |
+| `neighbors` | Pour chaque salarié de la liste : ses créneaux dont `workDate` tombe dans les **3 jours avant** `startDate` et les **2 jours après** `endDate` (justification : `regles-metier.md` R-7.5), tous rayons confondus (même règle de version que `externalShifts`). Sert au repos de 11 h entre deux semaines (R-7.5). | SA, Éd(R) : comme décrit. **Lec(R)** : seulement **ses propres** voisins. Un lecteur ne modifie rien : il n'a pas besoin de recalculer les alertes des autres dans le navigateur. |
 | `absences` | Absences qui touchent la semaine, salariés de la liste | Lec(R) : catégorie et dates, seulement si la semaine a **au moins une publication**, et alors **dès leur enregistrement**, même ajoutées après la dernière publication (L04 v1.1 C10, L11 Q4 et Q7) ; jamais l'auteur. Semaine jamais publiée : `absences: []`. Renfort entrant : visible pour Éd(R) (A-05). |
-| `notes` | Notes de rayon (R) et notes du magasin, pour la semaine. Chaque note : `{ id, date, scope: "DEPARTMENT" \| "STORE", body, audience? }` | Éd(R), SA : table de travail `day_note` (toutes les notes de R, `audience` présent). Lec(R) : notes de R lues dans **`day_note_published`** de la **dernière publication** (seules les notes `ALL` y sont copiées, L03 v2 §2.13.1), plus les notes du magasin `ALL` lues dans `day_note` (non versionnées, L03 v2 §2.13) ; `audience` absent. Semaine jamais publiée : seulement les notes du magasin. |
-| `alerts` | Calculées par le serveur (`regles-metier.md`), sur la vue demandée : brouillon de R + versions visibles des autres rayons | Lec(R) : pas d'alerte d'écart au contrat sur les collègues (C2) |
+| `notes` | Notes de rayon (R) et notes du magasin, pour la semaine. Chaque note : `{ id, date, scope: "DEPARTMENT" \| "STORE", body }` (plus de champ `audience` : colonne retirée par L03 v3 B-02) | Éd(R), SA : table de travail `day_note` (notes de R et du magasin, état actuel). Lec(R) : notes lues dans **`day_note_published`** de la **dernière publication de R**, qui contient les notes de R **et** celles du magasin telles qu'elles étaient à cette publication (`department_id` `NULL` = magasin, L03 v3 §2.13.1, B-03). Semaine jamais publiée : `notes: []`. |
+| `alerts` | Calculées par le serveur (`regles-metier.md`), sur la vue demandée : brouillon de R + versions visibles des autres rayons | SA, Éd(R) : toutes. **Lec(R)** (v1.1, L04 v1.2 C2) : **seulement les alertes qui le concernent lui-même** ; aucune alerte sur un collègue (repos, chevauchement entre rayons, écart au contrat). |
 | `week.days[].dstChange` | `null` ou `{ "type": "SPRING_FORWARD" \| "FALL_BACK", "dayLengthMinutes": 1380 \| 1500 }` | — |
 
 **Erreurs** : 403 `FORBIDDEN_DEPARTMENT`, 403 `FORBIDDEN` (`mode=draft` sans Édition), 404, 422 (semaine invalide).
@@ -519,8 +543,8 @@ Règles de construction :
 6. Chaque `id` de `update`, `delete` ou `transfer` doit appartenir au brouillon **de ce planning** ; sinon → **404 `NOT_FOUND`** pour tout le lot (L04 AC-01).
 7. Chaque `employeeId` : existe, actif (L04 C3) ; n'importe quel rayon d'origine est permis (D-010, D-015) → sinon 422 `EMPLOYEE_INACTIVE`.
 8. Horaires : R-1 de `regles-metier.md` (ordre, minutes entières, `workDate` dans la semaine, heure unique les nuits de changement d'heure) → 422 `SHIFT_INVALID_TIMES`, `SHIFT_OUTSIDE_WEEK`, `TIME_NOT_UNIQUE_DST`.
-9. On calcule **en mémoire** le brouillon résultant, puis les chevauchements dans le même planning (R-8) → 422 `SHIFT_OVERLAP` avec **tous** les cas d'un coup (pas seulement le premier).
-10. Écritures : suppressions, puis modifications, puis créations, puis transferts. Chaque requête filtre par `planning_week_id` (L03 §6.1).
+9. On calcule **en mémoire** le brouillon résultant, puis les chevauchements **dans le même rayon** (R-8) → 422 `SHIFT_OVERLAP` avec **tous** les cas d'un coup (pas seulement le premier). (v1.1, L03 v3 B-01, revue BDD 2-04) La comparaison inclut les créneaux **du brouillon du même rayon** des semaines **précédente et suivante** (ceux qui figurent dans `neighbors`), puisque la base refuse aussi ces chevauchements. Le détail cite alors l'autre créneau avec sa semaine (`details.conflicts[].otherWeek`). Pour un transfert, la même vérification porte sur le rayon cible R2.
+10. Écritures : suppressions, puis modifications, puis créations, puis transferts. Chaque requête filtre par `planning_week_id` (L03 §6.1). La colonne `shift_draft.department_id` est **toujours** recopiée depuis le planning (R pour une création, R2 pour un transfert), **jamais** depuis le client ; la FK composée `(planning_week_id, department_id, week_start)` de L03 v3 §2.10.2 garantit la cohérence.
 11. Audit `PLANNING.SAVE` (identifiants et version seulement, pas de contenu) si le planning a déjà été publié (L05 §6.1 : « modification d'un planning déjà publié »).
 12. `COMMIT` : la contrainte d'exclusion différée sert de **filet** ; si elle échoue malgré l'étape 9, la réponse est 422 `SHIFT_OVERLAP` sans détail fin, et l'incident est journalisé.
 13. **Après** le commit, calcul des totaux et des alertes (lecture seule).

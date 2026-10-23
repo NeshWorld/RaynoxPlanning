@@ -4,7 +4,7 @@
 |---|---|
 | Responsables | **Agent 5 — Cybersécurité (principal)** + Agent 4 — Base de données |
 | Relecteurs | Architecte (Agent 1), Documentation (Agent 7) |
-| Version | 1.1 — étape 4 (2026-10-23) : poste sous Windows 11 Home et clé `age` protégée par une phrase de passe (§3.1, §5.6), numéros des tests d'aperçu. Version 1 : étape 3, complétée pour L03 v2 (19 tables) |
+| Version | 1.2 — étape 4 (2026-10-23) : rôles recréés avant toute restauration de test (§5.1, §5.4), secret de signature lisible au build et interdiction du retour arrière Render après rotation (§4.3). 1.1 : poste sous Windows 11 Home et clé `age` protégée par une phrase de passe (§3.1, §5.6), numéros des tests d'aperçu. Version 1 : étape 3, complétée pour L03 v2 (19 tables) |
 | Périmètre | **Alpha** à environ 3 utilisateurs, budget **0 €** (D-008), stack validée D-016 / D-017 (Django sur Render Free, Neon Free, Netlify Free, GitHub Actions), **données de planning inventées par le propriétaire** (D-021) |
 | Documents sources | L03 (schéma), L04 (droits), L05 v2 (risques), L01 v2 / L02 v2 (architecture, sauvegardes), `contrats-api.md`, `regles-metier.md`, rapports BDD (étape 2) et Backend (étape 2b) |
 
@@ -196,7 +196,7 @@ La disponibilité gratuite du MFA chez chaque fournisseur est une **[Hypothèse 
 |---|---|---|
 | `DATABASE_URL` (`raynox_app`) | Render (production, préproduction séparées) | En cas de doute ; après chaque restauration (§6) |
 | `DJANGO_SECRET_KEY` | Render, une valeur par service | En cas de doute. Effet : tout le monde est déconnecté. |
-| `API_PROXY_SIGNING_SECRET` | Netlify (par contexte) + Render | En cas de doute |
+| `API_PROXY_SIGNING_SECRET` | Netlify (par contexte) + Render | En cas de doute ; au moins **une fois par an** (v1.2 : lisible pendant le build sur Netlify Free, L05 T-28) |
 | `raynox_owner`, `raynox_backup` | Secrets GitHub | En cas de doute ; au moins **une fois par an** **[Recommandation]** (comptes à privilèges, CNIL, L05 §4.2) |
 | Clé publique `age` | Dépôt ou secret GitHub (non secrète) | Quand la clé privée est perdue ou compromise (§5.6) |
 
@@ -206,6 +206,15 @@ Toute rotation suit la même procédure, à détailler par l'Agent 7 :
 3. redéployer ;
 4. vérifier que l'ancienne valeur est refusée ;
 5. noter la date (sans la valeur).
+
+**Après une rotation, ne jamais revenir à un déploiement Render antérieur** (v1.2, point soulevé par l'Architecte) : un ancien déploiement pourrait reprendre l'ancienne configuration ou un code qui dépend de l'ancien secret **[Non vérifié : comportement exact du retour arrière de Render]**. Pour annuler un changement de code, on **redéploie** une version corrigée avec la configuration en cours (L05 T-28, v2.3).
+
+**Secret de signature du proxy et build Netlify** (v1.2) : sur Netlify Free, `API_PROXY_SIGNING_SECRET` est lisible pendant le build, donc par une dépendance npm compromise. Son vol permettrait de contourner Netlify, mais **pas** de se connecter. Mesures compensatoires dans L05 T-28 (v2.3) :
+- un secret par contexte ;
+- peu de dépendances, avec `npm ci` (et `--ignore-scripts` si possible) ;
+- contrôle du bundle ;
+- limitation par compte ;
+- rotation au moindre doute et au moins **une fois par an** (voir le tableau ci-dessus).
 
 ---
 
@@ -219,7 +228,7 @@ Montage décrit par l'Architecte (L02 v2 §5) et la BDD (L03 §8). Il est valid�
 |---|---|---|
 | **Fréquence** | 1 fois par jour (job planifié GitHub Actions, la nuit) + **avant chaque migration** (manuel) + instantané Neon avant chaque migration | [Recommandation] |
 | **Outil** | `pg_dump -Fc` (format « custom », compressé), rôle `raynox_backup`, TLS | L03 §8 |
-| **Test de restauration automatisé** | À chaque exécution, **avant** chiffrement : `pg_restore` dans un PostgreSQL **jetable** (même version majeure que Neon) + contrôles sans afficher de données (comptes de lignes, cohérence des totaux de publication, dernière migration, `deployment_marker`) | L03 §8, point 4 |
+| **Test de restauration automatisé** | À chaque exécution, **avant** chiffrement : création des **rôles** dans le PostgreSQL **jetable** (même version majeure que Neon) avec le **même script d'amorçage** que pour Neon (`backend/db/roles/`, L03 §5.2), car les rôles ne sont pas dans `pg_dump` (L03 §5.5) ; puis `pg_restore --no-owner --role=raynox_owner` et les `GRANT` ; puis les contrôles sans afficher de données (comptes de lignes, cohérence des totaux de publication, dernière migration, `deployment_marker`) | L03 §8, point 4 |
 | **Chiffrement** | `age`, avec la **clé publique** du propriétaire. Seule la clé privée, hors ligne, permet de déchiffrer. | L02 v2 §5 |
 | **Emplacement gratuit** | (1) Artefact GitHub Actions du dépôt **privé** ; (2) copie mensuelle sur le PC du propriétaire **et** une copie sur un support hors ligne | L02 v2 §5 |
 | **Rétention** | Artefacts : **30 jours** (réglable de 1 à 400 jours en dépôt privé [Vérifié par l'Architecte]). Copies hors ligne : les **3 dernières** copies mensuelles, au plus **[Recommandation]**. | [Décision à prendre par le propriétaire] (30 jours proposés) |
@@ -251,11 +260,12 @@ Montage décrit par l'Architecte (L02 v2 §5) et la BDD (L03 §8). Il est valid�
 1. Télécharger la dernière sauvegarde depuis l'onglet Actions (fichier `.age`).
 2. Brancher le support qui contient la clé privée (ou utiliser la copie du PC).
 3. Déchiffrer avec `age` vers un dossier **local**, jamais synchronisé (pas de dossier OneDrive, Dropbox ou équivalent) **[Recommandation importante : le propriétaire travaille dans un dossier OneDrive]**.
-4. Restaurer dans le PostgreSQL **local**. La base restaurée porte `deployment_marker = production` : l'API locale **refuse** de démarrer dessus (L03 §2.17), ce qui est voulu.
-5. Vérifier quelques comptes de lignes et la date de la dernière publication.
-6. **Supprimer** la base locale restaurée et le fichier déchiffré.
-7. Ranger la sauvegarde **chiffrée** sur le support hors ligne (rotation des 3 dernières).
-8. Consigner dans un carnet (papier ou fichier sans données) : date, sauvegarde testée, résultat.
+4. (v1.2) **Recréer les rôles d'abord.** Créer une base locale vide (par exemple `raynox_restore_test`), puis y exécuter le **script d'amorçage des rôles** (`backend/db/roles/`, L03 §5.2) : `raynox_owner`, `raynox_app`, `raynox_readonly`, `raynox_backup`, schémas, extension `btree_gist`. Les rôles appartiennent au serveur PostgreSQL et **ne sont pas dans la sauvegarde** (L03 §5.5). Sans cette étape, `pg_restore` échoue, ce qui ferait croire à tort qu'une bonne sauvegarde est mauvaise. Si les rôles existent déjà sur le PostgreSQL local (test précédent), le script doit pouvoir être relancé sans erreur, ou l'on passe cette étape après avoir vérifié qu'ils sont là. Les mots de passe de ces rôles **locaux** sont propres au poste : jamais ceux de la production.
+5. Restaurer dans cette base **locale** : `pg_restore --no-owner --role=raynox_owner`, puis rejouer les `GRANT` si le script ne les contient pas (L03 §8). La base restaurée porte `deployment_marker = production` : l'API locale **refuse** de démarrer dessus (L03 §2.17), ce qui est voulu.
+6. Vérifier quelques comptes de lignes et la date de la dernière publication.
+7. **Supprimer** la base locale restaurée et le fichier déchiffré.
+8. Ranger la sauvegarde **chiffrée** sur le support hors ligne (rotation des 3 dernières).
+9. Consigner dans un carnet (papier ou fichier sans données) : date, sauvegarde testée, résultat.
 
 Si le test manque **deux mois de suite**, la condition RB-07 de L05 n'est plus remplie.
 

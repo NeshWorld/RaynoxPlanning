@@ -165,3 +165,14 @@ Aucun désaccord bloquant. Deux positions à arbitrer par l'orchestrateur :
 | Documentation | DOC-1, DOC-2, DOC-3 |
 | Orchestrateur | PLAN-1 à PLAN-4, DEC-1 à DEC-4 |
 | Frontend | UI-1, UI-2, UI-4 (affichage du MFA pour les éditeurs) |
+
+---
+
+## 6. Compléments après la revue (demandes de l'orchestrateur, 2026-10-23)
+
+| Sujet | Décision Cyber | Où |
+|---|---|---|
+| Secret de signature du proxy lisible pendant le build (Netlify Free) | Impact moyen, probabilité faible : son vol contourne Netlify mais ne permet pas de se connecter. Mesures compensatoires : un secret par contexte ; `npm ci` (avec `--ignore-scripts` si possible) et peu de dépendances ; contrôle du bundle ; limitation par compte ; rotation annuelle et au moindre doute | L05 T-28 (v2.3), `strategie` §4.3 (v1.2) |
+| Retour arrière Render après une rotation de secret | **Interdit** : on redéploie une version corrigée avec la configuration en cours | L05 T-28 (v2.3), `strategie` §4.3 |
+| Test mensuel de restauration et job automatique | Recréer les **rôles** (script `backend/db/roles/`) **avant** `pg_restore`, dans les deux cas | `strategie` §5.1 et §5.4 (v1.2) |
+| Mot de passe provisoire (F-1 de `revues/frontend.md`) | **4 mots** tirés d'une liste d'au moins **7 776** mots par un générateur cryptographique, soit ≈ **51,7 bits**. C'est conforme au seuil CNIL de 50 bits avec restriction d'accès. Usage unique, valable 72 h, affiché une fois. 5 mots si la liste est plus petite, ou si l'on passe aux vraies données sans limitation des tentatives vérifiée. | L05 §4.8 bis (v2.4) |

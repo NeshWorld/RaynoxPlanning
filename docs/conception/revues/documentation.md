@@ -85,3 +85,10 @@ Trois points empêchent le propriétaire de bien comprendre ou de bien agir :
 3. **Stratégie §5.4 : le test mensuel oublie la recréation des rôles avant `pg_restore`.** Le premier test échouerait sans que la sauvegarde soit en cause.
 
 Aucun désaccord de fond avec les auteurs.
+
+## 7. Compléments intégrés à L10 (v2.1), à la demande de l'orchestrateur
+
+- **L03 v3** (revue BDD §6) : `shift_draft.department_id` recopié depuis le planning ; colonne `audience` retirée ; couleur `amber` remplacée par `slate` [Hypothèse], avec la liste des teintes interdites ; jointures sur prénom **et** nom ; explication de `db_default` ; notes du magasin versionnées ; `diag.v_planning_status` avec les compteurs de notes ; nouveaux messages d'erreur.
+- **Cybersécurité** : la clé privée `age` est chiffrée par une phrase de passe (`age-keygen | age -p`), vérifié dans la documentation d'`age` le 2026-10-23. La recréation des rôles avant `pg_restore` figurait déjà au test mensuel (module G, étape 3).
+- **Architecte A-01** : le proxy signé est décrit dans `netlify.toml`, avec un secret par contexte (module F, A-03, fuite de secret).
+- **Architecte A-07** : il ne faut jamais revenir à un déploiement Render antérieur à une rotation de secret (module F, B-08, §3.3).

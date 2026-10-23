@@ -1,7 +1,7 @@
 # L07 — Plan de développement par phases
 
 Responsable : **Agent 0 — Orchestrateur**. Relecteurs : tous les agents.
-Version 1 — 2026-10-23.
+Version 1.1 — 2026-10-23 (intègre les revues Documentation, Cyber et Architecte : actions du propriétaire par phase, premier SUPER_ADMIN et break-glass en phase 1, secrets du prototype, `netlify.toml` et `/healthz`).
 
 Cadre : backend Django sur Render Free, interface React + TypeScript sur Netlify Free, PostgreSQL sur Neon Free, sauvegardes par GitHub Actions (D-016, D-017) ; budget 0 € (D-008) ; alpha avec environ 3 utilisateurs et des données inventées (D-013, D-021) ; MVP minimal.
 
@@ -39,7 +39,11 @@ Les phases 3 et 4 peuvent avancer en parallèle (des agents différents, des fic
 - [ ] Une requête sans signature `x-nf-sign` valide reçoit un 403 de l'API.
 - [ ] Comportement mesuré au réveil de Render (durée, code renvoyé par Netlify après 26 s).
 - [ ] `raynox_app` ne peut pas créer de table (DDL refusé).
-- [ ] Le prototype est **jeté** ensuite : il ne devient pas la base du code.
+- [ ] Le proxy signé est déclaré dans `netlify.toml` (et non `_redirects`) et le chemin `/healthz` des sondes Render est exempté de signature sans exposer de donnée (revue Architecte A-01, A-02).
+- [ ] Tous les contrôles de la fiche prototype de L09 sont passés.
+- [ ] Le prototype est **jeté** ensuite : il ne devient pas la base du code, et **tous ses secrets sont supprimés ou régénérés** (revue Cyber).
+
+**Ce que tu fais toi-même** : créer les comptes (procédure E-00 de L10), activer le MFA partout, n'enregistrer aucune carte bancaire, saisir les secrets dans les interfaces des hébergeurs (jamais dans une conversation), et constater le résultat du test des cookies.
 
 **Formation avant la phase** : modules A (architecture), B (Git/GitHub) et H, partie MFA (L10).
 
@@ -57,6 +61,7 @@ Les phases 3 et 4 peuvent avancer en parallèle (des agents différents, des fic
 | Jeu de données fictives modifiable + commande de chargement | BDD | QA, Documentation |
 | Sauvegarde nocturne `pg_dump` chiffrée `age` + restauration de test automatique | BDD | Cyber, Documentation |
 | Environnements : local, préproduction (données fictives), production ; secrets par contexte | Architecte | Cyber |
+| **Création du premier compte SUPER_ADMIN** par script, exécuté une fois avec le rôle propriétaire (aucune page d'initialisation), et **procédure d'urgence (break-glass)** testée en préproduction | Backend, BDD | Cyber, Documentation |
 
 **Critères de validation**
 - [ ] Connexion du SUPER_ADMIN avec MFA fonctionnelle en préproduction, via le proxy.
@@ -65,7 +70,11 @@ Les phases 3 et 4 peuvent avancer en parallèle (des agents différents, des fic
 - [ ] Le propriétaire a déchiffré lui-même une sauvegarde (module G).
 - [ ] gitleaks et la recherche de secrets dans le bundle sont propres, historique compris (**RB-01**).
 
-**Formation pendant la phase** : modules C (local sous Windows, PostgreSQL installé en natif, recommandation de L10 pour DT-6), D (PostgreSQL) et E (comptes, MFA).
+- [ ] Le break-glass a été répété une fois en préproduction.
+
+**Ce que tu fais toi-même** : créer ton compte SUPER_ADMIN avec le script, enregistrer ton MFA, imprimer et ranger tes codes de secours, générer la clé de sauvegarde `age` protégée par une phrase de passe et la ranger en deux exemplaires hors OneDrive, et déchiffrer une sauvegarde.
+
+**Formation pendant la phase** : modules C (local sous Windows ; PostgreSQL installé en natif si Q15 est validée), D (PostgreSQL), E1 (comptes, MFA) et G (sauvegardes), selon le calendrier de L10 v2.
 
 ## Phase 2 — Règles métier et API
 
@@ -123,6 +132,8 @@ Les phases 3 et 4 peuvent avancer en parallèle (des agents différents, des fic
 - [ ] Recette QA (L09) et checklist de recette alpha du propriétaire.
 - [ ] Le propriétaire sait faire seul les cinq gestes de L10 : MFA sur tous les comptes, consultation de la production en lecture seule, restauration testée, retour arrière, exercice de fuite de secret à blanc.
 - [ ] **Accord explicite du propriétaire pour la mise en ligne.**
+
+**Ce que tu fais toi-même** : créer les comptes des testeurs (identifiants neutres si S7 est validée), créer tes données inventées (D-021), dérouler la checklist de recette alpha, et donner ton accord.
 
 ## Après l'alpha (hors MVP)
 

@@ -367,7 +367,7 @@ Règles :
 - **Clé primaire composée `(user_id, department_id)`** : une personne a au plus **un** niveau par rayon. Changer de niveau = `UPDATE` ; retirer le droit = `DELETE` de la ligne, journalisé. C'est la seule table métier où un `DELETE` courant est normal.
 - Index sur `(department_id)` pour répondre à « qui a accès à ce rayon ? ».
 - Le **SUPER_ADMIN n'a pas besoin de lignes** : son rôle global lui donne tout. L'API le traite à part.
-- **Seul le SUPER_ADMIN attribue des droits** (D-015). La base ne peut pas le vérifier elle-même (elle ne sait pas qui appelle : un seul rôle `raynox_app`). C'est l'API qui contrôle, et l'audit qui trace. [Recommandation, à trancher avec Cyber] Un **déclencheur** (*trigger : petit programme que la base exécute automatiquement à chaque écriture sur une table*) pourrait écrire lui-même dans `audit_event` à chaque modification de `department_permission` et de `app_user.global_role`. On garderait ainsi une trace même si un bogue de l'API oubliait de journaliser (T-06). Coût : environ 20 lignes de SQL.
+- **Seul le SUPER_ADMIN attribue des droits** (D-015). La base ne peut pas le vérifier elle-même (elle ne sait pas qui appelle : un seul rôle `raynox_app`). C'est l'API qui contrôle, et l'audit qui trace. **(v3) Des déclencheurs d'audit sont obligatoires** sur les droits (exigence Cyber, `revues/cybersecurite.md` BDD-1). Ils sont décrits au §2.16.1 : toute modification est tracée en base, même faite hors de l'application (console Neon, script).
 - **[Hypothèse, à confirmer dans L04]** « Lecture » = **version publiée seulement** ; « Édition » = brouillon + sauvegarde + publication. Un salarié voit **toujours ses propres créneaux publiés**, quel que soit le rayon (renfort), même sans ligne de droit.
 
 Extrait illustratif :
@@ -761,6 +761,50 @@ FOR EACH ROW EXECUTE FUNCTION raynox.audit_event_guard();
 
 Limite honnête : `raynox_owner`, propriétaire de la table, peut désactiver ce déclencheur. Le journal protège contre l'application et contre les erreurs, pas contre le détenteur du compte propriétaire. C'est une raison de plus pour que ce compte soit rarement utilisé (L05 §5.2).
 
+(v3) `client_ip_prefix` reste **`NULL`** tant que le prototype n'a pas identifié l'en-tête fiable qui porte l'IP du client. Ensuite : préfixe `/24` (IPv4) ou `/48` (IPv6), sur les événements d'authentification seulement (`revues/cybersecurite.md` BDD-3).
+
+#### 2.16.1 Déclencheurs d'audit sur les droits (v3, **obligatoires**)
+
+**Rôle.** Écrire automatiquement dans `audit_event` toute modification des droits, **quel que soit l'auteur** : l'API, un script, ou la console Neon. Ils complètent les événements écrits par l'API (`PERMISSION.GRANT`…) : l'API trace l'**intention métier**, la base trace le **fait**. Un bogue qui oublierait de journaliser, ou une modification faite à la main, laisse donc quand même une trace (T-06, T-22).
+
+| Table | Opérations surveillées | `event_type` | `details` (liste blanche) |
+|---|---|---|---|
+| `department_permission` | `INSERT`, `UPDATE`, `DELETE` | `DB.PERMISSION_CHANGE` | `user_id`, `department_id`, ancien et nouveau `level`, `db_role` |
+| `app_user` | `INSERT` ; `UPDATE` de `global_role` **ou** `is_active` uniquement | `DB.USER_ROLE_CHANGE` / `DB.USER_ACTIVE_CHANGE` | `user_id`, ancienne et nouvelle valeur, `db_role` |
+| `department_assignment` | `INSERT`, `UPDATE`, `DELETE` | `DB.ASSIGNMENT_CHANGE` | `employee_id`, `department_id`, anciennes et nouvelles dates, `db_role` |
+
+```sql
+CREATE FUNCTION raynox.audit_rights_change() RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER                    -- s'exécute avec les droits de raynox_owner :
+SET search_path = raynox, pg_temp   -- l'insertion marche même depuis un rôle sans droit sur l'audit
+AS $$
+DECLARE
+  v_actor uuid := nullif(current_setting('raynox.actor_user_id', true), '')::uuid;
+  v_new jsonb := CASE WHEN TG_OP <> 'DELETE' THEN to_jsonb(NEW) END;
+  v_old jsonb := CASE WHEN TG_OP <> 'INSERT' THEN to_jsonb(OLD) END;
+BEGIN
+  INSERT INTO raynox.audit_event (actor_user_id, event_type, target_type, target_id, outcome, details)
+  VALUES (v_actor, TG_ARGV[0], TG_TABLE_NAME,
+          (COALESCE(v_new, v_old) ->> TG_ARGV[1])::uuid, 'SUCCESS',
+          jsonb_build_object('op', TG_OP, 'db_role', current_user)
+          || raynox.audit_whitelist(TG_TABLE_NAME, v_old, v_new));   -- ne garde que les champs du tableau
+  RETURN NULL;
+END $$;
+
+CREATE TRIGGER department_permission_audit
+AFTER INSERT OR UPDATE OR DELETE ON raynox.department_permission
+FOR EACH ROW EXECUTE FUNCTION raynox.audit_rights_change('DB.PERMISSION_CHANGE', 'user_id');
+-- même principe pour app_user (AFTER INSERT OR UPDATE OF global_role, is_active ; colonne cible 'id')
+-- et pour department_assignment (colonne cible 'employee_id').
+```
+
+- **Qui a fait la modification ?** L'API exécute, au début de chaque transaction d'écriture, `SELECT set_config('raynox.actor_user_id', '<uuid de l'utilisateur>', true)`. Le troisième argument `true` limite la valeur à la transaction en cours, comme `SET LOCAL`. Hors de l'application, `actor_user_id` vaut `NULL` et `db_role` indique le rôle PostgreSQL (par exemple le rôle d'administration de la console Neon) : **une modification manuelle se voit**.
+- **`SECURITY DEFINER`** (*la fonction s'exécute avec les droits de son propriétaire, et non de celui qui déclenche*) avec un `search_path` fixé, pour éviter qu'un objet homonyme placé ailleurs soit utilisé à sa place. La fonction `audit_whitelist` (quelques lignes) ne recopie que les colonnes du tableau : jamais `password`, `last_login` ni aucune colonne qu'on ajouterait plus tard.
+- **`UPDATE OF global_role, is_active`** : un `UPDATE` de `last_login` à chaque connexion ne crée pas d'événement.
+- **Tests obligatoires** (pour L09) : chaque opération du tableau crée exactement un événement `DB.*` ; une modification faite avec le rôle de la console (préproduction) crée un événement avec `actor_user_id = NULL` ; `details` ne contient aucune autre clé que la liste blanche ; BK-06 vérifie que les trois déclencheurs existent dans la base restaurée.
+- Même limite que pour `audit_event_guard` : `raynox_owner` peut désactiver un déclencheur. La comparaison du schéma après chaque migration (`strategie-protection-donnees.md` §9.1) le détecterait.
+
 ### 2.17 `deployment_marker` — garde-fou d'environnement
 
 **Rôle.** Une ligne qui dit « cette base est la `production` » ou « la `staging` ». L'API la lit au démarrage et **refuse de démarrer** si elle ne correspond pas à sa propre variable d'environnement (L01 annexe A §6.1, point 2). C'est une protection simple contre T-22 et RB-08 : l'API de préproduction branchée par erreur sur la base de production, ou une sauvegarde de production restaurée au mauvais endroit.
@@ -792,6 +836,24 @@ Limite honnête : `raynox_owner`, propriétaire de la table, peut désactiver ce
 - **Purge à 24 h**, sans tâche planifiée (Render Free n'en propose pas [Hypothèse]) : l'API exécute, au plus une fois par heure par exemple, `DELETE FROM raynox.api_idempotency WHERE created_at < now() - interval '24 hours'`. `raynox_app` a donc aussi `DELETE` sur **cette** table, qui est technique. Repli : un job GitHub Actions quotidien (§7.1).
 - Sensibilité **S2 à S3** : `response_body` peut contenir des données personnelles (identité, dates d'absence) pendant 24 h au plus. Point signalé à Cyber (§12.1). Exclue des vues `diag`.
 
+### 2.17 ter `django_cache` — compteurs de limitation de débit (v3)
+
+**Rôle.** La limitation de débit (refuser les tentatives de connexion répétées, plafonner les écritures) compte les requêtes dans le **cache de Django**. Les deux processus Gunicorn doivent partager les mêmes compteurs, sinon chacun compterait la moitié des essais. À 0 €, sans Redis, ce cache est **une table de la base** (`DatabaseCache`, `contrats-api.md`, tableau des couches) [Hypothèse : allauth s'appuie sur le cache Django ; à confirmer par Backend]. Signalé par l'Architecte (`revues/architecte.md` A-04).
+
+| Colonne | Type | Commentaire |
+|---|---|---|
+| `cache_key` | `varchar(255)` PK | Clé du compteur |
+| `value` | `text` | Valeur sérialisée par Django |
+| `expires` | `timestamptz` | Expiration, indexée |
+
+(Structure créée par la commande Django `createcachetable` [Hypothèse : à vérifier avec `createcachetable --dry-run`, qui affiche le SQL sans l'exécuter].)
+
+- **Création** : `createcachetable` n'est **pas** une migration et exige des droits DDL. On reprend son SQL dans une migration `RunSQL`, appliquée par `raynox_owner`. L'API ne la crée **jamais**, puisqu'elle n'a pas le droit (RB-10).
+- **Droits** : `raynox_app` a `SELECT, INSERT, UPDATE, DELETE`. Exclue des vues `diag` et des comptages de la sauvegarde (BK-02) : son contenu change en permanence.
+- **Coordination avec la limitation par compte (Cyber, `revues/cybersecurite.md` API-2)** : tant que l'IP réelle du client n'est pas connue de façon fiable, la limite de connexion se compte **par compte** (identifiant saisi), et non par IP : sinon, un attaquant bloquerait tout le monde. **[Recommandation]** Les clés de cache ne doivent pas contenir l'identifiant ni l'IP **en clair** : on stocke une empreinte (par exemple `login:` + HMAC-SHA-256 de l'identifiant en minuscules, avec la clé secrète de Django). Un `SELECT` sur la table ne révèle ainsi ni qui a essayé, ni d'où. À valider par Backend (selon ce que permet allauth) et par Cyber. Aucun autre stockage n'est créé : pas de table « tentatives de connexion » séparée.
+- **Purge** : courte durée, faite par l'API (règle unique, §7.1).
+- Sensibilité **S2** si les clés sont des empreintes ; S3 sinon.
+
 ### 2.18 Récapitulatif des tables du MVP
 
 | # | Table | Écrite par `raynox_app` | Remarque |
@@ -815,6 +877,7 @@ Limite honnête : `raynox_owner`, propriétaire de la table, peut désactiver ce
 | 17 | `deployment_marker` | `SELECT` | |
 | 18 | `day_note_published` (**v2**) | `SELECT, INSERT` | **Immuable** |
 | 19 | `api_idempotency` (**v2**) | `SELECT, INSERT, DELETE` | `DELETE` pour la purge à 24 h ; pas d'`UPDATE` |
+| 20 | `django_cache` (**v3**) | `SELECT, INSERT, UPDATE, DELETE` | Cache de Django (limitation de débit), créé par `RunSQL` |
 | — | `planning_week` (**v2**) | — | Nouvelle colonne `notes_version` |
 | — | Boîte noire allauth (**v2**) | DML | Ajout de `allauth.usersessions` (index des sessions) |
 
@@ -1011,6 +1074,7 @@ GRANT SELECT, INSERT                 ON raynox.audit_event          TO raynox_ap
 GRANT USAGE                          ON SEQUENCE raynox.audit_event_id_seq TO raynox_app;
 GRANT SELECT, INSERT                 ON raynox.day_note_published   TO raynox_app;   -- v2, immuable
 GRANT SELECT, INSERT, DELETE         ON raynox.api_idempotency      TO raynox_app;   -- v2, DELETE = purge 24 h
+GRANT SELECT, INSERT, UPDATE, DELETE ON raynox.django_cache         TO raynox_app;   -- v3, limitation de débit
 REVOKE UPDATE, DELETE, TRUNCATE      ON raynox.audit_event, raynox.shift_published,
                                         raynox.planning_publication, raynox.day_note_published FROM raynox_app;
 -- Tables Django : sessions, usersessions (v2) et tables allauth en DML, django_migrations en lecture.
@@ -1341,7 +1405,7 @@ La stratégie complète sera rédigée avec Cyber (`strategie-protection-donnees
 
 1. **RLS** : accepter « pas de RLS au MVP » (§5.3), ou exiger une première table ?
 2. Contenu des **vues `diag`** : noms des salariés visibles ou non ?
-3. **Déclencheurs** d'audit sur `department_permission` et `app_user.global_role` : obligatoires ?
+3. ~~**Déclencheurs** d'audit sur `department_permission` et `app_user.global_role` : obligatoires ?~~ (v3) **Tranché par Cyber : obligatoires**, étendus à `app_user.is_active` et à `department_assignment` (§2.16.1).
 4. IP tronquée dans l'audit : oui ou non, et quel préfixe ?
 5. Information montrée lors d'un chevauchement avec un rayon sur lequel l'utilisateur n'a aucun droit (§4.3).
 6. Rétention des sauvegardes et place des empreintes de mots de passe dans les sauvegardes chiffrées.
@@ -1372,7 +1436,8 @@ La stratégie complète sera rédigée avec Cyber (`strategie-protection-donnees
 | **FK composée** `(planning_week_id, department_id, week_start)` (v3) | **Non** : Django ne sait pas la déclarer | **Oui** |
 | Rôles, schémas, `REVOKE` sur `public`, droits par défaut | Non | **Script d'amorçage** hors migrations (§5.2) |
 | `GRANT` par table pour `raynox_app` | Non | **Oui**, dans la migration qui crée la table |
-| Déclencheur d'ajout seul sur l'audit | Non | **Oui** |
+| Déclencheur d'ajout seul sur l'audit ; (v3) déclencheurs d'audit des droits, fonctions `audit_rights_change` et `audit_whitelist` | Non | **Oui** |
+| (v3) Table du cache `django_cache` | Non : `createcachetable` n'est pas une migration | **Oui** (structure identique à celle de `createcachetable`, relue avec `createcachetable --dry-run`) |
 | Vues `v_current_published_shift` et `diag.*` | Modèles `managed = False` pour la lecture | **Oui** (création) |
 | Données initiales (le magasin, les paramètres) | Migration de données | — |
 | (v2) `api_idempotency`, `day_note_published`, `notes_version`, `must_change_password`, `break_rule`, `contract_tolerance_minutes` | Oui (modèles et `CheckConstraint`) | `GRANT` seulement |
@@ -1427,7 +1492,7 @@ Bilan : **19 tables** métier et techniques (17 + `day_note_published` + `api_id
 3. **`must_change_password`** : le blocage de toutes les routes, sauf le changement de mot de passe et la déconnexion, doit être fait **côté serveur** et testé (L04, T-07 / T-24).
 4. **`day_note_published`** : il y a désormais deux copies du texte des notes. La purge à 12 mois et l'anonymisation doivent traiter les deux tables. Toujours en texte brut (T-11).
 5. **`raynox_app` reçoit `DELETE` sur `api_idempotency`** : c'est un nouvel écart à la règle « pas de suppression par l'application », limité à une table technique. Il faut l'ajouter au test CI des droits (§5.2).
-6. Inchangés depuis la v1 : RLS (désaccord, §5.3), vues `diag`, déclencheurs d'audit sur les droits (§10.3).
+6. RLS : non exigée au MVP par Cyber (réexamen avant de vraies données). (v3) Déclencheurs d'audit sur les droits : **obligatoires**, intégrés au §2.16.1.
 
 ### 12.2 Pour le Backend (Agent 3)
 
