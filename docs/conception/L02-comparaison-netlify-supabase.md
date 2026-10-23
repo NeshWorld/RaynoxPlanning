@@ -4,8 +4,8 @@
 |---|---|
 | Responsable | Agent 1 — Architecte |
 | Relecteurs | Cybersécurité, Base de données |
-| Statut | **Version 2**, recommandation, décision au propriétaire. La v1 (comparaison Netlify Database / Supabase / Neon pour un backend TypeScript, avec forfaits payants) est conservée en **annexe A** |
-| Date des vérifications | **2026-10-22** |
+| Statut | **Version 2.1**. Neon Free et les sauvegardes GitHub Actions ont été retenus (D-017). La v1 (comparaison Netlify Database / Supabase / Neon pour un backend TypeScript, avec forfaits payants) est conservée en **annexe A** |
+| Date des vérifications | **2026-10-22** ; v2.1 le 2026-10-23 (revue de l'étape 4 : §5.5 ajouté, aligné sur L03 §5 et §8, L09 §7 et `strategie-protection-donnees.md` §5) |
 | Contraintes d'entrée | Backend Python hors de Netlify (D-007) ; **budget 0 €** sans dépassement facturé ; alpha d'environ **3 utilisateurs** ; vraies données ; sauvegardes restaurables et testées (RB-07) |
 
 Légende : **[Vérifié]** (lien officiel consulté le 2026-10-22), **[Non vérifié]**, **[Hypothèse]**, **[Recommandation]**, **[Décision à prendre par le propriétaire]**.
@@ -126,6 +126,15 @@ flowchart LR
 5. La clé privée `age` : **deux copies** (PC + support hors ligne au coffre). La perdre rend toutes les sauvegardes illisibles.
 6. Le dépôt doit rester **privé** ; les journaux du job ne doivent jamais afficher de données (pas de `SELECT *` dans les contrôles, seulement des comptes de lignes).
 7. Complément gratuit : avant chaque migration, prendre l'**instantané manuel** Neon (un seul disponible) et lancer le workflow de sauvegarde à la main.
+
+### 5.5 Précisions techniques du job (v2.1)
+
+Ces points découlent de L03 §5 et §8, de L09 §7.1 et de `strategie-protection-donnees.md` §5. Ils ne changent pas le principe.
+1. **Rôles avant restauration** : `pg_dump` ne contient pas les rôles (L03 §5.5). Le job joue donc d'abord, dans le PostgreSQL jetable, **le même script d'amorçage** que pour Neon (`backend/db/roles/`, sans aucun mot de passe réel), puis `pg_restore --no-owner --role=raynox_owner --exit-on-error`, puis rejoue les `GRANT`. Le conteneur doit avoir l'extension `btree_gist` [Hypothèse forte : fournie par l'image PostgreSQL officielle, extension « contrib »].
+2. **Version** : le conteneur jetable utilise **la même version majeure** que Neon, fixée dès la phase 1 (17 ou 18, L03 §8). Un `pg_dump` plus ancien que le serveur refuse de fonctionner [Hypothèse forte, comportement standard de PostgreSQL] : la version du client `pg_dump` du job est donc fixée elle aussi.
+3. **Instantané cohérent pour les comptages** (L09 BK-02, Q-QA-8) : les comptages de référence et `pg_dump --snapshot` doivent utiliser **le même instantané exporté**, ce qui exige une connexion **directe** à Neon, et non le point d'accès « poolé » (un pooler en mode transaction ne conserve pas la session) [Hypothèse forte : Neon fournit les deux chaînes de connexion ; à vérifier au prototype]. `DATABASE_URL_BACKUP` désigne donc le point d'accès direct.
+4. **Réveil de Neon** : la base dort à 3 h du matin. La première connexion du job peut attendre son réveil : délai de connexion d'au moins 30 s et une nouvelle tentative avant d'échouer.
+5. **Sessions après restauration** : purge des sessions (`strategie-protection-donnees.md` §6.3) et rotation de `DATABASE_URL` si la restauration remplace la production.
 
 Responsables : BDD (scripts `backend/db/backup/`), Cyber (chiffrement, rétention), Documentation (procédure mensuelle du propriétaire), QA (contrôles de restauration).
 

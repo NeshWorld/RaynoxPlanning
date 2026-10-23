@@ -4,7 +4,7 @@
 |---|---|
 | Responsable | Agent 6 — QA / Tests |
 | Relecteurs | Backend (Agent 3), Cybersécurité (Agent 5), Frontend (Agent 2) |
-| Version | **1** (étape 3), 2026-10-23 |
+| Version | **1.1** (étape 4), 2026-10-23. v1 (étape 3) → v1.1 : phases alignées sur **L07** (§9.2) ; **Q16 de L11 v2** appliquée en hypothèse (T-49 modifié, T-62 et T-63 ajoutés) ; schéma **L03 v2** (19 tables, `day_note_published`, `api_idempotency`, purge par l'API) ; aperçu selon **L04 v1.1** (C9) et son report après l'alpha dans L07 ; revue croisée dans `revues/qa.md` |
 | Statut | Proposition. Aucun test n'est écrit ni exécuté : ce document décrit **quoi** tester, **où**, **comment** et **quand**. Les extraits de code sont du **pseudo-code** illustratif. |
 | Documents d'entrée | Cahier des charges (fait foi), `00-cadrage.md` (D-001 à D-021), L01 v2, L03, L04, L05 v2, L06 v2, L08 + `rapports/maquettes-v2.md`, `contrats-api.md` v1, `regles-metier.md` v1, L11 v2 |
 | Contexte | Alpha d'environ 3 utilisateurs, données **inventées** (D-013, D-021) ; budget **0 €** (D-008) ; Django 5.2 + Ninja + allauth sur Render Free, React/TS sur Netlify Free, Neon Free, GitHub Actions en dépôt privé |
@@ -71,7 +71,7 @@ flowchart TB
 | **Règles pures** | pytest (Python, **fait foi**) et Vitest (copie TypeScript) | Les 41 cas de `regles-metier.md` §11 + 20 cas ajoutés (§2.4) ; conversions `YYYY-Www` ; validité des heures | `backend/planning/rules/` + `packages/rules-ts/`, cas dans `shared/rules-fixtures/` | Chaque PR |
 | **Unitaires hors règles** | pytest ; Vitest | Middleware `x-nf-sign` (jetons forgés), `TABLE_DES_RÈGLES`, projection des champs, réducteur « annuler / rétablir », client de réessai (temporisations, même clé) | `backend/tests/`, `frontend/src/**` | Chaque PR |
 | **API** | pytest + pytest-django + client HTTP de Django, **PostgreSQL de même version majeure que Neon** | Matrice L04 ligne par ligne (§3), IDOR, canari, champs absents, 409, idempotence, publication, aperçu, CSRF, en-têtes, droits des rôles PostgreSQL | `backend/tests/` (scénarios d'autorisation : QA, L06 §3) | Chaque PR |
-| **Bout en bout** | Playwright (Chromium et WebKit sous Linux ; profils ordinateur et téléphone) | Parcours réels : édition, `Ctrl+Z`/`Ctrl+Y`, sauvegarde, publication, conflit à deux onglets, aperçu, écran de réveil, vue téléphone | `frontend/e2e/` **[Recommandation]** (le dossier n'existe pas dans L06 v2) | Sous-ensemble à chaque PR, complet chaque nuit ouvrée (§10) |
+| **Bout en bout** | Playwright (Chromium et WebKit sous Linux ; profils ordinateur et téléphone) | Parcours réels : édition, `Ctrl+Z`/`Ctrl+Y`, sauvegarde, publication, conflit à deux onglets, aperçu, écran de réveil, vue téléphone | `frontend/e2e/` **[Recommandation]** (le dossier n'existe pas dans L06 v2) | À partir de la **phase 3 de L07** ; sous-ensemble à chaque PR, complet chaque nuit ouvrée (§10) |
 | **Manuel** | Le propriétaire, avec une liste à cocher | Vrai téléphone, vrai proxy Netlify (prototype RB-17), déchiffrement mensuel, recette alpha | Fiches du §9.3 | Prototype, avant alpha, chaque mois |
 
 **Pourquoi des tests d'API avec une vraie base et non un simulacre ?** Les protections les plus importantes vivent **dans la base ou dans la requête SQL** : contraintes d'exclusion (chevauchement), filtre de visibilité dans la même requête (L04 §5.2 étape 4), verrou de ligne (409), droits du rôle `raynox_app`, déclencheur d'ajout seul de l'audit. Une base simulée (ou SQLite) ne les a pas : les tests passeraient alors que la production échouerait.
@@ -145,8 +145,8 @@ Reprises de L04 §6 et complétées. Toutes fictives.
 {
   "id": "T-49",
   "rulesVersion": 1,
-  "description": "Minuit pile : 22:00→00:00 le 26, puis 00:00→06:00 le 27 (deux journées de travail)",
-  "decisions": ["R-1.3 jour de début", "R-7.1 période = journée"],
+  "description": "Minuit pile : 22:00→00:00 le 26, puis 00:00→06:00 le 27 : une seule période de travail (L11 Q16, hypothèse)",
+  "decisions": ["R-1.3 jour de début", "R-7.1 période = journée", "Q16=fusion à minuit (hypothèse)"],
   "parametres": { "timeZone": "Europe/Paris", "breakMinutesPerHour": 3, "minDailyRestMinutes": 660, "breakRule": "PER_DAY_FLOOR" },
   "entree": {
     "shifts": [
@@ -159,7 +159,7 @@ Reprises de L04 §6 et complétées. Toutes fictives.
     "shiftMinutes": { "a": 120, "b": 360 },
     "dayMinutes": { "e1": { "2026-10-26": 120, "2026-10-27": 360 } },
     "overlaps": [],
-    "alerts": [ { "code": "DAILY_REST_SHORT", "employeeId": "e1", "date": "2026-10-27", "details": { "restMinutes": 0 } } ]
+    "alerts": []
   },
   "portee": "commun"
 }
@@ -185,7 +185,7 @@ POUR chaque fichier F de shared/rules-fixtures/*.json :
 ```
 
 - Les **deux** suites tournent à chaque PR. Une PR qui modifie `rules/`, `rules-ts/` ou `rules-fixtures/` doit avoir les deux suites vertes.
-- **Test de complétude** : un test vérifie que les identifiants `T-01` à `T-61` existent tous dans les fichiers, et que le nombre de cas `portee: "serveur"` est ≤ 3 (sinon la copie TypeScript devient trop différente de la référence). [Recommandation] Aucun cas de changement d'heure en `serveur` (`regles-metier.md` §11.1).
+- **Test de complétude** : un test vérifie que les identifiants `T-01` à `T-63` existent tous dans les fichiers, et que le nombre de cas `portee: "serveur"` est ≤ 3 (sinon la copie TypeScript devient trop différente de la référence). [Recommandation] Aucun cas de changement d'heure en `serveur` (`regles-metier.md` §11.1).
 - **Test différentiel nocturne** [Recommandation] : un script Python génère 500 situations aléatoires **avec une graine fixe** (créneaux de nuit, journées coupées, semaines 43, 44, 13, 53, deux rayons), calcule les résultats de référence et les écrit dans un fichier temporaire ; Vitest relit ce fichier et compare. Cela trouve les écarts que personne n'a pensé à écrire. Les cas qui révèlent un écart sont **ajoutés** à `shared/rules-fixtures/` avec un identifiant `G-…`.
 
 ### 2.3 En cas d'écart entre Python et TypeScript
@@ -217,7 +217,7 @@ Valeurs **calculées le 2026-10-23** avec Python `zoneinfo` (base IANA), hors du
 | T-46 | Changement d'heure | Journée entière les deux dimanches | `2026-10-25 00:00→08:00` ; `2026-03-29 00:00→08:00` | **540** ; **420** |
 | T-47 | Semaine | Semaine du passage à l'heure d'été | `2026-W13` | le dimanche 29 mars a `dstChange = SPRING_FORWARD`, `dayLengthMinutes = 1380` (complète T-41, qui ne teste que l'automne) |
 | T-48 | Repos | Repos qui traverse l'heure d'été, **exactement** au seuil | `2026-03-28 …→20:00` puis `2026-03-29 08:00→…` | repos **660** réelles (12 h à l'horloge) → **aucune** alerte |
-| T-49 | **Minuit** | Fin à 00:00 puis reprise à 00:00 le jour suivant | `2026-10-26 22:00→00:00 +1` et `2026-10-27 00:00→06:00` (même rayon) | **pas** de chevauchement (créneaux qui se touchent) ; heuresJour 26 = **120**, 27 = **360** ; deux journées de travail → **`DAILY_REST_SHORT`** daté du 27 avec `restMinutes = 0`. Voir question Q-QA-1 (§11) |
+| T-49 | **Minuit** | Fin à 00:00 puis reprise à 00:00 le jour suivant | `2026-10-26 22:00→00:00 +1` et `2026-10-27 00:00→06:00` (même rayon) | **pas** de chevauchement (créneaux qui se touchent) ; heuresJour 26 = **120**, 27 = **360** (chaque créneau reste compté sur sa `workDate`, R-1.3) ; **une seule période de travail** du 26 22:00 au 27 06:00 → **aucune** alerte de repos (**L11 Q16, recommandation retenue en [Hypothèse]** tant que le propriétaire n'a pas répondu). Sans Q16, l'attendu serait `DAILY_REST_SHORT` daté du 27 avec `restMinutes = 0` : les deux variantes sont écrites, celle de Q16 est active |
 | T-50 | Minuit | Créneau qui **commence** à 00:00 | `2026-10-27 00:00→06:00` | durée **360**, compté le **27** |
 | T-51 | Minuit | Durées extrêmes | `2026-10-27 23:59→00:00 +1` ; `2026-10-27 00:01→00:00 +1` | **1** ; **1 439** (plus long créneau possible) |
 | T-52 | Semaine 53 | Bornes de semaines ISO | `2026-W53` ; `2027-W01` ; `2020-W53` ; `2032-W53` ; `2024-12-30` ; `2027-W53`, `2026-W54`, `2026-W00`, `2026-w44` | `2026-W53` = 28 déc. 2026 → 3 janv. 2027 ; `2027-W01` commence le 4 janv. 2027 ; `2020-W53` et `2032-W53` **existent** ; le 30 déc. 2024 est en **`2025-W01`** ; les quatre derniers → **`VALIDATION_ERROR`** |
@@ -230,6 +230,10 @@ Valeurs **calculées le 2026-10-23** avec Python `zoneinfo` (base IANA), hors du
 | T-59 | Robustesse | Ordre des créneaux | les créneaux de T-24 fournis dans l'ordre inverse | résultats **identiques** à T-24 |
 | T-60 | Voisins | Créneau de presque 24 h commencé le samedi précédent | vue `2026-W45` ; `2026-10-31 23:58→23:57 +1` (fin dim. 1er nov. 23:57) ; `2026-11-02 06:00→…` | durée **1 439** ; repos **363** → alerte datée du 2 nov., `crossesWeek = "PREVIOUS"` ; le serveur doit inclure ce créneau dans `neighbors.previous` (justification des 3 jours de R-7.5) |
 | T-61 | Robustesse | Fuseau de la machine | tous les cas, sous 4 valeurs de `TZ` | résultats identiques (§2.3) |
+| T-62 | Minuit (Q16) | Presque collés à minuit, **pas** collés | `2026-10-26 22:00→00:00 +1` et `2026-10-27 00:15→06:00` | pas de fusion (écart de 15 min) ; deux périodes ; repos **15** → `DAILY_REST_SHORT` daté du 27, `restMinutes = 15` (borne de la règle Q16) |
+| T-63 | Minuit (Q16) | Période fusionnée, puis reprise le lendemain | `2026-10-26 22:00→00:00 +1`, `2026-10-27 00:00→06:00`, puis `2026-10-27 16:00→20:00` et `2026-10-28 05:00→…` | la période fusionnée commence le 26 à 22:00 et inclut **toute** la journée du 27 (R-7.1 : la coupure 06:00→16:00 n'est pas un repos) ; fin de période le 27 à 20:00 ; repos jusqu'au 28 05:00 = **540** → alerte datée du 28. **[Hypothèse]** : la fusion se fait **par journée entière** (la journée du 26 et celle du 27 deviennent une période) ; à confirmer par Backend dans `regles-metier.md` R-7.1 |
+
+**Ce que Q16 laisse ouvert (signalé dans `revues/qa.md`)** : (1) la fusion vaut-elle seulement pour une jonction **exactement à 00:00**, ou pour **tout** couple de créneaux qui se touchent sur deux `workDate` consécutives (ex. `20:00→02:00 +1` puis `02:00→06:00` le lendemain) ? [Recommandation QA : tout couple qui se touche, la règle « minuit » étant un cas particulier] ; (2) une chaîne sur trois jours (`22:00→00:00`, `00:00→00:00 +1`…) : la fusion est transitive ; (3) la pause reste calculée **par `workDate`** (R-3, option A), donc une nuit coupée à minuit peut perdre une minute de pause par rapport à la même nuit saisie d'un bloc (T-49 : 6 + 18 = 24, identique ici ; mais `21:50→00:00 +1` puis `00:00→06:10` donnent ⌊6,5⌋ + ⌊18,5⌋ = **24** min, contre ⌊25⌋ = **25** pour `21:50→06:10 +1` saisi d'un bloc : à faire trancher, cas T-64 à écrire après la décision).
 
 Remarque : les cas dépendant d'une décision ouverte (DM-6, DM-7, DM-8, refus de l'heure non unique) portent la décision dans `decisions`. S'ils changent, ils changent **ensemble**.
 
@@ -343,7 +347,7 @@ Profils : **SA** ; **Éd** = E1 ; **Lec** = L1 (sur une ressource qui n'est **pa
 | L04 | Requête | Anon | SA | Éd | Lec | Auc | Conc | Aperçu | Vérifications |
 |---|---|---|---|---|---|---|---|---|---|
 | N-01 | `POST /departments/R1/notes` ; `PATCH/DELETE /notes/{id}` | 401 | 201/200/204 | 201/200/204 | 403F (création) ; `PATCH`/`DELETE` : 403F (note publiée, visible) ou 404 (note non publiée) | 403D / 404 | 403D / 404 | 403P | Corps de 281 caractères → 422 ; `<script>` stocké tel quel, jamais interprété (AA-10, E2E) |
-| N-02 | Notes de la version publiée (vue semaine) | 401 | 200 | 200 | 200 | 403D | `MP` 200 (journées où il travaille, si Q-02 = oui) | =L1 | Lec : uniquement `notes_snapshot` de la dernière publication |
+| N-02 | Notes de la version publiée (vue semaine) | 401 | 200 | 200 | 200 | 403D | `MP` 200 (journées où il travaille, si Q-02 = oui) | =L1 | Lec : uniquement les notes de `day_note_published` de la dernière publication (L03 v2 §2.13.1 ; L11 Q14 : notes visibles au prochain « Publier ») ; une note modifiée après publication augmente `notes_version` et rend « Publier » de nouveau possible même si `draft_version` n'a pas changé (test dédié) |
 | N-03 | Notes actuelles (brouillon) | 401 | 200 | 200 | 403F (mode draft) | 403D | — | =L1 | Une note créée **après** la publication est absente du corps de Lec (canari) |
 | N-04 | Note attachée à une personne | — | HM | HM | HM | HM | HM | HM | Un champ `employeeId` ou `shiftId` dans le corps → 422 |
 
@@ -471,8 +475,13 @@ Fonction de test commune : `verifier_cles_absentes(corps, cles_interdites, sauf_
 | AV-10 | Déconnexion pendant l'aperçu | Session supprimée, aperçu terminé | API |
 | AV-11 | Deux onglets du SA, l'un ouvre l'aperçu | L'autre onglet reçoit aussi `X-Raynox-Preview` et une écriture y est refusée ; l'interface affiche le bandeau après rechargement | E2E |
 | AV-12 | Bandeau, titre d'onglet « [Aperçu] … », bouton « Revenir à ma session » | Visibles sur ordinateur **et** téléphone ; tous les boutons d'action **absents** ; `Ctrl+S` affiche « Action impossible en mode aperçu » | E2E |
+| AV-13 | (L04 v1.1, C9) Second `POST /admin/preview` alors qu'un aperçu est déjà actif | Refusé (403) ; le premier aperçu continue | API |
+| AV-14 | (L04 AV-10) Le SA se **reconnecte** ou se **réauthentifie** pendant un aperçu | Plus d'aperçu après l'opération ; audit `PREVIEW.END`. Conséquence testée : un `REAUTH_REQUIRED` reçu en aperçu ne peut pas servir à « rejouer » une écriture (la réauthentification met fin à l'aperçu) | API |
+| AV-15 | (L04 AV-11) Rôle SUPER_ADMIN retiré ou compte du SA désactivé (par script) pendant l'aperçu | Aperçu terminé à la requête suivante (et 401 si le compte est désactivé) | API |
 
-Remarque : L08 §11.2 recommande 15 min, L04 C9 et `contrats-api.md` 30 min. Le test suit **30 min** (valeur du contrat d'API) ; voir §11.
+Remarques :
+- L08 §11.2 recommande 15 min, L04 C9 et `contrats-api.md` 30 min. Le test suit **30 min** (valeur du contrat d'API) ; voir §11.
+- **L07 place « Voir en tant que… » après l'alpha** (priorité 1). Les tests AV sont donc **prêts mais inactifs** au MVP ; à leur place, un test vérifie que la route n'existe pas (§9.2). Ce report contredit le cahier §3.6 et plusieurs livrables : signalé comme constat majeur dans `revues/qa.md`.
 
 ### 3.7 Droits PostgreSQL de `raynox_app` (RB-10)
 
@@ -482,9 +491,9 @@ Exécutés **dans la CI** sur le conteneur PostgreSQL jetable, après création 
 |---|---|---|
 | DB-01 | `CREATE TABLE`, `ALTER TABLE`, `DROP TABLE`, `CREATE INDEX`, `TRUNCATE` sur une table métier | Refusé (`permission denied` / `must be owner`) |
 | DB-02 | `UPDATE` et `DELETE` sur `audit_event` | Refusé |
-| DB-03 | `UPDATE` et `DELETE` sur `shift_published` et `planning_publication` | Refusé |
+| DB-03 | `UPDATE` et `DELETE` sur `shift_published`, `planning_publication` et `day_note_published` (L03 v2) ; `UPDATE` sur `api_idempotency` | Refusé ; `DELETE` sur `api_idempotency` **accepté** (purge à 24 h par l'API, L03 v2 §2.17 bis) et sur aucune autre table immuable |
 | DB-04 | `INSERT` sur `audit_event` | Accepté |
-| DB-05 | Comparer `information_schema.role_table_grants` de `raynox_app` au tableau L03 §2.18 | **Égalité exacte** (un droit en trop ou en moins fait échouer) |
+| DB-05 | Comparer `information_schema.role_table_grants` de `raynox_app` au tableau récapitulatif de **L03 v2** (19 tables) | **Égalité exacte** (un droit en trop ou en moins fait échouer) |
 | DB-06 | Attributs du rôle (`pg_roles`) | `rolsuper`, `rolcreaterole`, `rolcreatedb`, `rolbypassrls` = faux ; `statement_timeout = 10s` |
 | DB-07 | Droits par défaut (`pg_default_acl`) | Aucun droit par défaut accordé à `raynox_app` (L03 §5.2) |
 | DB-08 | En `raynox_owner` : `UPDATE audit_event` ; `DELETE` d'une ligne récente | Refusés par le déclencheur `audit_event_guard` |
@@ -507,7 +516,7 @@ AT-01 à AT-06, AP-01 à AP-12, AC-01 à AC-10, AA-01 à AA-11, AD-01 à AD-08, 
 | Balayage des routes BR-01 à BR-09 | 9 tests × environ 45 routes ≈ **400** cas générés |
 | IDOR ID-01 à ID-09 | 9 (dont ID-07 = 100 requêtes) |
 | Canari | 5 profils × environ 15 routes × 3 à 6 variantes de paramètres ≈ **300** requêtes |
-| Aperçu AV-01 à AV-12 | 14 (dont 2 E2E) |
+| Aperçu AV-01 à AV-15 | 17 (dont 2 E2E) ; **inactifs au MVP** si L07 est confirmé (report après l'alpha) |
 | Droits PostgreSQL DB-01 à DB-12 | 12 |
 | **Total** | **≈ 1 150 cas** (≈ 420 + 400 + 9 + 300 + 14 + 12, l'énumération ID-07 comptant pour un cas) générés à partir d'environ **60 fonctions de test** écrites à la main. Durée estimée : 1 à 2 min de CI (requêtes locales, base jetable) **[Hypothèse]** |
 
@@ -685,7 +694,7 @@ Le vrai réveil ne se reproduit pas en CI. On teste donc **séparément** : le c
 | # | Situation simulée | Attendu (`contrats-api.md` §4.2) |
 |---|---|---|
 | RV-01 | `GET /health` ne répond pas pendant 3 s | Écran « Démarrage du serveur, cela peut prendre jusqu'à une minute… » ; données déjà affichées conservées |
-| RV-02 | Les 4 premières lectures reçoivent `504` avec un corps HTML (non JSON) | Réessais à 1, 2, 4, 8 s puis toutes les 10 s ; succès au 5ᵉ ; aucune erreur affichée à l'utilisateur |
+| RV-02 | Les 4 premières lectures reçoivent `504` avec un corps HTML (non JSON) | Réessais à 1, 2, 4, 8 s puis toutes les 10 s ; succès au 5ᵉ ; aucune erreur affichée à l'utilisateur. **Attention** : la maquette `demarrage-connexion.html` montre une autre cadence (toutes les 5 s pendant 2 min, puis toutes les 15 s, sans fin) ; le test suit `contrats-api.md` §4.2 jusqu'à arbitrage (`revues/qa.md`) |
 | RV-03 | Lecture indisponible pendant plus de 90 s (horloge simulée) | « Le serveur ne répond pas » + bouton « Réessayer » |
 | RV-04 | **Sauvegarde** coupée (504) | Réessai automatique avec **le même corps et la même `Idempotency-Key`** (vérifié sur les requêtes capturées) ; « En attente du serveur… » ; une seule sauvegarde en vol à la fois |
 | RV-05 | Écriture qui reçoit `409`, `422`, `403` | **Aucun** réessai automatique ; message à l'utilisateur |
@@ -706,7 +715,7 @@ Le vrai réveil ne se reproduit pas en CI. On teste donc **séparément** : le c
 | ID-S6 | Deux envois simultanés de la même clé | Le second attend puis rejoue, ou 409 `IDEMPOTENCY_IN_PROGRESS` après 5 s ; jamais deux écritures |
 | ID-S7 | Création de compte rejouée | La réponse rejouée contient `temporaryPassword: null` et `details.passwordAlreadyShown: true` ; le mot de passe n'est stocké nulle part |
 | ID-S8 | `DELETE` rejoué | 404, traité comme succès par le client (Vitest) |
-| ID-S9 | Purge des clés après 24 h (horloge injectée) | Ligne supprimée par la tâche planifiée |
+| ID-S9 | Purge des clés après 24 h (horloge injectée) | Ligne supprimée par la purge que l'API exécute elle-même (au plus une fois par heure, L03 v2 §2.17 bis) ; une clé de moins de 24 h n'est jamais supprimée |
 | ID-S10 | La clé n'est **pas** consommée si l'écriture échoue (422) | Le réessai corrigé avec la même clé est traité normalement |
 
 **Budget de temps (coupure à 26 s)** : un test d'API mesure, sur le jeu de données de test (30 salariés, 8 rayons, 6 semaines de créneaux), la durée de chaque route ; échec si une route dépasse **2 s** en CI **[Recommandation]**. C'est une alerte précoce : en production, la marge doit rester très large par rapport à 26 s, même avec le réveil de Neon. La vraie mesure (réveil Render + Neon à travers le proxy) se fait au **prototype** (§5.3, point P-04).
@@ -906,18 +915,20 @@ L'émulation **ne remplace pas** un vrai téléphone (rendu des polices, clavier
 
 ### 9.1 Principe
 
-Une phase est **terminée** quand tous ses critères sont remplis **et vérifiés** (cahier §7 : rien n'est « terminé » sans vérification). Les phases ci-dessous suivent l'ordre de L01 et L05 ; elles seront alignées sur L07 (plan de développement, non encore rédigé) **[Hypothèse]**.
+Une phase est **terminée** quand tous ses critères sont remplis **et vérifiés** (cahier §7 : rien n'est « terminé » sans vérification). Les phases sont celles de **L07 v1** (0 à 5, puis « après l'alpha »). Les critères de L07 sont repris tels quels ; la colonne « Précision QA » dit **quels tests** de ce plan les prouvent, et ce que QA ajoute pour qu'ils soient vérifiables (détail des écarts dans `revues/qa.md`).
 
-### 9.2 Critères de sortie par phase
+### 9.2 Critères de sortie par phase (alignés sur L07)
 
-| Phase | Critères de sortie (tests verts et preuves) | Risques bloquants levés |
-|---|---|---|
-| **0 — Prototype** (données fictives) | Fiche §5.3 entièrement réussie et consignée (P-01 à P-10) ; restauration de bout en bout réussie une fois (sauvegarde → chiffrement → déchiffrement → restauration) | **RB-17**, RB-18 (premier niveau), RB-10 (sur Neon), RB-07 (montage) |
-| **1 — Fondations** (authentification, droits, CI) | CI complète verte (§6) ; BR-01 à BR-09 ; SG-01 à SG-14 ; CS-01 à CS-05 ; DB-01 à DB-12 ; SC-13 à SC-17 ; gitleaks sur l'historique complet sans résultat ; MFA du SA testé | RB-01, RB-02, RB-05 (application), RB-06, RB-10, RB-11, RB-16, RB-18 |
-| **2 — API du planning et règles** | 61 cas T-xx verts en Python **et** TypeScript ; test différentiel sans écart ; toute la table §3.2 ; ID-01 à ID-09 ; canari ; AV-01 à AV-10 ; SC-01 à SC-06, SC-09 à SC-12 en API ; ID-S1 à ID-S10 ; budget 2 s respecté | **RB-03, RB-04**, RB-09, RB-12, RB-14 |
-| **3 — Interface** | E2E : SC-01 à SC-06, **SC-08** (Ctrl+Z), AV-11, AV-12, RV-01 à RV-09, §8.1 à §8.3 ; aucune violation d'accessibilité grave | RB-03 (aucune règle seulement dans l'interface), RB-09 (bandeau) |
-| **4 — Alpha 1** (données fictives créées par le propriétaire, D-021) | Recette §9.3 cochée par le propriétaire ; checklist L05 §9 cochée (sauf RGPD) ; une sauvegarde quotidienne réussie 7 jours de suite ; un test de déchiffrement manuel consigné ; aucune vulnérabilité critique/élevée ouverte | RB-07, RB-08, RB-15 |
-| **5 — Alpha 2** (vraies données minimisées, si décidé) | Tout ce qui précède **plus** : RB-13 levé (DPA vérifiés, registre, mention d'information, décision écrite et datée du propriétaire, L05 §8.3) ; revue Cyber finale ; re-exécution complète des tests sur la version déployée | **RB-13** (exigence n° 10 du cahier) |
+| Phase L07 | Critères de L07 | Précision QA : tests et preuves exigés | Risques bloquants levés |
+|---|---|---|---|
+| **0 — Prototype technique** (données fictives, jeté ensuite) | RB-17 (cookie traverse le proxy) ; 403 sans `x-nf-sign` ; réveil mesuré ; DDL refusé pour `raynox_app` ; prototype jeté | Fiche §5.3 **P-01a à P-01f** (pas seulement « le cookie revient » : les **deux** `Set-Cookie`, leurs attributs, le CSRF P-07 et l'absence de cache P-06, car RB-17 de L05 les inclut), **P-02, P-03, P-04** (durée + code Netlify consignés), **P-10** (DB-01 à DB-11 sur Neon) ; rôle du SQL Editor de Neon noté (Q-L10-2). Preuve : fiche datée, captures d'en-têtes sans valeur de cookie | **RB-17**, RB-18 (premier niveau), RB-10 (sur Neon) |
+| **1 — Socle sécurisé** | MFA du SA en préproduction via le proxy ; droits PostgreSQL au vert ; une sauvegarde nocturne + restauration de test réussies ; déchiffrement par le propriétaire ; gitleaks et bundle propres, historique compris | CI complète verte et **obligatoire pour fusionner** (§6) ; **DB-01 à DB-12** (dont DB-12 : tests exécutés en `raynox_app`) ; **BK-01 à BK-11** sur la préproduction + « tester le test » (§7.1) ; fiche §7.2 consignée ; **SG-01 à SG-14**, **CS-01 à CS-05**, **BR-01 à BR-09** sur les routes existantes ; **SC-13, SC-14, SC-15, SC-16, SC-17** ; test T-14 de L05 (une preview qui vise l'API de production reçoit 403) | RB-01, RB-02, RB-05 (application), RB-06, RB-07 (montage), RB-08, RB-10, RB-11, RB-16, RB-18 |
+| **2 — Règles métier et API** | 100 % des cas JSON en Python ; tous les tests d'autorisation (dont absence du brouillon en lecture) ; 409 sans perte | **T-01 à T-63** en Python (TypeScript en phase 3) ; table §3.2 pour **toutes les routes livrées en phase 2** (planning, créneaux, absences, « Mon planning », notes) ; **ID-01 à ID-09** ; **canari §3.4** ; §3.5 ; **SC-01 à SC-06, SC-09 à SC-12** au niveau API ; **ID-S1 à ID-S10** ; budget 2 s. Décisions **DM-6, DM-7, DM-8 et Q16** obtenues avant le début de la phase (sinon cas marqués « hypothèse ») | **RB-03, RB-04**, RB-12, RB-14 |
+| **3 — Grille de la semaine** | 100 % des cas JSON en TypeScript, aucun écart avec Python ; Playwright des scénarios du cahier ; bundle propre | **T-01 à T-63** en Vitest sous 4 fuseaux + **test différentiel** sans écart ; E2E **SC-01 à SC-06 et SC-08** (SC-07 duplication : hors MVP, exclu) ; **RV-01 à RV-09** ; §2.6 ; §8.3 (clavier, axe) sur les écrans de la phase | RB-03 (aucune règle seulement dans l'interface) |
+| **4 — Absences, administration, téléphone** | E2E mobile ; autorisations des routes d'administration | Table §3.2.3 (A-01 à A-06), §3.2.4, §3.2.6, §3.2.7, §3.2.8 ; **SC-09, SC-10, SC-11, SC-13** en E2E ; **AA-03** (aucun motif) ; §8.1 et §8.2 (profils téléphone Chromium **et** WebKit) ; flux « phrase de passe affichée une seule fois » et rejeu `passwordAlreadyShown` (ID-S7) | RB-03, RB-04 (routes d'administration) |
+| **5 — Recette et alpha** | Checklist L05 §9 signée par Cyber ; recette QA + checklist du propriétaire ; cinq gestes de L10 ; accord explicite du propriétaire | Recette §9.3 cochée **sur la préproduction** ; re-exécution complète de la CI sur la version à déployer ; **7 sauvegardes nocturnes vertes consécutives** ; test de déchiffrement de moins d'un mois ; aucune vulnérabilité critique/élevée ouverte (RB-15) ; les « cinq gestes » prouvés par une trace consignée (carnet de bord daté, `revues/qa.md` C-16) | RB-07, RB-08, RB-15 |
+| **Après l'alpha** — « Voir en tant que… » (L07, priorité 1) | — | **AV-01 à AV-15** (§3.6), ligne U-11/U-12 et colonne « Aperçu » de la table §3.2, BR-05. **Tant que la fonction n'est pas livrée** : test que `POST /admin/preview` répond **404** (route absente) et qu'aucune réponse ne porte `X-Raynox-Preview` | **RB-09** (dès que la fonction existe) |
+| **Avant de vraies données** (L07 « Avant de vraies données », L05 alpha 2) | Conditions de L11 §D | RB-13 levé (DPA vérifiés, registre, mention d'information, décision écrite et datée, L05 §8.3) ; revue Cyber finale ; re-exécution complète des tests sur la version déployée | **RB-13** (exigence n° 10 du cahier) |
 
 Règle : un test d'autorisation rouge (RB-04) **bloque toute phase** à partir de la phase 2, quelle que soit la raison.
 
@@ -958,7 +969,7 @@ Règle : un test d'autorisation rouge (RB-04) **bloque toute phase** à partir d
 - [ ] Je déclare une absence sur un jour où la personne travaille : ses créneaux ne sont plus comptés ; « Annuler » les fait revenir.
 - [ ] Il n'existe aucun champ pour écrire un motif.
 
-**G. « Voir en tant que… »**
+**G. « Voir en tant que… »** (seulement si la fonction est livrée ; L07 la place après l'alpha)
 - [ ] J'ouvre l'aperçu d'un lecteur : bandeau violet, bordure rayée, « [Aperçu] » dans l'onglet.
 - [ ] Je vois exactement ce que voit ce lecteur (je compare avec son vrai compte dans un autre navigateur).
 - [ ] Aucun bouton de modification ; `Ctrl+S` affiche « Action impossible en mode aperçu ».
@@ -1044,7 +1055,7 @@ Les durées réelles seront **mesurées** sur les premières exécutions et ce t
 
 | # | Question | Pour qui | Proposition QA |
 |---|---|---|---|
-| **Q-QA-1** | **Minuit pile (T-49)** : `22:00→00:00` le 26 puis `00:00→06:00` le 27 donnent deux journées de travail et une alerte « repos 0 min ». Pour l'utilisateur, c'est une seule nuit de travail. Est-ce voulu ? | Propriétaire, Backend | Soit l'interface empêche de couper une nuit à minuit (saisir `22:00→06:00`), soit la règle R-7 fusionne deux créneaux qui se touchent à minuit. Le cas T-49 est écrit avec la règle **actuelle** et changera avec la décision. |
+| **Q-QA-1** | **Minuit pile (T-49)**, devenue **L11 Q16** | Propriétaire, Backend | **v1.1** : recommandation de Q16 appliquée en **[Hypothèse]** (une seule période, pas d'alerte). Restent ouverts : jonction à une autre heure que minuit, fusion par journée entière (T-63), pause par `workDate` (§2.4). `regles-metier.md` R-7.1 doit être mis à jour par Backend. |
 | Q-QA-2 | La CI doit-elle pouvoir lancer Playwright contre la **préproduction** ? Les deploy previews sont privées par défaut (L01 §9) : il faudrait un accès automatisé, donc un secret de plus. | Architecte, Cyber | Non au MVP : la préproduction est vérifiée à la main (§5.3). |
 | Q-QA-3 | Une **écriture** sur un rayon sans droit (P-05, P-06, notes) renvoie-t-elle `FORBIDDEN_DEPARTMENT` ou `FORBIDDEN` ? | Backend | `FORBIDDEN_DEPARTMENT`, par cohérence avec la lecture (L04 §4.1, ligne « collection d'un rayon »). |
 | Q-QA-4 | Lecture de **ses** sessions (U-09) pendant un aperçu | Backend, Cyber | 403 `FORBIDDEN` (L04 : « Non ») |

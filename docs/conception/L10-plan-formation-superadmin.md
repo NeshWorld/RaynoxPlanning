@@ -4,8 +4,8 @@
 |---|---|
 | Responsable | Agent 7 — Documentation / Accompagnement administrateur |
 | Relecteurs | Cybersécurité (Agent 5), Base de données (Agent 4), Architecte (Agent 1) |
-| Version | **1** (étape 3), 2026-10-23 |
-| Statut | Proposition, à valider par le propriétaire. Le plan de développement (L07) n'existe pas encore : le calendrier du §5 s'appuie sur des **phases supposées** [Hypothèse], à recaler quand L07 sera publié. |
+| Version | **2** (étape 4), 2026-10-23. v1 (étape 3) : première version. **v2** : calendrier aligné sur les phases 0 à 5 de `L07-plan-developpement.md` ; module E coupé en E1 (phase 1) et E2 (phase 4) ; module G avancé à la phase 1 ; nouvelle procédure E-00 (comptes techniques, phase 0) ; script SQL d'exemple aligné sur `L03-schema-relationnel.md` v2 (19 tables, `notes_version`, `day_note`, `day_note_published`, `must_change_password`) ; DT-6 rattachée à Q15 de L11 ; « Voir en tant que… » reporté après l'alpha (L07). |
+| Statut | Proposition, à valider par le propriétaire. Calendrier calé sur L07 v1. |
 | Hypothèses de pile | Celles de L01 v2 et L06 v2 : interface React sur **Netlify Free**, API **Django** sur **Render Free** (Francfort), base **PostgreSQL** sur **Neon Free** (Francfort), sauvegardes **GitHub Actions** chiffrées avec **`age`**, dépôt GitHub **privé**. Décisions D-001 à D-021 du cadrage. |
 | Documents liés | `00-cahier-des-charges.md` §1 (Agent 7) ; `L01-architecture.md` v2 ; `L03-schema-relationnel.md` ; `L04-matrice-autorisations.md` ; `L05-analyse-risques.md` v2 (§4.9, §5, §9) ; `L06-structure-depot.md` v2 ; `contrats-api.md` ; `L11-decisions-ouvertes.md` |
 
@@ -77,30 +77,36 @@ Légende : **[Vérifié]** (source consultée, lien et date) · **[Non vérifié
 
 Vue d'ensemble :
 
-| Module | Thème | Durée estimée | Avant quelle phase (voir §5) |
+Phases de `L07-plan-developpement.md` : **0** prototype technique · **1** socle sécurisé · **2** règles métier et API · **3** grille de la semaine · **4** absences, administration, téléphone · **5** recette et mise en ligne de l'alpha.
+
+| Module | Thème | Durée estimée | Quand (phases de L07, détail au §5) |
 |---|---|---|---|
-| A | Comprendre l'architecture | 2 h | Avant la phase 0 (prototype) |
+| A | Comprendre l'architecture | 2 h | Avant la phase 0 |
 | B | Git et GitHub au quotidien | 4 à 6 h | Avant la phase 0 |
-| C | Lancer le projet en local sous Windows | 4 à 6 h | Pendant la phase 1 |
-| D | PostgreSQL | 8 à 10 h | Phases 1 et 2 |
-| E | Comptes et droits | 3 à 4 h | Phase 3 |
-| F | Déployer et revenir en arrière | 4 h | Phase 4 |
-| G | Sauvegardes | 4 à 5 h | Phase 4 (obligatoire avant la mise en ligne) |
-| H | Sécurité au quotidien | 3 h, puis 15 min par semaine | Commence dès le module B, se termine en phase 4 |
-| I | Surveiller les forfaits gratuits | 1 à 2 h, puis 10 min par semaine | Phase 4 |
+| H | Sécurité au quotidien | 3 h, puis 15 min par semaine | **MFA et comptes techniques avant la phase 0** (procédure E-00) ; le reste au fil des phases, terminé en phase 5 |
+| C | Lancer le projet en local sous Windows | 4 à 6 h | Phase 1 |
+| D | PostgreSQL | 8 à 10 h | Séance 1 et migrations en phase 1 ; données de test en phase 2 |
+| E1 | Ton compte : MFA, codes de secours, break-glass | 1 h 30 | Phase 1 (le MFA du SUPER_ADMIN arrive en phase 1) |
+| G | Sauvegardes | 4 à 5 h | **Phase 1** : pour valider la phase 1, L07 exige que tu aies déchiffré toi-même une sauvegarde |
+| F | Déployer et revenir en arrière | 4 h | Préproduction dès la phase 1 ; retour arrière répété en phase 3 ; production en phase 5 |
+| E2 | Comptes de test et droits par rayon | 2 h | Phase 4 (les écrans d'administration arrivent en phase 4) |
+| I | Surveiller les forfaits gratuits | 1 à 2 h, puis 10 min par semaine | Phase 4, avant la mise en ligne |
 | | **Total** | **environ 35 à 45 h** | Étalées sur la durée du développement |
+
+Les modules restent présentés dans l'ordre alphabétique ci-dessous ; suis l'ordre de ce tableau.
 
 ```mermaid
 flowchart LR
   A["A. Architecture"] --> B["B. Git / GitHub"]
-  B --> C["C. Local Windows"]
-  C --> D["D. PostgreSQL"]
-  D --> E["E. Comptes et droits"]
-  E --> F["F. Déployer / revenir"]
-  F --> G["G. Sauvegardes"]
-  B -.-> H["H. Sécurité (fil rouge)"]
-  H -.-> G
-  F --> I["I. Forfaits gratuits"]
+  B --> H0["H. MFA + comptes techniques<br/>(avant la phase 0)"]
+  H0 --> C["C. Local Windows<br/>(phase 1)"]
+  C --> D["D. PostgreSQL<br/>(phases 1-2)"]
+  D --> E1["E1. Ton compte, break-glass<br/>(phase 1)"]
+  E1 --> G["G. Sauvegardes<br/>(phase 1)"]
+  G --> F["F. Déployer / revenir<br/>(phases 1, 3, 5)"]
+  F --> E2["E2. Comptes de test<br/>(phase 4)"]
+  E2 --> I["I. Forfaits gratuits<br/>(phase 4)"]
+  I --> H5["H. Fin : exercice de fuite<br/>(phase 5)"]
 ```
 
 ---
@@ -273,7 +279,7 @@ Si un secret a été poussé, **le retirer du code ne suffit pas** : il reste da
 | Ressemblance avec la CI | La CI utilise un PostgreSQL en conteneur (L06 v2 §6) | Identique |
 | Ce qu'on apprend | PostgreSQL lui-même, ses services, `psql`, pgAdmin | En plus : Docker, utile plus tard mais hors sujet aujourd'hui |
 
-**[Recommandation de l'Agent 7] Installation native**, pour quatre raisons : ton PC est sous **Windows 11 Home**, pour lequel la page Docker lue ne garantit pas le moteur WSL 2 ; une seule couche à comprendre quand tu débutes ; pgAdmin fourni pour **voir** les tables ; pas de question de licence. L'écart avec la CI est sans conséquence si tu gardes **la même version majeure** que Neon. Docker pourra venir plus tard, par exemple pour tester une restauration avec une autre version. **[Décision à prendre par le propriétaire]** (DT-6, L01 v2 §16 point 8).
+**[Recommandation de l'Agent 7] Installation native**, pour quatre raisons : ton PC est sous **Windows 11 Home**, pour lequel la page Docker lue ne garantit pas le moteur WSL 2 ; une seule couche à comprendre quand tu débutes ; pgAdmin fourni pour **voir** les tables ; pas de question de licence. L'écart avec la CI est sans conséquence si tu gardes **la même version majeure** que Neon. Docker pourra venir plus tard, par exemple pour tester une restauration avec une autre version. **[Décision à prendre par le propriétaire]** : c'est la question **Q15 de `L11-decisions-ouvertes.md`** (DT-6, L01 v2 §16 point 8). L07 (phase 1) reprend déjà cette recommandation ; tant que tu n'as pas répondu à Q15, elle n'est pas décidée. Si tu choisis Docker, seule la partie « installer PostgreSQL » de ce module change ; le reste est identique.
 
 Pendant l'installation native : note le **port** (5432 par défaut) ; choisis un mot de passe pour le compte `postgres` **local**, rangé dans ton gestionnaire de mots de passe. En local isolé, avec des données fictives, un mot de passe simple est toléré (cahier §8.10), mais l'habitude du gestionnaire est bonne à prendre. **Ce mot de passe local ne doit jamais servir ailleurs.**
 
@@ -347,6 +353,21 @@ SELECT environment FROM raynox.deployment_marker;
 -- 'local', 'staging' (préproduction) ou 'production' (L03 §2.17)
 ```
 
+*Les 19 tables du schéma `raynox` (L03 v2 §2.18), en une phrase chacune.*
+
+| Famille | Tables | En bref |
+|---|---|---|
+| Référentiel | `store`, `department`, `public_holiday`, `business_setting` | Le magasin, les rayons et leurs couleurs, les jours fériés, les paramètres (pause, repos, magnétisme, méthode de pause `break_rule`, tolérance `contract_tolerance_minutes`) |
+| Personnes | `employee`, `employment_contract`, `department_assignment` | Les salariés, leurs contrats datés (minutes par semaine), leurs rattachements temporaires datés |
+| Comptes et droits | `app_user`, `department_permission` | Les comptes (avec `must_change_password` : vrai tant qu'un mot de passe temporaire n'a pas été changé) et les droits Lecture / Édition par rayon |
+| Planning | `planning_week`, `shift_draft`, `planning_publication`, `shift_published` | L'enveloppe rayon × semaine (avec deux compteurs : `draft_version` pour les créneaux, `notes_version` pour les notes), les créneaux du brouillon, chaque publication, les créneaux figés |
+| Absences et notes | `absence`, `day_note`, `day_note_published` | « Absent » / « Congés » ; les notes de journée en cours ; les notes de rayon **figées** à chaque publication |
+| Technique | `audit_event`, `deployment_marker`, `api_idempotency` | Le journal d'audit (ajout seul) ; l'étiquette « local / staging / production » ; la mémoire des écritures déjà faites (purgée après 24 h) |
+
+À cela s'ajoutent les tables de Django et d'allauth (sessions, MFA, index des sessions `usersessions_usersession`…), que **personne** ne lit à la main et auxquelles `raynox_readonly` n'a pas accès (L03 §2.5).
+
+**Trois tables figées** (`planning_publication`, `shift_published`, `day_note_published`) ne sont **jamais** remplies à la main : seul le bouton « Publier » les écrit, et l'API n'a même pas le droit de les modifier ensuite (L03 §2.18).
+
 *Requêtes de lecture sûres.* Une requête qui commence par `SELECT` ne modifie rien. Bonnes habitudes :
 - toujours un `LIMIT` (`LIMIT 20`) pour ne pas afficher des milliers de lignes ;
 - nommer les colonnes au lieu de `SELECT *` sur les tables qui contiennent des données personnelles ;
@@ -409,11 +430,17 @@ Deux règles d'or : **une migration appliquée en production n'est jamais modifi
 
 ### Module E — Comptes et droits
 
+Ce module se suit **en deux temps**, parce que les fonctions arrivent à deux phases différentes de L07 :
+- **E1 — Ton compte (phase 1, 1 h 30)** : MFA de ton compte SUPER_ADMIN, codes de secours, break-glass. Le MFA du SUPER_ADMIN et la création du premier compte SUPER_ADMIN font partie du socle (phase 1).
+- **E2 — Les comptes de l'alpha (phase 4, 2 h)** : comptes de test, droits par rayon, désactivation, réinitialisation. Les écrans d'administration arrivent en phase 4.
+
+Dans le contenu ci-dessous, les paragraphes « Ton propre MFA » et « Break-glass » relèvent de E1 ; les autres de E2.
+
 **Objectif.** Gérer les comptes de l'alpha (environ 3 personnes) dans l'application : créer, donner des droits par rayon, désactiver, réinitialiser un mot de passe ; protéger ton propre compte par le MFA et savoir le récupérer en dernier recours.
 
-**Prérequis.** Modules A, C et D. Application en préproduction (phase 3) ou en local.
+**Prérequis.** E1 : modules A, C et D, préproduction de la phase 1. E2 : E1, application de préproduction de la phase 4 (ou locale).
 
-**Durée estimée.** 3 à 4 h.
+**Durée estimée.** 3 à 4 h au total (E1 : 1 h 30 ; E2 : 2 h).
 
 **À la fin, tu sauras :**
 - créer un compte de test et remettre sa phrase de passe temporaire correctement ;
@@ -429,8 +456,11 @@ Deux règles d'or : **une migration appliquée en production n'est jamais modifi
 
 *Créer un compte de test.* Écran d'administration → Comptes → Nouveau (`POST /api/v1/admin/users`, contrats-api §3.9.3). L'application te demande de **confirmer ton mot de passe** (réauthentification), puis génère une **phrase de passe temporaire**, affichée **une seule fois** (L11 Q13, S4). Règles :
 - tu la remets **en main propre** ou la fais recopier sur place ; jamais par SMS, messagerie ou e-mail (L05 §4.10) ;
-- l'utilisateur doit la changer à sa première connexion ;
-- si tu l'as perdue avant de la remettre, tu relances une réinitialisation : une nouvelle remplace l'ancienne.
+- l'utilisateur doit la changer à sa première connexion. En base, c'est la colonne `app_user.must_change_password` (L03 v2 §2.4) : elle vaut `true` à la création et après chaque réinitialisation ; tant qu'elle vaut `true`, l'API n'accepte que le changement de mot de passe et la déconnexion (contrats-api §2.6). Elle repasse à `false` quand la personne a choisi son propre mot de passe ;
+- si tu l'as perdue avant de la remettre, tu relances une réinitialisation : une nouvelle remplace l'ancienne ;
+- [Recommandation, L11 S7] si les testeurs sont de vraies personnes, donne-leur des **identifiants neutres** (`testeur1`, `testeur2`…) plutôt que leur vrai nom, et demande-leur d'utiliser pour RaynoxPlanning un mot de passe qui ne sert **nulle part ailleurs** (stratégie de protection des données §0).
+
+*Ton premier compte SUPER_ADMIN (E1).* Il n'est **pas** créé par une page web : une commande dédiée, lancée une seule fois par un job GitHub approuvé, le crée (L05 §4.9 point 4). Il n'existe aucune page « créer le premier administrateur » qui resterait accessible.
 
 *Attribuer un droit.* Tableau « personnes × rayons » → choisir Lecture ou Édition (réauthentification exigée). L'effet est **immédiat**. Donner **Édition** rend le MFA obligatoire pour cette personne (contrats-api §3.9.4) : à sa prochaine action, l'application lui demande de l'enregistrer.
 
@@ -448,15 +478,20 @@ Deux règles d'or : **une migration appliquée en production n'est jamais modifi
 
 Il n'existe **aucune** route secrète, aucun mot de passe maître, aucune variable `ADMIN_BYPASS`. Conséquence importante : **ton compte GitHub est la clé de secours de tout le reste**. Ses propres codes de secours méritent le même soin que ceux de l'application.
 
-**Exercice pratique** (préproduction, comptes fictifs « Test Lecture », « Test Édition ») :
-1. Crée les deux comptes. Donne Lecture sur « Caisses » au premier, Édition sur « Caisses » au second.
-2. Dans une fenêtre de navigation privée, connecte-toi avec « Test Lecture » : vérifie qu'il voit le planning publié et pas le brouillon. Utilise aussi « Voir en tant que… » pour comparer.
-3. Connecte « Test Édition » : il doit être invité à enregistrer un MFA.
-4. Réinitialise le mot de passe de « Test Lecture », vérifie que sa session ouverte est coupée.
-5. Désactive « Test Édition », vérifie qu'il ne peut plus se connecter.
-6. **Répétition break-glass** sur la préproduction, avec un compte SUPER_ADMIN **de préproduction** : déroule les quatre étapes et retrouve l'entrée `BREAK_GLASS_USED` dans le journal.
+*« Voir en tant que… ».* L07 place cette fonction **après l'alpha** : elle n'est donc pas dans ce module pour l'instant. Ce report modifie le cahier des charges (§3.6) ; l'Agent 7 a demandé qu'il te soit soumis dans L11 (revue de l'étape 4).
 
-**Je sais le faire seul** quand je fais les étapes 1 à 5 sans fiche, que mes codes de secours (application **et** GitHub) sont imprimés et rangés, et que j'ai réussi la répétition break-glass en préproduction.
+**Exercice pratique E1** (préproduction, phase 1) :
+1. Active le MFA de ton compte SUPER_ADMIN **de préproduction** (passkey ou TOTP), imprime les codes de secours, teste-en un.
+2. **Répétition break-glass** : déroule les quatre étapes et retrouve l'entrée `BREAK_GLASS_USED` dans le journal d'audit.
+
+**Exercice pratique E2** (préproduction, phase 4, comptes fictifs « testeur-lecture », « testeur-edition ») :
+1. Crée les deux comptes. Donne Lecture sur « Caisses » au premier, Édition sur « Caisses » au second.
+2. Dans une fenêtre de navigation privée, connecte-toi avec « testeur-lecture » : l'application exige d'abord un nouveau mot de passe (`must_change_password`). Vérifie ensuite qu'il voit le planning publié et pas le brouillon.
+3. Connecte « testeur-edition » : il doit être invité à enregistrer un MFA.
+4. Réinitialise le mot de passe de « testeur-lecture », vérifie que sa session ouverte est coupée.
+5. Désactive « testeur-edition », vérifie qu'il ne peut plus se connecter.
+
+**Je sais le faire seul** quand, pour E1, mes codes de secours (application **et** GitHub) sont imprimés et rangés et que j'ai réussi la répétition break-glass ; et quand, pour E2, je fais les étapes 1 à 5 sans fiche.
 
 ---
 
@@ -464,7 +499,9 @@ Il n'existe **aucune** route secrète, aucun mot de passe maître, aucune variab
 
 **Objectif.** Mettre en ligne une nouvelle version dans le bon ordre, gérer les variables d'environnement par contexte, et revenir à la version précédente en sachant ce que ce retour **ne** répare **pas**.
 
-**Prérequis.** Modules B à E. Accès Netlify, Render, Neon, GitHub avec MFA (module H).
+**Prérequis.** Modules B, C, D et E1. Accès Netlify, Render, Neon, GitHub avec MFA (module H).
+
+**Quand.** En trois temps, selon L07 : **phase 1**, suivre les déploiements automatiques de la préproduction ; **phase 3**, répéter le retour arrière en préproduction (exercice ci-dessous) ; **phase 5**, première mise en production réelle, avec l'ordre complet.
 
 **Durée estimée.** 4 h.
 
@@ -526,7 +563,7 @@ Il n'existe **aucune** route secrète, aucun mot de passe maître, aucune variab
 
 *Le montage (L02 v2 §5).* Chaque nuit, GitHub Actions : (1) copie la base de production avec `pg_dump` et le rôle `raynox_backup` ; (2) **restaure** cette copie dans un PostgreSQL jetable et vérifie les comptages ; (3) **chiffre** la copie avec ta clé **publique** `age` ; (4) la conserve comme **artefact** 30 jours. Si une étape échoue, le job est rouge et GitHub t'envoie un e-mail [Hypothèse : réglage par défaut des notifications].
 
-*Les deux clés `age`.* La clé **publique** sert à fermer le coffre : on peut la donner à tout le monde (elle est dans GitHub). La clé **privée** est la seule qui ouvre : elle reste sur ton PC **hors dossier synchronisé** et sur une clé USB ou une feuille au coffre. **Perdre les deux copies = n'avoir aucune sauvegarde** (L05 T-15, condition 2). Génération (une fois, en phase 4) : `age-keygen -o C:\RaynoxCles\age-cle-privee.txt` ; la commande affiche la ligne `Public key: age1...` à donner au workflow [Vérifié : https://github.com/FiloSottile/age, consulté le 2026-10-23]. Installation possible sous Windows avec `winget install --id FiloSottile.age` [Vérifié, même page].
+*Les deux clés `age`.* La clé **publique** sert à fermer le coffre : on peut la donner à tout le monde (elle est dans GitHub). La clé **privée** est la seule qui ouvre : elle reste sur ton PC **hors dossier synchronisé** et sur une clé USB ou une feuille au coffre. **Perdre les deux copies = n'avoir aucune sauvegarde** (L05 T-15, condition 2). Génération (une fois, en **phase 1**, quand le job de sauvegarde est mis en place) : `age-keygen -o C:\RaynoxCles\age-cle-privee.txt` ; la commande affiche la ligne `Public key: age1...` à donner au workflow [Vérifié : https://github.com/FiloSottile/age, consulté le 2026-10-23]. Installation possible sous Windows avec `winget install --id FiloSottile.age` [Vérifié, même page].
 
 *Lire le résultat du job.* GitHub → dépôt → onglet **Actions** → workflow de sauvegarde → dernière exécution [Vérifié : https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-workflow-runs/downloading-workflow-artifacts, consulté le 2026-10-23]. Coche verte = sauvegarde faite **et** restauration de test réussie. Dans le résumé : comptages par table (jamais de données). La checklist de L05 §9 exige une sauvegarde réussie de moins de 24 h avant tout déploiement.
 
@@ -540,10 +577,10 @@ Il n'existe **aucune** route secrète, aucun mot de passe maître, aucune variab
 | 4 | `pg_restore --no-owner --role=raynox_owner -d raynox_restore_test C:\RaynoxRestauration\sauvegarde.dump` | Recharge tables et données dans la base de test (L03 §8). `--no-owner` : ne pas essayer de redonner les tables aux propriétaires d'origine ; `--role` : tout créer au nom de `raynox_owner` |
 | 5 | Requêtes de contrôle (comptages par table, totaux des dernières publications, dernière migration) | Compare avec le résumé du job |
 | 6 | **Ne jamais lancer l'API sur cette copie** ; `deployment_marker` y vaut `production` (L03 §8, point 4) | Évite qu'une copie locale se fasse passer pour la production |
-| 7 | Supprimer la base de test **et** le fichier déchiffré ; garder le fichier **chiffré** comme copie hors ligne | Minimisation (RGPD) |
+| 7 | Supprimer la base de test **et** le fichier déchiffré ; ranger le fichier **chiffré** sur le support hors ligne, en gardant **les 3 dernières copies mensuelles** au plus (stratégie de protection des données §5.1) | Minimisation (RGPD) |
 | 8 | Noter dans le carnet : date, sauvegarde utilisée, comptages, résultat | Preuve exigée : deux mois sans test = RB-07 n'est plus levé (L05 T-15) |
 
-**Exercice pratique.** Avant la production (phase 4), sur la **préproduction** : génère une paire de clés **d'entraînement** (différente de la vraie), fais tourner le workflow sur la base de préproduction, puis déroule les huit étapes. Recommence ensuite avec la vraie paire, une fois la production en place.
+**Exercice pratique.** En **phase 1** (critère de validation de L07 : « le propriétaire a déchiffré lui-même une sauvegarde ») : dès que le job de sauvegarde tourne sur la base de **préproduction**, déroule les huit étapes. En **phase 5**, avant l'ouverture de l'alpha, refais un test complet sur la sauvegarde de la **production** et une restauration complète à blanc sur une branche Neon de test (stratégie de protection des données §6.4).
 
 **Je sais le faire seul** quand j'ai réussi deux tests complets à au moins une semaine d'intervalle sans relire la procédure, et que les deux copies de ma clé privée sont rangées à deux endroits différents.
 
@@ -553,7 +590,7 @@ Il n'existe **aucune** route secrète, aucun mot de passe maître, aucune variab
 
 **Objectif.** Prendre les réflexes qui protègent l'application et tes comptes : MFA partout, gestionnaire de mots de passe, repérer une configuration dangereuse, réagir à une fuite, connaître les interdits de la production.
 
-**Prérequis.** Module A. Ce module commence **dès le module B** (le MFA GitHub est nécessaire tout de suite) et se termine avant la mise en ligne.
+**Prérequis.** Module A. Ce module commence **dès le module B** et **avant la phase 0** : L07 te demande de créer toi-même les comptes GitHub, Netlify, Render et Neon, **sans carte bancaire et avec le MFA partout**, avant le prototype (procédure E-00, §3.1). Il se termine en phase 5 (exercice de fuite à blanc).
 
 **Durée estimée.** 3 h, puis 15 min par semaine.
 
@@ -667,7 +704,7 @@ Organisation prévue des fichiers [Recommandation] : un fichier par section (`do
 
 ### 3.1 Sommaire détaillé
 
-Pour chaque procédure : identifiant, titre, puis le contenu prévu des 8 rubriques, en résumé. « Phase » indique quand elle pourra être rédigée et testée (§5).
+Pour chaque procédure : identifiant, titre, puis le contenu prévu des 8 rubriques, en résumé. « Phase » renvoie aux **phases 0 à 5 de L07** : c'est la phase où la procédure pourra être rédigée et testée, parce que la fonction existe alors (§5).
 
 #### Section A — Architecture
 
@@ -675,8 +712,8 @@ Pour chaque procédure : identifiant, titre, puis le contenu prévu des 8 rubriq
 |---|---|---|---|---|---|---|---|---|---|---|
 | A-01 | Comprendre les blocs de RaynoxPlanning | Savoir qui fait quoi | Aucun | Lire le schéma ; suivre un clic « Publier » | Aucune | Schéma redessiné de mémoire | Confondre Netlify (interface) et Render (API) | Aucun | Sans objet | 0 |
 | A-02 | Où sont les secrets | Savoir où chaque secret vit et qui le lit | A-01 | Parcourir l'inventaire L06 §4.2 ; ouvrir les réglages de chaque hébergeur en **lecture** | Aucune | Tableau personnel « secret → emplacement » (sans valeurs) | Croire qu'une variable `VITE_` est privée | Afficher une valeur à l'écran pendant un partage d'écran | Sans objet | 1 |
-| A-03 | Lire et modifier une variable d'environnement | Changer un réglage sans casser | A-02, MFA | Choisir le service et le **contexte** ; modifier ; redéployer si nécessaire | Aucune (interfaces web) | Nouvelle valeur active après redéploiement | Oublier le contexte (production vs preview) ; oublier que Netlify a besoin d'un nouveau build | Mettre un secret de production dans le contexte preview | Remettre l'ancienne valeur (gardée dans le gestionnaire) et redéployer | 4 |
-| A-04 | Pourquoi l'application est lente le matin | Distinguer veille et panne | A-01 | Ouvrir `/api/v1/health` ; attendre ; vérifier le statut Render | `GET /api/v1/health` : réveille l'API sans toucher la base | Réponse `{"status":"ok"}` en moins d'une minute | Recharger en boucle (ne sert à rien) | Aucun | Sans objet | 4 |
+| A-03 | Lire et modifier une variable d'environnement | Changer un réglage sans casser | A-02, MFA | Choisir le service et le **contexte** ; modifier ; redéployer si nécessaire | Aucune (interfaces web) | Nouvelle valeur active après redéploiement | Oublier le contexte (production vs preview) ; oublier que Netlify a besoin d'un nouveau build | Mettre un secret de production dans le contexte preview | Remettre l'ancienne valeur (gardée dans le gestionnaire) et redéployer | 1 |
+| A-04 | Pourquoi l'application est lente le matin | Distinguer veille et panne | A-01 | Ouvrir `/api/v1/health` ; attendre ; vérifier le statut Render | `GET /api/v1/health` : réveille l'API sans toucher la base | Réponse `{"status":"ok"}` en moins d'une minute | Recharger en boucle (ne sert à rien) | Aucun | Sans objet | 1 |
 
 #### Section B — Backend
 
@@ -684,70 +721,71 @@ Pour chaque procédure : identifiant, titre, puis le contenu prévu des 8 rubriq
 |---|---|---|---|---|---|---|---|---|---|---|
 | B-01 | Installer le poste de travail Windows | Avoir tous les outils | Droits administrateur du PC | Installer Python, uv, Node, Git, PostgreSQL natif, gitleaks ; vérifier les versions | `python --version`, `uv --version`… : vérifient l'installation | Toutes les versions attendues s'affichent | Mauvaise version majeure de PostgreSQL ; dépôt cloné dans OneDrive | Faible | Désinstaller l'outil fautif | 1 |
 | B-02 | Lancer le projet en local | API + interface sur le PC | B-01 | `.env`, `uv sync`, `migrate`, données fictives, `runserver`, `npm run dev` | Voir module C | Planning fictif visible sur `localhost:5173` | Port 8000 déjà pris ; `.env` incomplet | Faible (local) | `Ctrl+C` ; supprimer et recréer la base locale | 1 |
-| B-03 | Arrêter et redémarrer (local, Render) | Relancer proprement | B-02 | Local : `Ctrl+C` puis relance. Render : **Manual Deploy** ou redémarrage du service | `Ctrl+C` : arrêt propre | Service de nouveau joignable | Confondre redémarrage et redéploiement | Coupure de quelques secondes | Sans objet | 1 et 4 |
-| B-04 | Lire les journaux | Trouver ce qui s'est passé | B-02 | Local : terminal. Render : onglet **Logs**. GitHub : journal du job | Lecture des codes HTTP et des traces Python | Ligne d'erreur identifiée | Lire la trace de haut en bas | Copier un journal contenant une donnée dans une conversation | Sans objet | 1 et 4 |
+| B-03 | Arrêter et redémarrer (local, Render) | Relancer proprement | B-02 | Local : `Ctrl+C` puis relance. Render : **Manual Deploy** ou redémarrage du service | `Ctrl+C` : arrêt propre | Service de nouveau joignable | Confondre redémarrage et redéploiement | Coupure de quelques secondes | Sans objet | 1 |
+| B-04 | Lire les journaux | Trouver ce qui s'est passé | B-02 | Local : terminal. Render : onglet **Logs**. GitHub : journal du job | Lecture des codes HTTP et des traces Python | Ligne d'erreur identifiée | Lire la trace de haut en bas | Copier un journal contenant une donnée dans une conversation | Sans objet | 1 |
 | B-05 | Identifier une erreur courante | Diagnostiquer seul | B-04 | Arbre de décision : 401/403/404/409/500/503, base injoignable, signature refusée | `GET /api/v1/health/db` : teste la base | Cause nommée | Chercher dans le code avant de lire le journal | Faible | Sans objet | 2 |
-| B-06 | Déployer en préproduction | Valider une PR | Module F | Fusionner la PR ; suivre les déploiements automatiques ; tester | Aucune (GitHub, Render, Netlify) | Nouvelle version visible en préproduction | Oublier une migration | Faible | Revert de la PR | 3 |
-| B-07 | Mettre en production | Livrer une version | B-06, G-01 vert, checklist L05 §9 | Sauvegarde → migrations → API → interface → vérification | Workflow de migration : applique les migrations avec `raynox_owner` | Version visible ; diagnostics OK | Ordre inversé (interface avant API) | Élevé si migration destructive | B-08, puis G-04 si la base doit revenir | 4 |
-| B-08 | Revenir à une version précédente | Annuler un déploiement raté | B-07 | Render : **Rollback** (2 derniers déploiements sur Free) ; Netlify : **Publish deploy** ; réactiver l'auto-déploiement | Aucune | Ancienne version en ligne | Oublier que la base ne revient pas ; oublier de réactiver l'auto-déploiement | Incompatibilité code ancien / schéma nouveau | Republier la version la plus récente | 4 |
-| B-09 | Appliquer un correctif de sécurité Django | Rester à jour dans la semaine | B-06 | Lire l'annonce ; PR de mise à jour de `uv.lock` ; CI ; préproduction ; production | `uv lock --upgrade-package django` [Hypothèse : syntaxe à vérifier] : met à jour une seule dépendance | Version corrigée en production | Mettre à jour toutes les dépendances d'un coup | Régression | B-08 | 4 |
+| B-06 | Déployer en préproduction | Valider une PR | Module F | Fusionner la PR ; suivre les déploiements automatiques ; tester | Aucune (GitHub, Render, Netlify) | Nouvelle version visible en préproduction | Oublier une migration | Faible | Revert de la PR | 1 |
+| B-07 | Mettre en production | Livrer une version | B-06, G-01 vert, checklist L05 §9 | Sauvegarde → migrations → API → interface → vérification | Workflow de migration : applique les migrations avec `raynox_owner` | Version visible ; diagnostics OK | Ordre inversé (interface avant API) | Élevé si migration destructive | B-08, puis G-04 si la base doit revenir | 5 |
+| B-08 | Revenir à une version précédente | Annuler un déploiement raté | B-07 | Render : **Rollback** (2 derniers déploiements sur Free) ; Netlify : **Publish deploy** ; réactiver l'auto-déploiement | Aucune | Ancienne version en ligne | Oublier que la base ne revient pas ; oublier de réactiver l'auto-déploiement | Incompatibilité code ancien / schéma nouveau | Republier la version la plus récente | 3 (répétition), 5 |
+| B-09 | Appliquer un correctif de sécurité Django | Rester à jour dans la semaine | B-06 | Lire l'annonce ; PR de mise à jour de `uv.lock` ; CI ; préproduction ; production | `uv lock --upgrade-package django` [Hypothèse : syntaxe à vérifier] : met à jour une seule dépendance | Version corrigée en production | Mettre à jour toutes les dépendances d'un coup | Régression | B-08 | 2 |
 
 #### Section C — PostgreSQL
 
 | # | Procédure | Objectif | Prérequis | Étapes (résumé) | Commandes expliquées | Résultat attendu | Erreurs courantes | Risques | Retour arrière | Phase |
 |---|---|---|---|---|---|---|---|---|---|---|
 | C-01 | Se connecter (local, console Neon, `raynox_readonly`) | Accéder à la bonne base avec le bon rôle | Module D | Choisir l'outil ; se connecter ; **vérifier `deployment_marker`** | `SELECT environment FROM raynox.deployment_marker;` | Environnement attendu affiché | Être sur la production en croyant être en préproduction | Écriture accidentelle en production | Sans objet (lecture) | 1 |
-| C-02 | Consulter les tables et les vues de diagnostic | Lire sans risque | C-01 | Vues `diag.*` ; `information_schema` ; `LIMIT` | Requêtes du module D | Comptages, états des plannings | `SELECT *` sur une grosse table | Afficher des données personnelles à l'écran | Sans objet | 2 |
+| C-02 | Consulter les tables et les vues de diagnostic | Lire sans risque | C-01 | Vues `diag.*` ; `information_schema` ; `LIMIT` | Requêtes du module D | Comptages, états des plannings | `SELECT *` sur une grosse table | Afficher des données personnelles à l'écran | Sans objet | 1 |
 | C-03 | Vérifier les données après une action | Contrôler un résultat | C-02 | Requêtes de contrôle types (planning publié, totaux, droits) | `count(*)`, `sum(worked_minutes)` | Chiffres cohérents avec l'écran | Comparer brouillon et publié | Faible | Sans objet | 2 |
 | C-04 | **Créer ses propres données de test en SQL dans la console Neon** | Fabriquer une situation fictive | C-01 | **Rédigée en entier au §3.2** | | | | | | 2 |
-| C-05 | Créer ses données de test par l'application | Méthode 1 de D-021 | Module E | Rayons → salariés → contrats → comptes → droits → planning | Aucune | Données visibles et journalisées | Créer un salarié sans contrat | Faible | Désactiver les éléments créés | 3 |
-| C-06 | Modifier et recharger le jeu de données fictives | Méthode 3 de D-021 | B-02 | Modifier le fichier de `backend/db/seeds/` ; relancer la commande ; PR | Commande Django de chargement [Hypothèse] | Nouvelles données en local | Mettre un vrai nom dans un fichier versionné | Donnée réelle dans Git | Revert de la PR | 2 |
-| C-07 | Relire et appliquer une migration | Savoir ce qui va changer | Module D | `sqlmigrate` en local ; lire le SQL dans la PR ; sauvegarde ; job de migration | `sqlmigrate`, `showmigrations` | Migration appliquée, `showmigrations` à jour | Modifier une migration déjà appliquée | Perte de données si `DROP` | Restauration (G-04) ; migration inverse écrite et testée en préproduction | 2 et 4 |
-| C-08 | Lancer une sauvegarde manuelle | Avant migration ou intervention | G-01 | Lancer le workflow à la main ; instantané Neon | Bouton **Run workflow** | Job vert, artefact créé | Oublier l'instantané Neon | Faible | Sans objet | 4 |
-| C-09 | Restaurer une sauvegarde sur une base de test | Vérifier qu'elle est utilisable | G-02 | Voir module G, étapes 1 à 7 | `age -d`, `pg_restore` | Comptages identiques | Restaurer sans recréer les rôles | Copie déchiffrée laissée sur le disque | Supprimer la base de test | 4 |
-| C-10 | Vérifier une restauration | Prouver qu'elle est complète | C-09 | Comptages, totaux des publications, dernière migration | Requêtes de contrôle | Tous les contrôles égaux | Comparer avec une sauvegarde d'une autre date | Faible | Sans objet | 4 |
-| C-11 | Restaurer la production (incident majeur) | Remettre la base dans un état antérieur | C-09 maîtrisée, décision écrite | Mettre l'appli en maintenance ; instantané ; restaurer dans une nouvelle branche ou un nouveau projet Neon ; vérifier ; basculer `DATABASE_URL` | `pg_restore`, script des rôles | Application fonctionnelle sur les données restaurées | Écraser la base sans copie préalable | **Critique** : perte des modifications depuis la sauvegarde | Revenir à l'ancienne base, conservée intacte | 4 |
-| C-12 | Changer le mot de passe d'un rôle de base | Rotation ou fuite | C-01 | Générer ; changer avec `\password` dans `psql` ; mettre à jour le secret chez Render/GitHub ; redéployer ; tester | `\password raynox_app` : demande le mot de passe sans l'écrire dans l'historique | L'API fonctionne avec le nouveau mot de passe | Saisir le mot de passe dans l'éditeur SQL de la console (il garderait la requête dans l'historique) | Coupure si le secret n'est pas mis à jour partout | Remettre l'ancien mot de passe seulement s'il n'est pas compromis | 4 |
+| C-05 | Créer ses données de test par l'application | Méthode 1 de D-021 | Module E | Rayons → salariés → contrats → comptes → droits → planning | Aucune | Données visibles et journalisées | Créer un salarié sans contrat | Faible | Désactiver les éléments créés | 4 |
+| C-06 | Modifier et recharger le jeu de données fictives | Méthode 3 de D-021 | B-02 | Modifier le fichier de `backend/db/seeds/` ; relancer la commande ; PR | Commande Django de chargement [Hypothèse] | Nouvelles données en local | Mettre un vrai nom dans un fichier versionné | Donnée réelle dans Git | Revert de la PR | 1 |
+| C-07 | Relire et appliquer une migration | Savoir ce qui va changer | Module D | `sqlmigrate` en local ; lire le SQL dans la PR ; sauvegarde ; job de migration | `sqlmigrate`, `showmigrations` | Migration appliquée, `showmigrations` à jour | Modifier une migration déjà appliquée | Perte de données si `DROP` | Restauration (G-04) ; migration inverse écrite et testée en préproduction | 1 |
+| C-08 | Lancer une sauvegarde manuelle | Avant migration ou intervention | G-01 | Lancer le workflow à la main ; instantané Neon | Bouton **Run workflow** | Job vert, artefact créé | Oublier l'instantané Neon | Faible | Sans objet | 1 |
+| C-09 | Restaurer une sauvegarde sur une base de test | Vérifier qu'elle est utilisable | G-02 | Voir module G, étapes 1 à 7 | `age -d`, `pg_restore` | Comptages identiques | Restaurer sans recréer les rôles | Copie déchiffrée laissée sur le disque | Supprimer la base de test | 1 |
+| C-10 | Vérifier une restauration | Prouver qu'elle est complète | C-09 | Comptages, totaux des publications, dernière migration | Requêtes de contrôle | Tous les contrôles égaux | Comparer avec une sauvegarde d'une autre date | Faible | Sans objet | 1 |
+| C-11 | Restaurer la production (incident majeur) | Remettre la base dans un état antérieur | C-09 maîtrisée, décision écrite | Mettre l'appli en maintenance ; instantané ; restaurer dans une nouvelle branche ou un nouveau projet Neon ; vérifier ; basculer `DATABASE_URL` | `pg_restore`, script des rôles | Application fonctionnelle sur les données restaurées | Écraser la base sans copie préalable | **Critique** : perte des modifications depuis la sauvegarde | Revenir à l'ancienne base, conservée intacte | 5 |
+| C-12 | Changer le mot de passe d'un rôle de base | Rotation ou fuite | C-01 | Générer ; changer avec `\password` dans `psql` ; mettre à jour le secret chez Render/GitHub ; redéployer ; tester | `\password raynox_app` : demande le mot de passe sans l'écrire dans l'historique | L'API fonctionne avec le nouveau mot de passe | Saisir le mot de passe dans l'éditeur SQL de la console (il garderait la requête dans l'historique) | Coupure si le secret n'est pas mis à jour partout | Remettre l'ancien mot de passe seulement s'il n'est pas compromis | 1 |
 
 #### Section D — Comptes
 
 | # | Procédure | Objectif | Prérequis | Étapes (résumé) | Commandes expliquées | Résultat attendu | Erreurs courantes | Risques | Retour arrière | Phase |
 |---|---|---|---|---|---|---|---|---|---|---|
-| D-01 | Créer un compte avec phrase de passe temporaire | Donner un accès | Module E | Admin → Comptes → Nouveau ; réauthentification ; remettre la phrase en main propre | Aucune | L'utilisateur se connecte et change sa phrase | Envoyer la phrase par SMS ; oublier de lier la fiche salarié | Phrase interceptée | Désactiver le compte (D-03) | 3 |
-| D-02 | Attribuer, modifier, retirer un droit par rayon | Lecture / Édition | D-01 | Tableau personnes × rayons ; réauthentification | Aucune | Effet immédiat ; entrée `PERMISSION.GRANT` dans l'audit | Donner Édition au lieu de Lecture | Accès à des brouillons | Remettre l'ancien niveau | 3 |
-| D-03 | Désactiver ou réactiver un compte | Couper un accès (départ, doute) | D-01 | Bouton Désactiver ; vérifier la coupure des sessions | Aucune | Connexion refusée | Supprimer au lieu de désactiver | Faible | Réactiver | 3 |
-| D-04 | Réinitialiser le mot de passe d'un utilisateur | Mot de passe oublié (D-019) | D-01 | Réinitialiser ; remettre en main propre | Aucune | Changement forcé à la connexion | Réinitialiser aussi le MFA sans raison | Faible | Nouvelle réinitialisation | 3 |
-| D-05 | Réinitialiser le MFA d'un utilisateur | Téléphone perdu | D-01 | Vérifier l'identité en personne ; réinitialiser ; il réenregistre | Aucune | Nouveau facteur enregistré | Le faire sur demande par message | Usurpation | Sans objet | 3 |
-| D-06 | Activer son MFA et ranger ses codes de secours | Protéger le compte SUPER_ADMIN | Module H | Passkey ou TOTP ; imprimer les codes ; tester un code | Aucune | Connexion avec second facteur | Photographier les codes | Perte d'accès | D-07 | 3 |
-| D-07 | Récupérer l'accès administrateur (break-glass) | Dernier recours | GitHub avec MFA, répétition faite | Workflow d'urgence ; approbation ; reconnexion ; nouveau mot de passe et MFA ; relecture de l'audit | Commande Django dédiée, exécutée par le job | `BREAK_GLASS_USED` dans l'audit, accès rétabli | Lancer le job sur la mauvaise cible (préproduction / production) | Élevé si GitHub est compromis | Sans objet : on enchaîne sur E-03 si l'usage n'était pas de toi | 3 et 4 |
-| D-08 | Revue trimestrielle des comptes | Pas de compte oublié (T-19) | D-03 | Comparer comptes actifs et personnes présentes ; relire les droits | `SELECT ... FROM diag.v_accounts` | Liste à jour | Oublier les comptes de test | Faible | Réactiver un compte désactivé à tort | 4 |
-| D-09 | Utiliser « Voir en tant que… » | Vérifier ce que voit une personne | D-02 | Démarrer l'aperçu ; constater ; quitter | Aucune | Bandeau d'aperçu ; écritures refusées | Croire qu'on peut corriger pendant l'aperçu | Faible | Quitter l'aperçu | 3 |
+| D-01 | Créer un compte avec phrase de passe temporaire | Donner un accès | Module E2 | Admin → Comptes → Nouveau ; identifiant neutre (`testeur1`, L11 S7) ; réauthentification ; remettre la phrase en main propre | Aucune | `must_change_password = true` à la création ; l'utilisateur est obligé de changer sa phrase à la première connexion, puis la colonne repasse à `false` | Envoyer la phrase par SMS ; oublier de lier la fiche salarié | Phrase interceptée | Désactiver le compte (D-03) | 4 |
+| D-02 | Attribuer, modifier, retirer un droit par rayon | Lecture / Édition | D-01 | Tableau personnes × rayons ; réauthentification | Aucune | Effet immédiat ; entrée `PERMISSION.GRANT` dans l'audit | Donner Édition au lieu de Lecture | Accès à des brouillons | Remettre l'ancien niveau | 4 |
+| D-03 | Désactiver ou réactiver un compte | Couper un accès (départ, doute) | D-01 | Bouton Désactiver ; vérifier la coupure des sessions | Aucune | Connexion refusée | Supprimer au lieu de désactiver | Faible | Réactiver | 4 |
+| D-04 | Réinitialiser le mot de passe d'un utilisateur | Mot de passe oublié (D-019) | D-01 | Réinitialiser ; remettre en main propre | Aucune | `must_change_password` repasse à `true` ; sessions révoquées ; changement forcé à la connexion | Réinitialiser aussi le MFA sans raison | Faible | Nouvelle réinitialisation | 4 |
+| D-05 | Réinitialiser le MFA d'un utilisateur | Téléphone perdu | D-01 | Vérifier l'identité en personne ; réinitialiser ; il réenregistre | Aucune | Nouveau facteur enregistré | Le faire sur demande par message | Usurpation | Sans objet | 4 |
+| D-06 | Activer son MFA et ranger ses codes de secours | Protéger le compte SUPER_ADMIN | Module H | Passkey ou TOTP ; imprimer les codes ; tester un code | Aucune | Connexion avec second facteur | Photographier les codes | Perte d'accès | D-07 | 1 |
+| D-07 | Récupérer l'accès administrateur (break-glass) | Dernier recours | GitHub avec MFA, répétition faite | Workflow d'urgence ; approbation ; reconnexion ; nouveau mot de passe et MFA ; relecture de l'audit | Commande Django dédiée, exécutée par le job | `BREAK_GLASS_USED` dans l'audit, accès rétabli | Lancer le job sur la mauvaise cible (préproduction / production) | Élevé si GitHub est compromis | Sans objet : on enchaîne sur E-03 si l'usage n'était pas de toi | 1 (commande), 5 (répétition) |
+| D-08 | Revue trimestrielle des comptes | Pas de compte oublié (T-19) | D-03 | Comparer comptes actifs et personnes présentes ; relire les droits | `SELECT ... FROM diag.v_accounts` | Liste à jour | Oublier les comptes de test | Faible | Réactiver un compte désactivé à tort | 5 |
+| D-09 | Utiliser « Voir en tant que… » | Vérifier ce que voit une personne | D-02 | Démarrer l'aperçu ; constater ; quitter | Aucune | Bandeau d'aperçu ; écritures refusées | Croire qu'on peut corriger pendant l'aperçu | Faible | Quitter l'aperçu | Après l'alpha (L07) |
 
 #### Section E — Sécurité
 
 | # | Procédure | Objectif | Prérequis | Étapes (résumé) | Commandes expliquées | Résultat attendu | Erreurs courantes | Risques | Retour arrière | Phase |
 |---|---|---|---|---|---|---|---|---|---|---|
+| E-00 | Créer ses comptes techniques (GitHub privé, Netlify, Render, Neon) | Ouvrir les quatre comptes gratuits du projet, comme L07 le demande au propriétaire avant la phase 0 | Messagerie de récupération protégée par MFA ; gestionnaire de mots de passe | Pour chaque service, dans cet ordre : GitHub (dépôt **privé**), Neon (région Francfort), Render (région Francfort), Netlify. Pour chacun : mot de passe généré, **MFA activé tout de suite**, codes de secours imprimés, **aucune carte bancaire** (refuser toute proposition d'essai payant), noter dans le carnet « compte créé le … » sans aucune valeur | Aucune (interfaces web) | Quatre comptes avec MFA, zéro moyen de paiement enregistré | Se connecter « avec Google / GitHub » sans réfléchir : un seul compte compromis ouvrirait alors tous les autres ; accepter un essai d'une offre payante | Compte pris par un tiers ; facturation si une carte est enregistrée | Supprimer le compte créé par erreur (procédure du fournisseur) | 0 |
 | E-01 | Protéger ses identifiants | Hygiène de base | Module H | Gestionnaire ; MFA sur les six comptes ; codes imprimés | Aucune | Tableau de contrôle coché | Même mot de passe sur deux comptes | Compromission en chaîne | Sans objet | 0 |
 | E-02 | Gérer les secrets (créer, ranger, faire tourner) | Cycle de vie d'un secret | A-02 | Générer ; ranger dans le gestionnaire ; saisir chez l'hébergeur ; noter la date de rotation (sans valeur) | Générateur du gestionnaire | Aucun secret hors gestionnaire et hébergeurs | Copier dans un fichier texte | Fuite | E-03 | 1 |
-| E-03 | **Réagir à une fuite de secret** | Limiter les dégâts | E-02 | **Rédigée en entier au §3.3** | | | | | | 1 |
-| E-04 | Reconnaître une configuration dangereuse | Repérer avant l'incident | Module H | Passer la liste du module H point 3 sur chaque environnement | Aucune | Aucune case rouge | Ne vérifier que la production | Faible | Corriger la variable (A-03) | 4 |
-| E-05 | Vérifier les droits | Moindre privilège réel | C-01, D-02 | Base : tester un `CREATE TABLE` en `raynox_app` (doit échouer). Application : tableau des droits | Requête sur `information_schema.role_table_grants` | Droits conformes à L03 §2.18 | Tester avec le mauvais rôle | Faible | Sans objet | 4 |
-| E-06 | Dérouler la checklist avant déploiement | RB-01 à RB-18 | B-07 | Checklist L05 §9, version courte ou complète | gitleaks sur l'historique complet | Toutes les cases justifiées | Cocher sans vérifier | Mise en ligne vulnérable | Ne pas déployer | 4 |
-| E-07 | Actions à ne jamais faire en production | Mémoriser les interdits | Module H | Lire, puis quiz | Aucune | Interdits connus | — | — | — | 4 |
-| E-08 | Réagir à un compte compromis ou à un accès suspect | Reprendre la main | E-03, D-03 | Désactiver, révoquer les sessions, changer les mots de passe, relire l'audit, documenter | Aucune | Accès coupé, cause identifiée | Effacer des traces en voulant nettoyer | Élevé | Sans objet | 4 |
-| E-09 | Violation de données personnelles (dès qu'il y a de vraies données) | Respecter le délai de 72 h | E-08 | Évaluer ; documenter ; avis juriste ; notification CNIL si nécessaire | Aucune | Dossier d'incident daté | Attendre d'avoir « tout compris » | Sanction, perte de confiance | Sans objet | Avant l'alpha 2 |
-| E-10 | Routine hebdomadaire sécurité et forfaits | Ne rien laisser dériver | Modules H et I | Liste des 15 + 10 minutes | Aucune | Carnet à jour | Sauter des semaines | Dérive silencieuse | Sans objet | 4 |
+| E-03 | **Réagir à une fuite de secret** | Limiter les dégâts | E-02 | **Rédigée en entier au §3.3** | | | | | | 1 (rédaction), 5 (exercice à blanc) |
+| E-04 | Reconnaître une configuration dangereuse | Repérer avant l'incident | Module H | Passer la liste du module H point 3 sur chaque environnement | Aucune | Aucune case rouge | Ne vérifier que la production | Faible | Corriger la variable (A-03) | 1 |
+| E-05 | Vérifier les droits | Moindre privilège réel | C-01, D-02 | Base : tester un `CREATE TABLE` en `raynox_app` (doit échouer). Application : tableau des droits | Requête sur `information_schema.role_table_grants` | Droits conformes à L03 §2.18 | Tester avec le mauvais rôle | Faible | Sans objet | 1 |
+| E-06 | Dérouler la checklist avant déploiement | RB-01 à RB-18 | B-07 | Checklist L05 §9, version courte ou complète | gitleaks sur l'historique complet | Toutes les cases justifiées | Cocher sans vérifier | Mise en ligne vulnérable | Ne pas déployer | 5 |
+| E-07 | Actions à ne jamais faire en production | Mémoriser les interdits | Module H | Lire, puis quiz | Aucune | Interdits connus | — | — | — | 5 |
+| E-08 | Réagir à un compte compromis ou à un accès suspect | Reprendre la main | E-03, D-03 | Désactiver, révoquer les sessions, changer les mots de passe, relire l'audit, documenter | Aucune | Accès coupé, cause identifiée | Effacer des traces en voulant nettoyer | Élevé | Sans objet | 5 |
+| E-09 | Violation de données personnelles (dès qu'il y a de vraies données) | Respecter le délai de 72 h | E-08 | Évaluer ; documenter ; avis juriste ; notification CNIL si nécessaire | Aucune | Dossier d'incident daté | Attendre d'avoir « tout compris » | Sanction, perte de confiance | Sans objet | Avant de vraies données |
+| E-10 | Routine hebdomadaire sécurité et forfaits | Ne rien laisser dériver | Modules H et I | Liste des 15 + 10 minutes | Aucune | Carnet à jour | Sauter des semaines | Dérive silencieuse | Sans objet | 5 |
 
 #### Section G — Sauvegardes (rattachée à C dans le cahier, détaillée à part pour la clarté)
 
 | # | Procédure | Résumé | Phase |
 |---|---|---|---|
-| G-01 | Lire le résultat du job de sauvegarde nocturne | Onglet Actions, coche verte, comptages, e-mail d'échec | 4 |
-| G-02 | Créer et ranger la paire de clés `age` | `age-keygen`, clé publique dans GitHub, clé privée en deux copies hors ligne | 4 |
-| G-03 | Test mensuel de déchiffrement et de restauration | Module G, étapes 1 à 8 | 4 |
-| G-04 | Restaurer en cas d'incident | Voir C-11 | 4 |
-| G-05 | Sauvegarde manuelle depuis le PC si GitHub Actions est bloqué | `pg_dump` avec `raynox_backup`, chiffrement `age` immédiat, aucune copie en clair | 4 |
-| G-06 | Perte d'une copie de la clé privée | Refaire une copie depuis l'autre ; si les deux sont perdues : nouvelle paire, et les anciennes sauvegardes sont perdues | 4 |
+| G-01 | Lire le résultat du job de sauvegarde nocturne | Onglet Actions, coche verte, comptages, e-mail d'échec | 1 |
+| G-02 | Créer et ranger la paire de clés `age` | `age-keygen`, clé publique dans GitHub, clé privée en deux copies hors ligne | 1 |
+| G-03 | Test mensuel de déchiffrement et de restauration | Module G, étapes 1 à 8 | 1 |
+| G-04 | Restaurer en cas d'incident | Voir C-11 | 5 |
+| G-05 | Sauvegarde manuelle depuis le PC si GitHub Actions est bloqué | `pg_dump` avec `raynox_backup`, chiffrement `age` immédiat, aucune copie en clair | 5 |
+| G-06 | Perte d'une copie de la clé privée | Refaire une copie depuis l'autre ; si les deux sont perdues : nouvelle paire, et les anciennes sauvegardes sont perdues | 1 |
 
 Chaque procédure G suivra aussi les 8 rubriques ; le tableau est abrégé ici pour ne pas répéter le module G.
 
@@ -755,13 +793,21 @@ Chaque procédure G suivra aussi les 8 rubriques ; le tableau est abrégé ici p
 
 ### 3.2 Procédure modèle n° 1 : créer ses propres données de test en SQL dans la console Neon
 
-> **Statut de cette fiche.** Elle est rédigée à partir de **L03 v1**, qui n'est pas encore une migration réelle. Les noms de colonnes seront **revérifiés après la première migration** (`information_schema.columns`, étape 3), et la fiche sera corrigée si besoin avant d'entrer dans `docs/admin/`. Exécution prévue : **phase 2**, sur la **préproduction**.
+> **Statut de cette fiche.** Elle est alignée sur **L03 v2** (19 tables), qui n'est pas encore une migration réelle. Les noms de colonnes seront **revérifiés après la première migration** (`information_schema.columns`, étape 3), et la fiche sera corrigée si besoin avant d'entrer dans `docs/admin/`. Exécution prévue : **phase 2 de L07**, sur la **préproduction** (les 19 tables existent depuis la phase 1).
 
 #### 1. Objectif
 
-Remplir la base de **préproduction** avec une petite situation **inventée** et réaliste : trois rayons, quatre salariés fictifs, leurs contrats, une semaine de planning en brouillon (avec une journée coupée et un repos trop court pour voir l'alerte), et des congés. C'est la **méthode 2** de D-021 : rapide, et un excellent exercice de SQL.
+Remplir la base de **préproduction** avec une petite situation **inventée** et réaliste : trois rayons, quatre salariés fictifs, leurs contrats, une semaine de planning en brouillon (avec une journée coupée et un repos trop court pour voir l'alerte), une note du jour pour le rayon, et des congés. C'est la **méthode 2** de D-021 : rapide, et un excellent exercice de SQL.
 
-Ce que cette méthode **ne fait pas** : créer des **comptes** (le mot de passe doit être haché par Django, exigence n° 1) ni attribuer des **droits** (table `department_permission`, qui dépend des comptes). Pour cela, utilise l'application (D-01, D-02).
+Ce que cette méthode **ne fait pas**, exprès :
+
+| Table | Pourquoi on ne la remplit pas en SQL | Comment la remplir |
+|---|---|---|
+| `app_user` | Le mot de passe doit être **haché** par Django (exigence n° 1) ; `must_change_password` et le MFA sont gérés par l'application | Écran d'administration (D-01), en phase 4 |
+| `department_permission` | Dépend des comptes ; c'est la carte des accès, toute modification doit être auditée | Écran d'administration (D-02) |
+| `planning_publication`, `shift_published`, `day_note_published` | **Tables figées** : elles ne sont écrites **que** par le bouton « Publier », qui calcule aussi les durées réelles (`worked_minutes`) et les totaux | Bouton « Publier » dans l'application |
+| `audit_event`, `api_idempotency` | Tables techniques de l'API | Jamais à la main |
+| `store`, `business_setting`, `deployment_marker` | Créées par les migrations et l'amorçage | Déjà présentes (vérification au bloc 2) |
 
 #### 2. Prérequis
 
@@ -777,7 +823,7 @@ Ce que cette méthode **ne fait pas** : créer des **comptes** (le mot de passe 
 1. Ouvre la console Neon, choisis le projet **préproduction**, puis **SQL Editor** ; sélectionne la branche et la base [Vérifié : https://neon.com/docs/get-started/query-with-neon-sql-editor, consulté le 2026-10-23].
 2. **Vérifie où tu es** (bloc 0 ci-dessous). Si la réponse n'est pas `staging`, ferme l'onglet.
 3. Vérifie les colonnes réelles d'une table si la fiche a plus d'un mois (bloc « vérifier les colonnes »).
-4. Colle le **script complet** (blocs 1 à 8), avec `ROLLBACK;` à la fin, et exécute : c'est une **répétition à blanc**. Les `SELECT` de contrôle affichent ce qui *serait* créé, puis tout est annulé.
+4. Colle le **script complet** (blocs 0 à 11), avec `ROLLBACK;` à la fin, et exécute : c'est une **répétition à blanc**. Les `SELECT` de contrôle affichent ce qui *serait* créé, puis tout est annulé.
 5. Si les contrôles sont bons, remplace la dernière ligne `ROLLBACK;` par `COMMIT;` et exécute à nouveau.
 6. Ouvre l'application de préproduction : la semaine 2026-W45 des Caisses apparaît en brouillon, avec les alertes attendues.
 7. Note dans ton carnet : date, préproduction, « données de test SQL v1 chargées ».
@@ -823,17 +869,23 @@ BEGIN;
 - `BEGIN` : à partir d'ici, rien n'est définitif tant qu'on n'a pas écrit `COMMIT`. Une erreur au milieu, ou un `ROLLBACK`, annule **tout**.
 
 ```sql
--- ===== Bloc 2 : le magasin (normalement déjà créé par une migration de données) =====
+-- ===== Bloc 2 : le magasin et ses paramètres (créés par les migrations) =====
 SELECT id, name, time_zone FROM raynox.store;
 -- Doit afficher UNE ligne. S'il n'y en a aucune, décommente les deux lignes suivantes :
 -- INSERT INTO raynox.store (id, name, time_zone, created_at)
 -- VALUES (gen_random_uuid(), 'Magasin Démo (fictif)', 'Europe/Paris', now());
+
+SELECT break_minutes_per_hour, break_rule, min_daily_rest_minutes, snap_minutes,
+       contract_tolerance_minutes, rules_version
+FROM raynox.business_setting;
+-- Attendu (valeurs par défaut de L03 v2 §2.14) : 3, PER_DAY_FLOOR, 660, 15, 0, 1
 ```
 
 - `gen_random_uuid()` : fabrique un identifiant unique aléatoire (L03 §2.0).
 - `'Europe/Paris'` : seule valeur acceptée au MVP (contrainte `CHECK`, L03 §2.1).
 - `now()` : l'instant présent.
 - Les lignes qui commencent par `--` sont des commentaires : PostgreSQL les ignore.
+- `business_setting` : les paramètres de calcul (L03 v2 §2.14). On les **lit** seulement, pour savoir quelles alertes attendre : 660 minutes = 11 h de repos minimum ; `PER_DAY_FLOOR` = pause calculée par jour, arrondie à la minute inférieure (L11 Q2). On ne les modifie pas en SQL : c'est l'écran des paramètres qui le fait, avec un verrou de version (`version`) et une trace dans l'audit.
 
 ```sql
 -- ===== Bloc 3 : trois rayons fictifs =====
@@ -889,19 +941,24 @@ JOIN raynox.employee e ON e.first_name = v.first_name;
 ```sql
 -- ===== Bloc 6 : l'« enveloppe » du planning Caisses, semaine ISO 2026-W45 =====
 INSERT INTO raynox.planning_week
-  (id, department_id, week_start, draft_version, draft_updated_at, draft_updated_by, created_at)
+  (id, department_id, week_start, draft_version, draft_updated_at, draft_updated_by,
+   last_save_key, notes_version, created_at)
 VALUES
   (gen_random_uuid(),
    (SELECT id FROM raynox.department WHERE name = 'Caisses (test)'),
    DATE '2026-11-02',          -- lundi de la semaine 2026-W45
-   1,                          -- version du brouillon : comme après une première sauvegarde
+   1,                          -- version des créneaux : comme après une première sauvegarde
    now(),
    (SELECT id FROM raynox.app_user WHERE global_role = 'SUPER_ADMIN'),
+   NULL,                       -- pas de clé d'idempotence : aucune sauvegarde n'est passée par l'API
+   0,                          -- version des notes : aucune note pour l'instant (le bloc 8 l'augmente)
    now());
 ```
 
 - `week_start` doit être un **lundi** : sinon la contrainte `CHECK (EXTRACT(ISODOW FROM week_start) = 1)` refuse (L03 §2.9). Le 26 octobre 2026 est le lundi de la W44 (L03 §3.4), donc le 2 novembre est celui de la W45.
-- `draft_version = 1` : le numéro du verrouillage optimiste. L'application l'augmentera à chaque sauvegarde.
+- `draft_version = 1` : le numéro du verrouillage optimiste **des créneaux**. L'application l'augmentera à chaque sauvegarde.
+- `notes_version = 0` (**nouveau en L03 v2**) : un second compteur, **séparé**, pour les **notes** du rayon. Il sert à savoir s'il reste des notes non publiées : l'état « PUBLIÉ + MODIFICATIONS NON PUBLIÉES » se déduit de ces deux compteurs (L03 v2 §2.9). On l'écrit explicitement, car Django ne met pas toujours la valeur par défaut dans la base.
+- `last_save_key = NULL` : la clé d'idempotence (identifiant unique d'une sauvegarde, qui empêche de l'appliquer deux fois) ne concerne que les sauvegardes faites par l'application.
 - `draft_updated_by` : l'identifiant de ton compte SUPER_ADMIN **de préproduction**, retrouvé par son rôle (il est unique, L03 §2.4).
 - Un seul planning par rayon et par semaine : relancer ce bloc après un `COMMIT` serait refusé (`UNIQUE`).
 
@@ -933,7 +990,35 @@ JOIN raynox.planning_week pw ON pw.department_id = d.id AND pw.week_start = DATE
 - Les deux créneaux de Zoé se suivent sans se chevaucher. Deux créneaux qui se chevauchent pour la même personne dans le même planning seraient refusés si la contrainte de DM-6 est activée (L11 Q1).
 
 ```sql
--- ===== Bloc 8 : des congés pour Paul =====
+-- ===== Bloc 8 : une note du jour pour le rayon Caisses, et son compteur =====
+INSERT INTO raynox.day_note
+  (id, store_id, department_id, note_date, body, audience, created_by, created_at, updated_at)
+VALUES
+  (gen_random_uuid(),
+   (SELECT id FROM raynox.store),
+   (SELECT id FROM raynox.department WHERE name = 'Caisses (test)'),
+   DATE '2026-11-04',
+   'Livraison exceptionnelle à 7 h (note de test)',
+   'ALL',                      -- visible de toute l'équipe du rayon, une fois publiée
+   (SELECT id FROM raynox.app_user WHERE global_role = 'SUPER_ADMIN'),
+   now(), now());
+
+UPDATE raynox.planning_week
+SET    notes_version = notes_version + 1
+WHERE  week_start = DATE '2026-11-02'
+  AND  department_id = (SELECT id FROM raynox.department WHERE name = 'Caisses (test)');
+-- Doit afficher « UPDATE 1 » : exactement une ligne modifiée.
+```
+
+- `day_note` : la **table de travail** des notes (L03 v2 §2.13). `department_id` renseigné = note **d'un rayon** ; `NULL` = note du magasin entier (réservée au SUPER_ADMIN, non versionnée).
+- `body` : texte brut, 280 caractères au plus (`CHECK`). **Jamais** d'information personnelle ou de santé dans une note (« X est malade ») : c'est le risque résiduel signalé par la stratégie de protection des données (§1.1).
+- `audience` : `'ALL'` (toute l'équipe du rayon) ou `'EDITORS'` (seulement les personnes qui ont l'Édition). La base met `'EDITORS'` par défaut, la valeur la plus prudente. La décision finale t'appartient (L08 q. 18).
+- Le `UPDATE` reproduit ce que fait l'application à **chaque** écriture d'une note de rayon : il augmente `notes_version`. **Si tu l'oublies**, l'application croira qu'il n'y a rien de nouveau à publier, et la note ne serait jamais montrée à l'équipe. C'est exactement le genre de règle que l'API applique pour toi, et que le SQL t'oblige à connaître.
+- `UPDATE … WHERE …` : **toujours** un `WHERE`. Sans lui, la ligne modifierait **tous** les plannings. Le message « UPDATE 1 » confirme qu'une seule ligne a changé.
+- **Ce que tu ne fais pas** : écrire dans `day_note_published`. Cette table reçoit une **copie figée** des notes `'ALL'` du rayon au moment où quelqu'un clique sur « Publier » ; c'est elle que lisent les salariés (L03 v2 §2.13.1). Tant que personne n'a publié la W45, l'équipe ne voit pas la note : c'est voulu (D-009, L11 Q14).
+
+```sql
+-- ===== Bloc 9 : des congés pour Paul =====
 INSERT INTO raynox.absence
   (id, employee_id, kind, start_date, end_date, created_by, created_at, updated_at)
 VALUES
@@ -947,9 +1032,10 @@ VALUES
 
 - `kind` n'accepte que `'ABSENT'` ou `'LEAVE'` (D-012). Il n'existe **aucune** colonne de motif : c'est voulu.
 - `end_date` est **incluse** : Paul est en congé jeudi et vendredi.
+- Une absence n'est **pas** soumise à « Publier » : c'est un fait, visible des personnes autorisées dès son enregistrement (L03 v2 §2.11, L11 Q4).
 
 ```sql
--- ===== Bloc 9 : contrôles AVANT de valider =====
+-- ===== Bloc 10 : contrôles AVANT de valider =====
 SELECT d.name AS rayon, count(e.id) AS salaries
 FROM raynox.department d
 LEFT JOIN raynox.employee e ON e.home_department_id = d.id
@@ -966,7 +1052,12 @@ WHERE pw.week_start = DATE '2026-11-02'
 ORDER BY s.work_date, s.start_time;
 -- Attendu : 5 lignes
 
--- ===== Bloc 10 : décision =====
+SELECT draft_version, notes_version
+FROM raynox.planning_week
+WHERE week_start = DATE '2026-11-02';
+-- Attendu : 1 et 1
+
+-- ===== Bloc 11 : décision =====
 ROLLBACK;   -- 1re exécution : répétition à blanc. Remplacer par COMMIT; pour valider.
 ```
 
@@ -977,8 +1068,9 @@ ROLLBACK;   -- 1re exécution : répétition à blanc. Remplacer par COMMIT; pou
 
 #### 5. Résultat attendu
 
-- Répétition à blanc : les deux contrôles affichent les chiffres attendus, puis plus rien n'existe (relance le premier contrôle seul pour vérifier : 0 ligne).
-- Après `COMMIT` : dans l'application de préproduction, la semaine 2026-W45 des Caisses est en **BROUILLON** (aucune publication), Zoé a une journée coupée, Hugo déclenche l'alerte « Repos 9 h avant mar. 3 », Nina apparaît en renfort entrant, Paul est en congés jeudi et vendredi dans la vue Boucherie.
+- Répétition à blanc : les trois contrôles affichent les chiffres attendus, puis plus rien n'existe (relance le premier contrôle seul pour vérifier : 0 ligne).
+- Après `COMMIT` : dans l'application de préproduction, la semaine 2026-W45 des Caisses est en **BROUILLON** (aucune publication), Zoé a une journée coupée, Hugo déclenche l'alerte « Repos 9 h avant mar. 3 », Nina apparaît en renfort entrant, la note du mercredi est visible **par toi** (éditeur), Paul est en congés jeudi et vendredi dans la vue Boucherie.
+- Pour aller plus loin (exercice facultatif) : clique sur « Publier » pour la W45 des Caisses, puis vérifie en SQL qu'une ligne est apparue dans `planning_publication`, cinq dans `shift_published` et une dans `day_note_published`, sans que tu les aies écrites toi-même.
 - Les heures affichées correspondent exactement à ce que tu as saisi (stockage en heure locale, L03 §3.2).
 
 #### 6. Erreurs courantes
@@ -1010,7 +1102,7 @@ Ces erreurs sont **rassurantes** : c'est la base qui te protège. Grâce à la t
 - **Après `COMMIT`**, au choix :
   1. le plus simple : **désactiver** les rayons et salariés de test dans l'application (pas de suppression, L03 §2.0) ;
   2. si tu avais pris un **instantané Neon** juste avant : restaurer la branche de préproduction depuis cet instantané ;
-  3. suppression en SQL, **enfants d'abord** (créneaux → planning → congés → contrats → salariés → rayons), car aucune clé étrangère ne supprime en cascade (L03 §2.0). Script à écrire et à répéter à blanc avec `ROLLBACK` exactement comme ci-dessus.
+  3. suppression en SQL, **enfants d'abord** (créneaux et note → planning → congés → contrats → salariés → rayons). Si la semaine a été publiée entre-temps, les tables figées la référencent : la suppression sera refusée, et seule la désactivation reste possible (c'est voulu), car aucune clé étrangère ne supprime en cascade (L03 §2.0). Script à écrire et à répéter à blanc avec `ROLLBACK` exactement comme ci-dessus.
 
 ---
 
@@ -1194,32 +1286,40 @@ Il n'y a **pas de retour arrière vers l'ancien secret** : il est compromis par 
 
 ## 5. Calendrier suggéré
 
-**[Hypothèse]** Le plan de développement (L07) n'est pas encore rédigé. Les phases ci-dessous reprennent l'ordre logique de L01 v2 (§17 prototype, §9 environnements, §13 MVP) et L05 §8.3 (alpha 1 puis alpha 2). Ce tableau sera recalé sur L07.
+Calendrier aligné sur les **phases 0 à 5 de `L07-plan-developpement.md` v1**. L07 ne donne volontairement pas de durées en jours ; les durées ci-dessous sont **ton temps de formation**, pas celui des agents.
 
-| Phase supposée | Contenu du développement | Modules à suivre **avant ou pendant** | Ce que tu dois savoir faire à la fin de la phase |
-|---|---|---|---|
-| **Phase 0 — Prototype technique** (L01 v2 §17) | Proxy Netlify, cookies, signature, Render à Francfort, rôle `raynox_app` sur Neon, sauvegarde de bout en bout | **A**, **B**, **H** (MFA sur tous les comptes avant de créer le moindre service) | Comprendre ce que le prototype prouve ; comptes techniques protégés |
-| **Phase 1 — Socle** | Dépôt, Django, modèle utilisateur, migrations initiales, CI, jeu de données fictives | **C**, **D** (séance 1 : se connecter et lire) | Lancer le projet en local, lire la base locale |
-| **Phase 2 — Planning** | Rayons, salariés, contrats, brouillon, règles horaires | **D** (séances 2 et 3 : données de test, migrations, rôles) ; procédure C-04 en préproduction | Créer une semaine fictive en SQL ; relire une migration |
-| **Phase 3 — Publication, absences, administration** | Publication, absences, comptes, droits, MFA, « Voir en tant que… », break-glass | **E** ; procédures D-01 à D-09 testées en préproduction | Gérer les comptes de l'alpha ; break-glass répété |
-| **Phase 4 — Préproduction complète et mise en ligne de l'alpha 1** (données inventées, D-021) | Sauvegardes, migrations par job, déploiements de production | **F**, **G**, **I** ; fin de **H** ; procédures E-03 (exercice à blanc) et G-03 | Voir la liste « avant la première mise en ligne » ci-dessous |
-| **Phase 5 — Alpha 2** (vraies données minimisées, si les conditions de L05 §8.3 sont remplies) | Aucun nouveau développement majeur | Révision de **H** et **G** ; procédure E-09 (violation de données) ; revue des comptes D-08 | Deux tests de restauration consignés ; registre et mention d'information prêts (hors périmètre de ce plan) |
+| Phase de L07 | Contenu du développement (résumé de L07) | Modules et procédures **avant ou pendant** | Ton temps de formation | Ce que tu sais faire à la fin de la phase |
+|---|---|---|---|---|
+| **Avant la phase 0** | — | **A**, **B** ; **H** partie MFA ; procédure **E-00** (créer toi-même GitHub privé, Netlify, Render, Neon, sans carte, avec MFA : L07 te le confie) | 8 à 10 h | Dessiner l'architecture ; faire une PR ; quatre comptes techniques protégés par MFA, aucune carte bancaire |
+| **Phase 0 — Prototype technique** | Proxy Netlify signé, cookie de session (RB-17), Render et Neon à Francfort, rôles PostgreSQL, comportement du SQL Editor de Neon | Relecture de ce que prouve le prototype ; A-04 (veille du serveur) | 1 h | Dire, en une phrase par point, ce que le prototype a prouvé ou non, et pourquoi un échec de RB-17 arrête tout |
+| **Phase 1 — Socle sécurisé** | Dépôt et outils, Django et `app_user` (avec `must_change_password`), allauth et MFA du SUPER_ADMIN, **19 tables** (L03 v2), `authorize()`, jeu de données fictives, sauvegarde nocturne chiffrée, environnements | **C** (PostgreSQL natif si Q15 de L11 est validée) ; **D** séance 1 et migrations (C-01, C-02, C-06, C-07) ; **E1** (D-06, D-07) ; **G** (G-01 à G-03, G-06) ; **F** première partie (B-06) ; **H** suite (E-02, E-03 rédigée, E-04, E-05) | 14 à 18 h | Lancer le projet en local ; consulter la base en lecture seule ; activer ton MFA et ranger tes codes ; **déchiffrer et restaurer toi-même une sauvegarde** (critère de validation de la phase 1 dans L07) |
+| **Phase 2 — Règles métier et API** | Règles horaires Python, cas de test JSON, endpoints de lecture et d'écriture, tests d'autorisation | **D** séance 2 : **procédure C-04** (§3.2, données de test en SQL) ; C-03 ; B-05 ; B-09 | 4 à 6 h | Créer une semaine fictive en SQL en préproduction ; vérifier un résultat par une requête de contrôle |
+| **Phase 3 — Grille de la semaine** | Écran principal, règles TypeScript, Sauvegarder / Publier, conflit 409, annuler / rétablir | **F** : répétition du retour arrière en préproduction (B-08) ; exercice facultatif « Publier » de C-04 | 2 à 3 h | Revenir en arrière sur Render et Netlify ; expliquer pourquoi la base ne revient pas en arrière |
+| **Phase 4 — Absences, administration, téléphone** | Absences et congés, écrans d'administration (comptes de test avec phrase de passe, droits par rayon, rayons, paramètres, jours fériés, notes), vue téléphone | **E2** (D-01 à D-05) ; C-05 (données par l'application) ; **I** | 3 à 4 h | Créer les comptes de l'alpha, donner Lecture / Édition, désactiver, réinitialiser ; lire la consommation des quatre services |
+| **Phase 5 — Recette et mise en ligne de l'alpha** | Checklist de sécurité L05 §9, recette QA, accord explicite du propriétaire | **F** en production (B-07) ; **G** test sur la sauvegarde de production + restauration complète à blanc ; **H** fin : exercice de fuite à blanc (E-03), E-06 à E-08, E-10 ; répétition du break-glass (D-07) | 4 à 6 h | Les cinq gestes de L07 ci-dessous, plus la liste complète |
+| **Après l'alpha** | Fonctions différées (« Voir en tant que… », duplication, vue mensuelle…) ; avant de vraies données : conditions de L11 §D | D-09 (« Voir en tant que… ») quand il existera ; **E-09** (violation de données) **avant** toute donnée réelle ; D-08 (revue des comptes) | 1 à 2 h | Réagir dans les 72 h à une violation de données ; revue trimestrielle des comptes |
 
-### Avant la première mise en ligne de l'alpha (fin de phase 4)
+### Avant la première mise en ligne de l'alpha (phase 5)
 
-Cases à cocher par toi, **chacune réussie seule au moins une fois** :
+**Les cinq gestes exigés par L07 (phase 5, critère obligatoire)**, chacun réussi seul au moins une fois :
+
+- [ ] **MFA sur tous les comptes** : GitHub, Netlify, Render, Neon, messagerie de récupération, gestionnaire de mots de passe, et ton compte SUPER_ADMIN (RB-05) ; codes de secours (application **et** GitHub) imprimés et rangés.
+- [ ] **Consultation de la production en lecture seule** : uniquement avec `raynox_readonly` et les vues `diag.*`.
+- [ ] **Restauration testée** : au moins un test complet réussi et consigné (RB-07), dont un sur une sauvegarde de production ; deux copies de la clé privée `age` à deux endroits.
+- [ ] **Retour arrière** : fait sur Render et Netlify en préproduction ; je connais l'ordre de mise en production.
+- [ ] **Exercice de fuite de secret à blanc** : procédure §3.3 déroulée en moins de 30 minutes.
+
+**Recommandé en plus par l'Agent 7** :
 
 - [ ] **A** : je redessine l'architecture et je sais où vit chaque secret.
 - [ ] **B** : je fais une PR complète et je sais quoi faire si un secret part dans Git.
 - [ ] **C** : je lance et arrête le projet en local, je lis une erreur.
-- [ ] **D** : je consulte la production **uniquement** en `raynox_readonly` ; je crée des données de test en préproduction.
-- [ ] **E** : MFA de mon compte actif ; codes de secours (application **et** GitHub) imprimés et rangés ; break-glass répété en préproduction.
-- [ ] **F** : j'ai fait un retour arrière Render et Netlify en préproduction ; je connais l'ordre de mise en production.
-- [ ] **G** : au moins **un test de restauration complet réussi et consigné** (condition RB-07) ; deux copies de la clé privée `age` à deux endroits.
-- [ ] **H** : MFA sur GitHub, Netlify, Render, Neon, messagerie de récupération et gestionnaire (RB-05) ; exercice de fuite à blanc fait ; **aucune carte bancaire** enregistrée.
+- [ ] **D** : je crée des données de test en préproduction (C-04).
+- [ ] **E** : break-glass répété en préproduction ; comptes de l'alpha créés avec des identifiants neutres (L11 S7).
+- [ ] **H** : **aucune carte bancaire** enregistrée nulle part.
 - [ ] **I** : je sais lire la consommation des quatre services.
 
-Si une case n'est pas cochée, l'Agent 7 recommande de **reporter** la mise en ligne : chacune correspond à un risque bloquant ou à une routine dont dépend la levée d'un risque bloquant (L05 §8.2).
+Si l'un des cinq gestes de L07 manque, la mise en ligne ne peut pas être validée. Si une case recommandée manque, l'Agent 7 conseille de **reporter** : chacune correspond à un risque bloquant ou à une routine dont dépend la levée d'un risque bloquant (L05 §8.2).
 
 ---
 
@@ -1247,12 +1347,14 @@ Pages consultées par l'Agent 7 le **2026-10-23** (les autres faits marqués [V�
 
 | # | Sujet | Pour qui | Proposition de l'Agent 7 |
 |---|---|---|---|
-| Q-L10-1 | **DT-6** : PostgreSQL local natif ou Docker Desktop | Propriétaire | **Natif** (installateur EDB), même version majeure que Neon |
-| Q-L10-2 | Rôle utilisé par le SQL Editor de Neon et comportement de `BEGIN`/`COMMIT` dans une exécution | Architecte / BDD (prototype, L01 v2 §17) | Ajouter ces deux points au prototype ; adapter la fiche §3.2 |
+| Q-L10-1 | **DT-6** : PostgreSQL local natif ou Docker Desktop (= **Q15 de L11**) | Propriétaire | **Natif** (installateur EDB), même version majeure que Neon. Recommandation reprise par L07 phase 1, **non décidée** tant que Q15 n'a pas de réponse |
+| Q-L10-2 | Rôle utilisé par le SQL Editor de Neon et comportement de `BEGIN`/`COMMIT` dans une exécution | Architecte / BDD | **Intégré au prototype** (L07 phase 0) ; adapter la fiche §3.2 au résultat |
 | Q-L10-3 | Le propriétaire a-t-il besoin d'un accès en **écriture** à la préproduction hors console (par exemple `raynox_app` de préproduction dans son `.env`) pour la méthode SQL ? | BDD + Cyber | Préférer la console de **préproduction** ; ne jamais détenir localement un identifiant d'écriture de **production** |
 | Q-L10-4 | Nom de la commande Django de chargement des données fictives, et format du jeu de données (D-021, méthode 3) | BDD + Backend | Une commande unique, idempotente, qui refuse de tourner si `deployment_marker = 'production'` |
 | Q-L10-5 | Dépôt cloné dans un dossier OneDrive | Propriétaire | Cloner hors OneDrive (par exemple `D:\RaynoxPlanning`, déjà le cas) ; clés `age` et copies déchiffrées hors OneDrive |
 | Q-L10-6 | Vue `diag.v_employees` avec les noms (L03 §5.4) | Cyber | Utile pour diagnostiquer, mais pas indispensable à la formation : la consultation des noms se fait dans l'application |
-| Q-L10-7 | Calendrier | Orchestrateur | Recaler le §5 dès que L07 est publié |
+| Q-L10-7 | Calendrier | Orchestrateur | **Fait en v2** (§5 aligné sur L07 v1) |
+| Q-L10-8 | Report de « Voir en tant que… » après l'alpha (L07), qui modifie le cahier des charges §3.6 | Orchestrateur, puis propriétaire | L'inscrire dans L11 ; L10 traite la fonction comme « après l'alpha » |
+| Q-L10-9 | Phase de la commande de création du premier SUPER_ADMIN et de la commande break-glass (L05 §4.9, §4.10), absentes de L07 | Orchestrateur, Backend | Phase 1 (création des deux commandes), répétition en phase 5. L10 les place ainsi |
 
 Aucun désaccord de fond avec les livrables relus. Point d'attention signalé : L01 v2 §6 indique qu'un retour arrière Render se fait « en un clic » ; la page Render Free précise qu'il est **limité aux deux déploiements précédents** sur l'offre gratuite [Vérifié le 2026-10-23]. Cela renforce l'intérêt de regrouper les mises en production et de garder une version stable connue.

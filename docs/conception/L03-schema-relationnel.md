@@ -4,7 +4,7 @@
 |---|---|
 | Responsable | Agent 4 — Ingénieur base de données |
 | Relecteurs | Backend (Agent 3), Cybersécurité (Agent 5), QA (Agent 6) |
-| Version | **2** (étape 3), 2026-10-23. Voir l'historique ci-dessous. |
+| Version | **3** (étape 4, revue croisée), 2026-10-23. Voir l'historique ci-dessous. |
 | Statut | Proposition, à valider. Aucune migration écrite. Les extraits SQL sont **illustratifs** : les vraies migrations seront produites plus tard par l'outil retenu, puis relues. |
 | Pile | **Django 5.2 LTS** (ORM et migrations) + **django-allauth** (authentification, MFA) : décision **D-016**. **PostgreSQL chez Neon Free (Francfort)** : décision **D-017**. Pas d'e-mail : décision **D-019**. Si la pile changeait, le schéma resterait valable ; seuls changeraient les §2.5, §5 et l'annexe B. |
 | Décisions appliquées | D-008 (0 €), D-009 (brouillon et publié séparés), D-010 / D-011 (renfort par créneau, rattachement daté), D-012 (aucun motif médical), D-013 (alpha d'environ 3 utilisateurs), D-014 (un planning par rayon et par semaine ISO), D-015 (droits par personne et par rayon : Aucun / Lecture / Édition) |
@@ -17,6 +17,7 @@ Légende : **[Vérifié]** (source consultée, avec lien et date) · **[Non vér
 |---|---|---|---|
 | 1 | 2026-10-22 | Agent 4 (BDD) | Première version (étape 2a) : 17 tables, heure murale, modèle brouillon + instantanés publiés, rôles PostgreSQL. |
 | **2** | 2026-10-23 | Agent 4 (BDD) | Traitement des écarts relevés par le Backend (`contrats-api.md` §7.1, `rapports/etape2b-backend.md` §7). La décision et sa justification pour chaque point sont au **§11**. **Acceptés** : table `api_idempotency` (§2.17 bis), ce qui contredit le §9 de la v1 ; colonne `app_user.must_change_password` (§2.4) ; index des sessions par utilisateur via `allauth.usersessions` (§2.5) ; publication dans une requête distincte de la sauvegarde (§6.2 réécrit) ; colonnes `business_setting.break_rule` et `contract_tolerance_minutes` (§2.14). **Accepté sous une autre forme** : le versionnement des notes passe par une table `day_note_published` et un compteur `planning_week.notes_version` (§2.13, §2.9, §2.10.3), au lieu de la colonne `notes_snapshot jsonb`. **Nouveau** : §12, points à signaler à la Cybersécurité et au Backend. Le document tient compte des décisions D-016 à D-021 (Django et Neon validés, pas d'e-mail). Le schéma passe de 17 à **19 tables**. |
+| **3** | 2026-10-23 | Agent 4 (BDD) | Corrections issues de la revue croisée de l'étape 4 (`revues/bdd.md`). (1) `shift_draft.department_id`, imposé par une FK composée à trois colonnes : le refus des chevauchements dans un même rayon couvre aussi le passage d'une semaine à l'autre (§2.10.2). (2) Colonne `day_note.audience` **retirée**, ce qui tranche l'écart de valeur par défaut relevé par QA (§2.13). (3) Notes du magasin versionnées comme celles des rayons (L11 Q14) ; `day_note_published.department_id`. (4) Règle `db_default` pour les défauts (§2.0). (5) `CHECK` sur les couleurs réservées, sur la durée des absences (366 jours) et unicité du `username` sans tenir compte des majuscules. (6) Vue `diag.v_planning_status` avec `notes_version`. (7) Anonymisation : la table `api_idempotency` est vidée. (8) Sauvegarde : comptages dans le même instantané et seuils de taille (§8). Toujours **19 tables**. |
 
 ---
 
@@ -165,6 +166,7 @@ erDiagram
   SHIFT_DRAFT {
     uuid id PK
     uuid planning_week_id FK
+    uuid department_id "v3, imposé par la FK composée"
     uuid employee_id FK
     date work_date
     time start_time
@@ -251,6 +253,7 @@ Deux tables techniques n'ont aucun lien et ne figurent pas dans le diagramme : *
 5. **`ON DELETE` : jamais `CASCADE` sur les données métier.** Règle unique, facile à retenir : **toute clé étrangère refuse la suppression de la ligne pointée** (`RESTRICT` / `NO ACTION`). On **désactive** (`is_active = false`) au lieu de supprimer. Les rares suppressions physiques (purge, §7) sont faites par des scripts relus, dans le bon ordre (les enfants d'abord), avec le rôle `raynox_owner`. Cela répond directement au scénario T-22 « suppression d'un rayon qui supprime en cascade tous ses plannings ».
    - [Vérifié] Django n'écrit pas de règle `ON DELETE` dans la base : son `on_delete` est **émulé en Python**, et la base garde le comportement par défaut, qui refuse (« `on_delete` doesn't create an SQL constraint in the database »), https://docs.djangoproject.com/en/5.2/ref/models/fields/ (consulté le 2026-10-22). **[Recommandation]** utiliser partout `on_delete=models.PROTECT` côté Django : le code Python et la base disent alors la même chose. `CASCADE` est interdit en revue de code.
 6. **Un seul fuseau horaire par magasin** (`store.time_zone`), aucun fuseau par ligne.
+7. **(v3) Valeurs par défaut écrites dans la base.** Le `default=` de Django est appliqué **en Python** : la colonne n'a alors **aucun** `DEFAULT` en base, et un `INSERT` écrit à la main (procédure SQL de L10, données de test, scripts) échoue sur `NOT NULL`. **[Recommandation]** Pour toute colonne `NOT NULL` qui a un défaut dans ce document, déclarer **`db_default=`**. Ce paramètre « sera utilisé pour les lignes insérées en dehors de l'ORM ou lors de l'ajout d'un champ dans une migration » [Vérifié : https://docs.djangoproject.com/en/5.2/ref/models/fields/, consulté le 2026-10-23]. Exemples : `db_default=Now()` pour `created_at`, `db_default=0` pour `draft_version` et `notes_version`, `db_default=RandomUUID()` (PostgreSQL) pour les `id`. Les colonnes `DEFAULT` de ce document correspondent alors exactement au SQL produit.
 
 ### 2.1 `store` — magasin
 
@@ -272,7 +275,7 @@ Deux tables techniques n'ont aucun lien et ne figurent pas dans le diagramme : *
 | `id` | `uuid` | non | `gen_random_uuid()` | PK |
 | `store_id` | `uuid` | non | | FK → `store`, refus de suppression |
 | `name` | `text` | non | | 1 à 60 caractères |
-| `palette_color` | `text` | non | | **Identifiant de palette** (`teal`, `plum`…), jamais un code couleur libre (L08 §7). `CHECK (palette_color ~ '^[a-z][a-z0-9-]{1,30}$')` : seulement des minuscules, des chiffres et des tirets. |
+| `palette_color` | `text` | non | | **Identifiant de palette** (`teal`, `plum`…), jamais un code couleur libre (L08 §7). `CHECK (palette_color ~ '^[a-z][a-z0-9-]{1,30}$')` : seulement des minuscules, des chiffres et des tirets. (v3) Et `CHECK (palette_color NOT IN ('amber','orange','red'))` : les teintes réservées aux alertes et aux erreurs (L08 §7) sont refusées même par une insertion SQL directe. |
 | `sort_order` | `smallint` | non | `0` | Ordre d'affichage |
 | `is_active` | `boolean` | non | `true` | On désactive un rayon, on ne le supprime pas |
 | `created_at`, `updated_at` | `timestamptz` | non | `now()` | |
@@ -313,7 +316,7 @@ Contraintes et index :
 | Colonne | Type | Null | Défaut | Origine | Commentaire |
 |---|---|---|---|---|---|
 | `id` | `uuid` | non | | nous | PK |
-| `username` | `text` | non | | Django | Identifiant de connexion, `UNIQUE` |
+| `username` | `text` | non | | Django | Identifiant de connexion, `UNIQUE`. (v3) [Recommandation] Unicité **sans tenir compte des majuscules** : `UniqueConstraint(Lower("username"), name="username_ci_unique")`, pour que `Testeur1` et `testeur1` ne puissent pas coexister. |
 | `password` | `text` | non | | **Django** | **Empreinte** Argon2id, jamais le mot de passe (exigence n° 1). Gérée exclusivement par Django. |
 | `last_login` | `timestamptz` | oui | | Django | |
 | `employee_id` | `uuid` | **oui** | | nous | FK → `employee`, **`UNIQUE`**. `NULL` signifie que la personne n'est pas salariée planifiée (le propriétaire, par exemple). Un salarié a au plus un compte. |
@@ -466,7 +469,7 @@ Contraintes :
 - `UNIQUE (department_id, week_start)` : **un seul planning par rayon et par semaine**.
 - `CHECK (EXTRACT(ISODOW FROM week_start) = 1)` : `week_start` est forcément un lundi (`ISODOW` vaut 1 pour lundi et 7 pour dimanche).
 - `CHECK (draft_version >= 0)`.
-- `UNIQUE (id, week_start)` : nécessaire pour la clé étrangère composée des créneaux (§2.10).
+- `UNIQUE (id, department_id, week_start)` : nécessaire pour la clé étrangère composée des créneaux (§2.10). (v3 : ajout de `department_id`.)
 
 **Pas de colonne « état ».** L'état affiché (L08 §5.1) se **déduit** de la dernière publication, ce qui évite deux informations contradictoires :
 
@@ -504,8 +507,9 @@ La ligne `planning_week` est créée **à la première sauvegarde** (`INSERT …
 | Colonne | Type | Null | Défaut | Commentaire |
 |---|---|---|---|---|
 | `id` | `uuid` | non | `gen_random_uuid()` | PK. Stable d'une sauvegarde à l'autre (le client garde un identifiant temporaire pour un créneau créé, remplacé par l'UUID dans la réponse, L08 §15.3). |
-| `planning_week_id` | `uuid` | non | | FK → `planning_week`. **Le rayon du créneau est celui du planning** (§4) : pas de colonne `department_id` séparée, donc pas d'incohérence possible. |
-| `week_start` | `date` | non | | Copie du lundi du planning, contrôlée par la FK composée ci-dessous |
+| `planning_week_id` | `uuid` | non | | FK → `planning_week`. **Le rayon du créneau est celui du planning** (§4). |
+| `department_id` | `uuid` | non | | **v3.** Copie du rayon du planning, **imposée** par la FK composée ci-dessous : elle ne peut pas différer de `planning_week.department_id`. Elle sert à refuser un chevauchement **dans un même rayon d'une semaine à l'autre** (créneau du dimanche 22:00 → lundi 06:00). |
+| `week_start` | `date` | non | | Copie du lundi du planning, imposée par la même FK composée |
 | `employee_id` | `uuid` | non | | FK → `employee` |
 | `work_date` | `date` | non | | **Jour de début** du créneau (heure locale) |
 | `start_time` | `time` | non | | Heure locale de début, `HH:MM` |
@@ -523,16 +527,18 @@ Contraintes :
   ```
   Un créneau dure plus de 0 minute et moins de 24 h, et `ends_next_day` est cohérent avec les heures : 22:00 → 06:00 exige `ends_next_day = true`.
 - **Minutes entières** : `CHECK (EXTRACT(SECOND FROM start_time) = 0 AND EXTRACT(SECOND FROM end_time) = 0)`.
-- **Le créneau est dans la semaine du planning** : clé étrangère **composée** `(planning_week_id, week_start) → planning_week(id, week_start)` et `CHECK (work_date BETWEEN week_start AND week_start + 6)`. La base garantit ainsi qu'un créneau du planning de la semaine 44 tombe bien entre le lundi 26 octobre et le dimanche 1er novembre 2026. [Recommandation] Django ne sait pas déclarer une FK composée : elle sera ajoutée par `RunSQL` (annexe B). Repli si Backend le refuse : contrôle dans l'API, plus un test.
-- **Chevauchement dans un même planning** (DM-6, **ouvert**) :
+- **Le créneau est dans la semaine et dans le rayon du planning** : clé étrangère **composée** `(planning_week_id, department_id, week_start) → planning_week(id, department_id, week_start)` (v3 ; en v2 : sans `department_id`) et `CHECK (work_date BETWEEN week_start AND week_start + 6)`. La base garantit ainsi qu'un créneau du planning de la semaine 44 tombe bien entre le lundi 26 octobre et le dimanche 1er novembre 2026. [Recommandation] Django ne sait pas déclarer une FK composée : elle sera ajoutée par `RunSQL` (annexe B). Repli si Backend le refuse : contrôle dans l'API, plus un test.
+- **Chevauchement dans un même rayon** (DM-6 ; L11 v2 Q1 recommande le refus) :
   ```sql
   ALTER TABLE raynox.shift_draft
-    ADD CONSTRAINT draft_no_overlap_same_planning
+    ADD CONSTRAINT draft_no_overlap_same_department
     EXCLUDE USING gist (
-      planning_week_id WITH =,
+      department_id    WITH =,     -- v3 : rayon, et non plus planning (semaine)
       employee_id      WITH =,
       local_range      WITH &&
     ) DEFERRABLE INITIALLY DEFERRED;
+  -- v3 : avec planning_week_id (v2), un créneau du dimanche 22:00 → lundi 06:00 de la semaine 44
+  -- et un créneau du lundi 05:00 de la semaine 45, dans le MÊME rayon, n'étaient pas comparés.
   -- DEFERRABLE INITIALLY DEFERRED : la règle est vérifiée au COMMIT et non ligne par ligne.
   -- Un lot qui échange deux créneaux ne bute pas sur un état intermédiaire.
   ```
@@ -603,7 +609,7 @@ WHERE p.publication_number = (
 | `employee_id` | `uuid` | non | | FK → `employee` |
 | `kind` | `text` | non | | `CHECK (kind IN ('ABSENT','LEAVE'))` : « Absent » ou « Congés » |
 | `start_date` | `date` | non | | |
-| `end_date` | `date` | non | | Inclus. `CHECK (end_date >= start_date)` |
+| `end_date` | `date` | non | | Inclus. `CHECK (end_date >= start_date)`. (v3) `CHECK (end_date - start_date < 366)` : 366 jours au plus, la même borne que l'API (`contrats-api.md` §3.7). Elle protège aussi contre une faute de frappe sur l'année (2062 au lieu de 2026) faite en SQL. |
 | `created_by` | `uuid` | non | | FK → `app_user` |
 | `created_at`, `updated_at` | `timestamptz` | non | `now()` | |
 
@@ -635,7 +641,7 @@ Liste nationale saisie (ou importée par un script relu) par le SUPER_ADMIN ; mo
 | `department_id` | `uuid` | oui | | FK → `department` ; `NULL` = tout le magasin |
 | `note_date` | `date` | non | | |
 | `body` | `text` | non | | **Texte brut**, `CHECK (char_length(body) BETWEEN 1 AND 280)` (L08 §10). Aucun HTML interprété à l'affichage (T-11, responsabilité Frontend). |
-| `audience` | `text` | non | `'EDITORS'` | `CHECK (audience IN ('EDITORS','ALL'))` : visible des personnes qui ont l'édition, ou de toutes les personnes qui ont accès au rayon. [Décision à prendre par le propriétaire] (L08 question 18). |
+| ~~`audience`~~ | — | — | — | **Retirée en v3** (voir ci-dessous « Décision sur `audience` »). |
 | `created_by` | `uuid` | non | | FK → `app_user` |
 | `created_at`, `updated_at` | `timestamptz` | non | `now()` | |
 
@@ -646,11 +652,18 @@ Index `(store_id, note_date)`. Le contenu des notes n'est **jamais** copié dans
 | Note | Qui l'écrit | Versionnée ? | Ce que voient les lecteurs |
 |---|---|---|---|
 | **Note d'un rayon** (`department_id` renseigné) | Édition sur le rayon | **Oui.** Toute écriture augmente `planning_week.notes_version` de la semaine qui contient `note_date` (ligne `planning_week` créée au besoin, comme à la première sauvegarde). | Les notes figées dans `day_note_published` lors de la **dernière publication** de ce rayon et de cette semaine |
-| **Note du magasin** (`department_id IS NULL`) | SUPER_ADMIN seul | **Non** [Recommandation] : elle ne dépend d'aucun planning de rayon, et la copier dans chaque publication ferait apparaître la même note à des moments différents selon les rayons | `day_note` directement (si `audience = 'ALL'`). [Décision à prendre par le propriétaire] |
+| **Note du magasin** (`department_id IS NULL`) | SUPER_ADMIN seul | **Oui (v3)**, pour suivre la recommandation L11 v2 Q14 (« visibles au prochain Publier, comme les horaires »). Toute écriture augmente `notes_version` de **toutes** les lignes `planning_week` existantes de la semaine (tous rayons). | Dans chaque rayon, la note telle qu'elle était à la dernière publication **de ce rayon**. Deux rayons peuvent donc montrer la note à des moments différents : c'est la conséquence logique de D-014. (En v2, elle était non versionnée.) |
 
 - `day_note` reste la **table de travail**, éditée librement. Les éditeurs la lisent directement.
-- Écrire une note de rayon verrouille la ligne `planning_week` le temps de la transaction (`UPDATE … SET notes_version = notes_version + 1`) : deux notes enregistrées en même temps ne se perdent pas. Il n'y a pas de vérification de version **des créneaux** : ajouter une note ne gêne pas un autre éditeur occupé sur la grille.
-- **Valeur par défaut d'`audience`** : la base garde `'EDITORS'`, la valeur la plus restrictive (refus par défaut). L'API envoie toujours une valeur explicite. En attendant la décision L08 q. 18, `contrats-api.md` §3.8b envoie `'ALL'`.
+- Écrire une note de rayon verrouille la ligne `planning_week` le temps de la transaction (`UPDATE … SET notes_version = notes_version + 1`) : deux notes enregistrées en même temps ne se perdent pas. Il n'y a pas de vérification de version **des créneaux** : ajouter une note ne gêne pas un autre éditeur occupé sur la grille. Pour une note du magasin, les lignes `planning_week` de la semaine sont verrouillées **dans l'ordre de leurs identifiants** (même règle anti-interblocage que le transfert, §6.1). Un rayon qui n'a pas encore de ligne pour cette semaine la copiera à sa première publication.
+
+**Décision sur `audience` (v3, demandée par QA, L09 DQ-6).** La base proposait `'EDITORS'` par défaut, alors que `contrats-api.md` §3.8b prévoyait `'ALL'`, sans même un champ `audience` dans le corps de `POST …/notes`. Résultat : une note créée par l'API aurait pris le défaut de la base, et aucun lecteur ne l'aurait jamais vue. **Je tranche en retirant la colonne du MVP.** Raisons :
+1. L04 (N-02) a déjà décidé que les personnes qui ont Lecture voient les notes de la version publiée. Une note « réservée aux éditeurs » n'a donc pas de règle d'autorisation dans L04.
+2. Aucun écran ni aucun contrat ne permet de choisir la valeur.
+3. La règle « ne pas créer de colonne tant que la décision est ouverte » s'applique (L08 q. 18).
+4. Une colonne absente ne peut pas avoir deux valeurs par défaut contradictoires.
+
+Le jour où une note réservée aux éditeurs sera voulue, on ajoutera `audience` avec `db_default='ALL'` pour les notes existantes (§9).
 
 #### 2.13.1 `day_note_published` — notes figées à la publication (v2)
 
@@ -661,10 +674,11 @@ Index `(store_id, note_date)`. Le contenu des notes n'est **jamais** copié dans
 | `id` | `uuid` | non | `gen_random_uuid()` | PK |
 | `publication_id` | `uuid` | non | | FK → `planning_publication` |
 | `source_note_id` | `uuid` | non | | Identifiant de la note d'origine, **sans FK** (la note peut être supprimée ensuite) |
+| `department_id` | `uuid` | oui | | **v3.** Copie de `day_note.department_id` : renseigné = note du rayon, `NULL` = note du magasin. Sans FK : c'est une copie figée. |
 | `note_date` | `date` | non | | |
 | `body` | `text` | non | | Même `CHECK (char_length(body) BETWEEN 1 AND 280)` que `day_note` |
 
-- On ne copie que les notes `audience = 'ALL'`, car les notes réservées aux éditeurs n'ont jamais à être lues dans la version publiée. Si la décision L08 q. 18 supprime `audience`, on copie tout.
+- (v3) On copie **toutes** les notes de la semaine du rayon **et** du magasin (la colonne `audience` a été retirée).
 - Index `(publication_id)`. `UNIQUE (publication_id, source_note_id)`.
 - `raynox_app` : `SELECT, INSERT` seulement. La purge (12 mois, §7.1) est faite par `raynox_owner`.
 
@@ -879,7 +893,7 @@ local_range tsrange GENERATED ALWAYS AS (
 
 **Un créneau appartient au planning du rayon où il est effectué**, renfort compris. Le renfort de Yasmine (Caisses) au rayon Fruits et légumes, jeudi 07:00–10:00, est une ligne de `shift_draft` dans le planning **F&L / W44**. Il est publié quand F&L publie, et il est modifiable par ceux qui ont `EDIT` sur F&L. Conformément à l'hypothèse de D-015, une personne qui a `EDIT` sur F&L peut y placer un salarié de n'importe quel rayon.
 
-Conséquence : **un créneau n'a pas de colonne « rayon »**. Son rayon est `planning_week.department_id`, ce qui rend impossible tout désaccord entre les deux.
+Conséquence : **le rayon d'un créneau est celui de son planning**, `planning_week.department_id`. (v3) `shift_draft.department_id` en est une copie **imposée par une clé étrangère composée** (§2.10.2) : la base refuse toute valeur différente, donc aucun désaccord n'est possible. L'API ne l'accepte jamais du client et la recopie depuis le planning (`contrats-api.md` §3.4.1 : « le rayon vient toujours de la base »).
 
 ### 4.2 Qui retrouve le créneau, et comment
 
@@ -1020,9 +1034,9 @@ Le propriétaire consulte la base au quotidien **avec ce rôle**, jamais avec `r
 
 ```sql
 CREATE VIEW diag.v_planning_status AS
-SELECT d.name AS department, pw.week_start, pw.draft_version, pw.draft_updated_at,
+SELECT d.name AS department, pw.week_start, pw.draft_version, pw.notes_version, pw.draft_updated_at,
        p.publication_number AS last_publication, p.published_at,
-       p.source_draft_version, p.shift_count, p.total_worked_minutes
+       p.source_draft_version, p.source_notes_version, p.shift_count, p.total_worked_minutes
 FROM raynox.planning_week pw
 JOIN raynox.department d ON d.id = pw.department_id
 LEFT JOIN LATERAL (
@@ -1145,10 +1159,10 @@ SELECT :publication_id, d.id, d.employee_id, d.work_date,
        d.start_time, d.end_time, d.ends_next_day, :worked_minutes_calculees_par_python
 FROM raynox.shift_draft d WHERE d.planning_week_id = :id;
 
-INSERT INTO raynox.day_note_published (publication_id, source_note_id, note_date, body)   -- v2
-SELECT :publication_id, n.id, n.note_date, n.body
+INSERT INTO raynox.day_note_published (publication_id, source_note_id, department_id, note_date, body)
+SELECT :publication_id, n.id, n.department_id, n.note_date, n.body
 FROM raynox.day_note n
-WHERE n.department_id = :rayon AND n.audience = 'ALL'
+WHERE (n.department_id = :rayon OR n.department_id IS NULL)   -- v3 : notes du rayon + du magasin
   AND n.note_date BETWEEN :lundi AND :lundi + 6;
 
 INSERT INTO raynox.audit_event (actor_user_id, event_type, target_type, target_id, outcome, details)
@@ -1179,8 +1193,8 @@ RETURNING id;                                         -- 0 ligne → 409
 -- qui supprime d'abord les créneaux du brouillon cible.
 
 INSERT INTO raynox.shift_draft
-  (planning_week_id, week_start, employee_id, work_date, start_time, end_time, ends_next_day)
-SELECT :cible_id, :C, d.employee_id,
+  (planning_week_id, department_id, week_start, employee_id, work_date, start_time, end_time, ends_next_day)
+SELECT :cible_id, :R, :C, d.employee_id,
        d.work_date + (:C - :S),                       -- même jour de la semaine, 7 × n jours plus tard
        d.start_time, d.end_time, d.ends_next_day       -- mêmes heures murales, même si l'heure change
 FROM raynox.shift_draft d
@@ -1240,6 +1254,9 @@ DELETE FROM raynox.employment_contract WHERE employee_id = :e;     -- si la dur�
 -- Compte : rompre le lien puis neutraliser (identifiant aléatoire, mot de passe inutilisable,
 -- suppression de ses e-mails et facteurs MFA dans les tables allauth, via le code Django).
 UPDATE raynox.app_user SET employee_id = NULL, is_active = false WHERE employee_id = :e;
+-- v3 : les réponses mémorisées peuvent citer ce salarié ; on ne sait pas les cibler (jsonb),
+-- donc on vide la table entière : elle ne sert qu'aux réessais des dernières 24 h (§2.17 bis).
+DELETE FROM raynox.api_idempotency;
 INSERT INTO raynox.audit_event (event_type, target_type, target_id, outcome)
 VALUES ('EMPLOYEE.ANONYMIZE', 'employee', :e, 'SUCCESS');
 COMMIT;
@@ -1256,6 +1273,8 @@ COMMIT;
 La stratégie complète sera rédigée avec Cyber (`strategie-protection-donnees.md`). Le montage GitHub Actions est décrit dans L02 §5. Côté base :
 
 1. **`pg_dump -Fc`** (format « custom », compressé, restaurable table par table) avec `raynox_backup`, en TLS. La sauvegarde contient **tout**, y compris les empreintes de mots de passe et les secrets MFA : **chiffrement obligatoire**.
+   - **(v3, réponse à L09 BK-02) Comptages dans le même instantané que la sauvegarde.** Une première connexion ouvre `BEGIN ISOLATION LEVEL REPEATABLE READ;`, puis `SELECT pg_export_snapshot();`, compte les lignes de chaque table, **et reste ouverte** pendant que `pg_dump --snapshot=<identifiant>` s'exécute. Les comptages et la sauvegarde voient alors exactement les mêmes données, même si l'API écrit pendant ce temps. Les deux opérations doivent passer par la connexion **directe**, pas par un pooler [Hypothèse : à tester au prototype sur Neon].
+   - **(v3, réponse à L09 BK-08) Seuils de taille.** Minimum = taille d'une sauvegarde de la base **vide après migrations** (mesurée une fois, notée dans le script) ; échec si la sauvegarde pèse moins de 50 % de la précédente **et** si les comptages ont aussi baissé. Une purge mensuelle légitime fait baisser la taille, mais pas de moitié à l'échelle de l'alpha [Hypothèse].
 2. **Les rôles ne sont pas dans la sauvegarde** (§5.5). La restauration commence par le script d'amorçage (§5.2), puis lance `pg_restore --no-owner --role=raynox_owner`, puis rejoue les `GRANT`.
 3. **Même version majeure de PostgreSQL** partout : local, préproduction, production et conteneur de test de restauration (L02 §5.4). [Recommandation] Fixer PostgreSQL **17 ou 18** dès la phase 1, selon ce que Neon propose par défaut, et ne plus en changer sans migration planifiée. Neon propose les versions 14 à 18 [Vérifié : page des extensions Neon, 2026-10-22].
 4. **Test de restauration automatique** à chaque sauvegarde, dans une base jetable, avec contrôles **sans afficher de données** :
@@ -1282,6 +1301,7 @@ La stratégie complète sera rédigée avec Cyber (`strategie-protection-donnees
 | Modèles de journées, charge selon livraisons, import Excel | Différés (cahier §4) | — |
 | File d'envoi de notifications (`outbox`) | Pas d'e-mail à 0 € (L01 §14) | — |
 | Tâches d'export PDF/Excel (`export_job`) | Différé | Un export lit `v_current_published_shift` |
+| Colonne `day_note.audience` (note réservée aux éditeurs) | (v3) Retirée : aucune règle dans L04, aucun écran (§2.13) | Ajout d'une colonne avec `db_default='ALL'` |
 | ~~Table générique d'idempotence~~ | **(v2) Retirée de cette liste** : `api_idempotency` entre dans le MVP (§2.17 bis, §11) | — |
 | Copie des absences dans la publication (`absence_published`) | Utile seulement si le propriétaire veut que les absences suivent strictement D-009 (L04 Q-09, §10.1) | Même modèle que `day_note_published` |
 | Dépublication | Non demandée | Une colonne `withdrawn_at` sur `planning_publication` |
@@ -1303,9 +1323,9 @@ La stratégie complète sera rédigée avec Cyber (`strategie-protection-donnees
 6. **Lecture** sur un rayon : la version publiée seulement (hypothèse), ou aussi le brouillon ?
 7. Pendant un **rattachement temporaire**, le manager du rayon habituel garde-t-il la lecture sur ce salarié ?
 8. **Duplication** : copier le brouillon de la semaine source (recommandé) ? Que faire si la semaine cible n'est pas vide ?
-9. **Notes** : visibles des seuls éditeurs, ou de tous ceux qui ont accès au rayon ?
+9. ~~**Notes** : visibles des seuls éditeurs, ou de tous ceux qui ont accès au rayon ?~~ (v3) Tranché par L04 N-02 : visibles des lecteurs dans la version publiée ; colonne `audience` retirée (§2.13).
 10. **Durées de conservation** (§7.1) : à faire valider par un juriste ou un DPO avant toute donnée réelle.
-11. (v2) **Notes du magasin** (écrites par le SUPER_ADMIN pour tous les rayons) : visibles tout de suite (recommandé), ou seulement quand chaque rayon republie ?
+11. (v2) **Notes du magasin** (écrites par le SUPER_ADMIN pour tous les rayons) : visibles tout de suite, ou seulement quand chaque rayon republie ? (v3) Aligné sur la recommandation **L11 v2 Q14** : à la publication de chaque rayon (§2.13). Si tu préfères « tout de suite », il suffit de ne pas les versionner.
 12. (v2) **Absences et D-009** (L04 Q-09) : L04 propose qu'une absence ne devienne visible des lecteurs qu'à la publication de la semaine, mais le schéma ne versionne pas les absences. Avec le schéma actuel, le filtre « semaines publiées » de `contrats-api.md` rend visible tout de suite une absence ajoutée **après** la publication. Si tu veux une application stricte de D-009, il faut ajouter `absence_published` (§9) : c'est faisable, mais cela ajoute une table.
 
 ### 10.2 Pour Backend (Agent 3)
@@ -1349,7 +1369,7 @@ La stratégie complète sera rédigée avec Cyber (`strategie-protection-donnees
 | Index unique partiel (un seul SUPER_ADMIN, couleur unique) | `UniqueConstraint(condition=…)` | — |
 | Contraintes d'exclusion | `ExclusionConstraint` (GiST, option `deferrable`) + `BtreeGistExtension` [Vérifié : https://docs.djangoproject.com/en/5.2/ref/contrib/postgres/constraints/, 2026-10-22] | Si l'expression `daterange(…)` est difficile à écrire en Django, ou si l'extension doit être installée par le rôle d'administration (§5.5) |
 | Colonne générée `local_range` | `GeneratedField(db_persist=True)` | Repli possible |
-| **FK composée** `(planning_week_id, week_start)` | **Non** : Django ne sait pas la déclarer | **Oui** |
+| **FK composée** `(planning_week_id, department_id, week_start)` (v3) | **Non** : Django ne sait pas la déclarer | **Oui** |
 | Rôles, schémas, `REVOKE` sur `public`, droits par défaut | Non | **Script d'amorçage** hors migrations (§5.2) |
 | `GRANT` par table pour `raynox_app` | Non | **Oui**, dans la migration qui crée la table |
 | Déclencheur d'ajout seul sur l'audit | Non | **Oui** |
@@ -1411,14 +1431,16 @@ Bilan : **19 tables** métier et techniques (17 + `day_note_published` + `api_id
 
 ### 12.2 Pour le Backend (Agent 3)
 
+0. **(v3)** `shift_draft.department_id` : à recopier depuis le planning à chaque création, modification ou transfert ; R-8 doit aussi comparer les créneaux voisins **du même rayon** de la semaine précédente et de la suivante, pour renvoyer `SHIFT_OVERLAP` avant que la contrainte ne le fasse. Déclarer `db_default` pour les défauts (§2.0, règle 7).
+
 1. **Nom de colonne** : `idempotency_key` au lieu de `key` dans `api_idempotency` ; `status_code` limité aux succès (2xx). Ajuster `contrats-api.md` §4.3.
 2. **`notes_version`** :
-   - toute écriture d'une note de rayon augmente ce compteur, sous verrou de la ligne `planning_week` (§6.1) ;
+   - toute écriture d'une note de rayon augmente ce compteur, sous verrou de la ligne `planning_week` (§6.1). (v3) Une note du magasin l'augmente sur toutes les lignes `planning_week` de la semaine, verrouillées dans l'ordre de leurs identifiants ;
    - la réponse renvoie la nouvelle valeur ;
    - « déjà publié » exige l'égalité **des deux** versions (§6.2, étape 3) ;
    - l'état `PUBLISHED_WITH_CHANGES` de `contrats-api.md` §3.3.2 doit aussi tenir compte des notes.
 3. **Notes publiées** : remplacer `notes_snapshot` par la lecture de `day_note_published` dans `contrats-api.md` §3.5 (étape 5) et §3.8b. Pour les lecteurs, lire `day_note_published` de la dernière publication ; pour les éditeurs, lire `day_note`.
-4. **`audience`** : la base garde le défaut `'EDITORS'` (le plus restrictif) ; l'API envoie toujours la valeur explicitement. Seules les notes `ALL` sont copiées à la publication.
+4. **`audience`** : (v3) **colonne retirée** (§2.13). Toutes les notes du rayon et du magasin sont copiées à la publication. Retirer la phrase sur `audience` de `contrats-api.md` §3.8b.
 5. **`api_idempotency`** :
    - l'insérer dans la **même** transaction que l'écriture métier ;
    - `SET LOCAL lock_timeout = '5s'` → 409 `IDEMPOTENCY_IN_PROGRESS` ;

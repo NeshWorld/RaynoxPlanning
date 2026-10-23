@@ -4,7 +4,7 @@
 |---|---|
 | Responsable | Agent 5 — Cybersécurité |
 | Relecteurs | Backend (Agent 3), BDD (Agent 4), QA (Agent 6) |
-| Version | 1.1 — étape 3 (2026-10-23) : aperçu stocké dans la session (C9, §1.4, §5.2, AV-04, AV-09 à AV-11), C10 confirmée et précisée, Q-09. Version 1 : étape 2a (2026-10-22) |
+| Version | 1.2 — étape 4 (2026-10-23) : codes des écritures sans droit (§4.1, Q-QA-3), AA-06 / AA-08 réécrits (pas de route « contrat »), C2 précisée (rien des autres rayons pour Lecture), tests de l'aperçu renumérotés AV-13 à AV-15, durée de l'aperçu fixée à 30 min. Version 1.1 : étape 3 (aperçu stocké dans la session, C10, Q-09, AT-07 à AT-09). Version 1 : étape 2a (2026-10-22) |
 | Décisions intégrées | D-009, D-010, D-011, D-012, D-013, D-014, D-015 (voir `00-cadrage.md` §6) ; stack **proposée** de L01 v2 (Django + Django Ninja derrière un proxy Netlify signé), non encore validée |
 | Statut | Proposition. Les cases marquées **[Décision à prendre par le propriétaire]** ou **[Hypothèse]** sont à confirmer. |
 
@@ -216,7 +216,7 @@ Chaque export est journalisé (L05 §6). Un export n'ajoute aucune donnée que l
 | Code | Condition |
 |---|---|
 | **C1** | Le salarié concerné voit **ses propres créneaux** publiés dans R, même sans droit sur R, par exemple quand il est en renfort. **[Recommandation]** Il ne voit **pas** les créneaux de ses collègues de R s'il n'a pas Lecture sur R. Il voit les notes publiées **des journées où il travaille dans R** (**[Décision à prendre par le propriétaire]** : oui ou non). |
-| **C2** | Avec Lecture seulement, l'utilisateur voit les heures planifiées de chacun (somme visible dans la grille), mais **pas** la comparaison au volume contractuel des collègues (le contrat est une donnée S3). Le salarié concerné voit **ses propres** totaux et sa comparaison au contrat. |
+| **C2** | Avec Lecture seulement, l'utilisateur voit les heures planifiées de chacun **dans R** (somme visible dans la grille), mais **pas** la comparaison au volume contractuel des collègues (le contrat est une donnée S3). Le salarié concerné voit **ses propres** totaux et sa comparaison au contrat. (v1.2) Avec Lecture seulement, l'utilisateur **ne reçoit pas** les créneaux des collègues dans **d'autres** rayons (S-07 : Non), même publiés et anonymisés en « autre rayon », ni les **alertes** qui portent sur les collègues (repos, chevauchement entre rayons, écart au contrat) : ce sont des informations de gestion, qui révéleraient indirectement leurs horaires ailleurs. Il reçoit ses **propres** alertes. |
 | **C3** | Le salarié visé est **actif** (fiche non désactivée) à la date du créneau, et les valeurs envoyées sont valides (fin après début, semaine existante, etc.). L'écriture vise le **brouillon** et précise la **version** lue (verrouillage optimiste ; conflit → 409, L05 T-17). |
 | **C4** | **Renfort (D-010, D-015, hypothèse de travail)** : avec Édition sur R, on peut placer **n'importe quel salarié actif** de n'importe quel rayon. Pour cela on voit seulement : son identité minimale (E-02) ; **ses créneaux publiés dans les autres rayons**, qu'on peut afficher comme « Occupé (autre rayon) » avec les horaires ; le fait qu'il soit « Absent » ou « Congés » ces jours-là ; les alertes de repos calculées par le serveur. On ne voit **pas** son contrat, ni les brouillons des autres rayons, ni ses notes. |
 | **C5** | Déplacer un créneau de R vers R2 retire un créneau du planning de R et en ajoute un à celui de R2 : il faut **Édition sur R et sur R2**. Sinon, il faut supprimer le créneau dans R ; c'est l'éditeur de R2 qui place le renfort. |
@@ -244,9 +244,21 @@ Chaque export est journalisé (L05 §6). Un export n'ajoute aucune donnée que l
 | Pas de session valide | **401** | Cookie absent ou expiré |
 | L'utilisateur **peut voir** la ressource mais n'a pas le droit de faire **cette action** dessus | **403** | Lecture sur R qui tente de modifier un créneau publié de R ; écriture en mode aperçu (`PREVIEW_READ_ONLY`) |
 | L'utilisateur demande une **collection d'un rayon** sans droit dessus. Le rayon lui-même n'est pas secret : la liste des rayons est visible de tous (P-01). | **403** | Salarié qui ouvre le planning de la boucherie : « Vous n'avez pas accès au planning de ce rayon » (message déjà prévu par L08) |
-| L'utilisateur désigne **un objet précis par son identifiant** (créneau, salarié, contrat, absence, note, compte) **qu'il n'a pas le droit de voir** | **404** | `GET /api/employees/{id}/contract` d'un collègue ; `PATCH /api/shifts/{id}` d'un créneau d'un rayon sans droit |
+| L'utilisateur désigne **un objet précis par son identifiant** (créneau, salarié, contrat, absence, note, compte) **qu'il n'a pas le droit de voir** | **404** | `PATCH /api/v1/notes/{id}` ou `DELETE /api/v1/absences/{id}` d'un rayon sans droit ; salarié non visible dans `POST /api/v1/absences` |
 | L'objet n'existe pas du tout | **404** | Identifiant inventé |
 | Opération réservée au SUPER_ADMIN, demandée par un autre utilisateur (gestion des comptes, droits, paramètres, audit) | **403** | La **liste** des routes d'administration n'est pas un secret ; ce qui est protégé, c'est leur usage |
+
+**v1.2 (étape 4, question QA Q-QA-3) — écritures sur un rayon sans le droit d'Édition** :
+
+| Cas | Code | Exemples (`contrats-api.md`) |
+|---|---|---|
+| **Écriture sur la collection d'un rayon** (sauvegarde du brouillon, publication, création d'une note) avec **Lecture** sur ce rayon | **403 `FORBIDDEN`** | Lec(R1) → `POST …/departments/R1/weeks/…/draft/save` |
+| Même écriture **sans aucun droit** sur ce rayon | **403 `FORBIDDEN_DEPARTMENT`** | E1 (Édition R1 seulement) → `POST …/departments/R2/weeks/…/publications` |
+| Transfert d'un créneau de R1 vers R2 sans Édition sur R2 (C5) | **403 `FORBIDDEN_DEPARTMENT`** (sur R2) | `draft/save` de R1 contenant une opération `transfer` vers R2 |
+| Écriture sur un **objet précis** non visible (identifiant dans l'URL ou dans le corps) | **404 `NOT_FOUND`** | `PATCH /notes/{id}` d'une note de R2 ; `employeeId` d'un salarié non visible dans `POST /absences` |
+| Écriture sur un objet **visible** sans le droit d'action | **403 `FORBIDDEN`** | Lec(R1) → `DELETE /absences/{id}` d'une absence de R1 qu'il voit |
+
+Dans tous les cas, l'écriture n'a **aucun effet** en base, le corps de réponse est celui du catalogue (`contrats-api.md` §1.6) et le refus est journalisé.
 
 **Pourquoi cette règle :**
 
@@ -463,9 +475,9 @@ Chaque test appelle **directement l'API**, sans passer par l'interface, et véri
 | AA-03 | Une requête de déclaration d'absence contient un champ `reason`, `motif` ou `comment` | 422, ou champ ignoré **et non stocké** (D-012) |
 | AA-04 | L1 déclare sa propre absence | 403 (C8) |
 | AA-05 | L1 lit la vue mensuelle de R1 | Seulement les catégories « Absent » / « Congés » et les dates des semaines publiées ; pas d'auteur |
-| AA-06 | L1 lit le contrat d'un collègue de R1 | 404 ; et la réponse du planning de R1 ne contient **aucun** champ de volume contractuel des collègues |
+| AA-06 | (v1.2, QA) L1 cherche le contrat d'un collègue de R1. Il n'existe **pas** de route « contrat » hors administration (`contrats-api.md` : le contrat n'apparaît que dans la vue semaine pour SA et Éd(R), dans « Mon planning » pour soi-même, et dans `/admin/employees/{id}/contracts`) | (a) La vue semaine de R1 lue par L1 ne contient **aucun** champ contractuel des collègues (`weeklyContractMinutes`, `contractDeltaMinutes`…) ; (b) `GET /admin/employees/{id}/contracts` → **403** (route d'administration) ; (c) `GET /me/schedule` ne renvoie que **son** contrat |
 | AA-07 | L1 lit son propre contrat | 200 |
-| AA-08 | E1 lit le contrat de N placé en renfort | 404 (C4, E-06) |
+| AA-08 | E1 consulte N placé en renfort (vue semaine de R1 et `GET …/employees/{N}/context`) | Aucun champ contractuel de N dans les deux réponses (C4, E-06) ; `GET /admin/employees/{N}/contracts` → 403 |
 | AA-09 | E1 modifie un contrat | 403 |
 | AA-10 | E1 enregistre une note contenant `<script>`, `<img onerror>` ou `javascript:` ; L1 l'affiche | Le texte apparaît tel quel, **aucune exécution** |
 | AA-11 | Note dépassant la longueur maximale | 422 |
@@ -495,9 +507,11 @@ Chaque test appelle **directement l'API**, sans passer par l'interface, et véri
 | AV-06 | Journal d'audit après un aperçu | Début et fin présents ; auteur = SA, cible = L1 |
 | AV-07 | Pendant l'aperçu, le cookie de session est inchangé ; aucun cookie ni jeton au nom de L1 n'est émis | Vérifié sur les en-têtes `Set-Cookie` |
 | AV-08 | Aperçu au-delà de la durée maximale | Le serveur sort de l'aperçu |
-| AV-09 | Pendant l'aperçu, une écriture envoyée depuis un **autre onglet**, ou par `curl` avec le même cookie | 403 `PREVIEW_READ_ONLY` |
-| AV-10 | Le SA se reconnecte (ou se réauthentifie) pendant un aperçu | Plus d'aperçu actif après la connexion |
-| AV-11 | SA en aperçu dont le rôle SUPER_ADMIN est retiré ou le compte désactivé (par un script) | L'aperçu s'arrête à la requête suivante |
+| AV-13 | Pendant l'aperçu, une écriture envoyée depuis un **autre onglet**, ou par `curl` avec le même cookie | 403 `PREVIEW_READ_ONLY` |
+| AV-14 | Le SA se reconnecte (ou se réauthentifie) pendant un aperçu | Plus d'aperçu actif après la connexion |
+| AV-15 | SA en aperçu dont le rôle SUPER_ADMIN est retiré ou le compte désactivé (par un script) | L'aperçu s'arrête à la requête suivante |
+
+(v1.2) Numérotation : L09 §3.6 définit déjà AV-08a à AV-12. Les cas ajoutés par Cyber portent donc les numéros AV-13 à AV-15, pour éviter un doublon. **Durée de l'aperçu : 30 min**, valeur de référence (`contrats-api.md`, maquette v2). L08 §11.2 (15 min) est à aligner. Si l'aperçu est reporté après l'alpha (L07), ces tests le sont aussi, et **aucune** route d'aperçu ne doit être montée en production avant.
 
 ### 6.7 Fuites indirectes
 

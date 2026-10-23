@@ -4,9 +4,10 @@
 |---|---|
 | Responsable | Agent 1 — Architecte |
 | Relecteurs | Cybersécurité, Backend, Base de données |
-| Statut | **Version 2**, proposition à valider par le propriétaire. Remplace la v1 (backend TypeScript), conservée en **annexe A** comme option comparée |
-| Date | 2026-10-22 |
-| Données d'entrée (propriétaire, 2026-10-22) | **D-007** : backend **Python**, PHP exclu, frontend React + TypeScript sur Netlify. **Budget 0 €**, en développement comme en production, sans aucun dépassement facturé. **Alpha-test d'environ 3 utilisateurs**, MVP minimal, solution la plus simple, portable, sans infrastructure de montée en charge. Les exigences de sécurité du cahier des charges restent entières : l'alpha manipule de **vraies données**. |
+| Statut | **Version 2.1**. La v2 a été validée sur ses choix principaux : Django (D-016), hébergement à 0 € (D-017, sous réserve du test des cookies à travers le proxy), temps de réveil (D-018), pas d'e-mail (D-019), fournisseurs américains (D-020). La v1 (backend TypeScript) est conservée en **annexe A** comme option comparée |
+| Date | 2026-10-22 ; **v2.1 le 2026-10-23** (revue croisée de l'étape 4, voir `revues/architecte.md`) |
+| Changements v2.1 | Représentation du temps alignée sur L03 (§5.5) ; proxy signé et contextes : `netlify.toml` + substitution au build au lieu de `_redirects` (§7) ; exemption du contrôle de santé de Render (§7) ; retour arrière Render Free limité aux deux déploiements précédents (§6) ; ordre des contrôles aligné sur `contrats-api.md` (§2.3) ; Playwright dès la phase 3 (§13) ; bibliothèque de fuseaux côté TypeScript (§8.2) ; correction d'une mention « Vérifié » sur Django Ninja (§3.1) |
+| Données d'entrée (propriétaire, 2026-10-22) | **D-007** : backend **Python**, PHP exclu, frontend React + TypeScript sur Netlify. **D-008** : budget 0 €, en développement comme en production, sans aucun dépassement facturé. **D-013** : alpha-test d'environ 3 utilisateurs, MVP minimal, solution la plus simple, portable, sans infrastructure de montée en charge. **D-021** : données de planning inventées par le propriétaire ; les comptes des testeurs peuvent toutefois être de vraies personnes (L11 S7). Les exigences de sécurité du cahier des charges restent entières dès qu'il y a de vraies données. |
 
 Légende : **[Vérifié]** (source officielle consultée le 2026-10-22, lien fourni), **[Non vérifié]**, **[Hypothèse]**, **[Recommandation]**, **[Décision à prendre par le propriétaire]**.
 
@@ -117,9 +118,9 @@ La **préproduction** (deploy previews Netlify → un second service Render grat
 
 Un seul endroit fait foi : **l'API Django**, dans un ordre imposé par un middleware et une classe de base commune des routes :
 
-0. **Origine** : `x-nf-sign` valide, non expirée, `deploy_context` attendu (l'API de production n'accepte que `production`) → sinon `403`.
-1. **Validation** des entrées (schémas Ninja/Pydantic) → `400`/`422`.
-2. **Authentification** (session Django) + **CSRF** pour toute écriture → `401`/`403`.
+0. **Origine** : `x-nf-sign` valide, non expirée, `deploy_context` attendu (l'API de production n'accepte que `production`) → sinon `403`. Seule exception : le chemin de contrôle de santé interne de Render (§7.3).
+1. **Authentification** (session Django) + **CSRF** pour toute écriture → `401`/`403`. Ces contrôles sont des middlewares et passent donc avant la validation du corps (ordre exact : `contrats-api.md` §5.1 et §5.2, qui fait foi).
+2. **Validation** des entrées (schémas Ninja/Pydantic) → `400`/`422`.
 3. **Autorisation** (rôle × rayon × état du planning × mode « Voir en tant que… » en lecture seule) → `403`/`404` (L04).
 4. **Règles métier** Python ; conflit de version → `409`.
 5. **ORM**, toujours filtré par le périmètre autorisé.
@@ -137,7 +138,7 @@ Le SUPER_ADMIN passe par le même rôle `raynox_app` : aucun droit DDL (exigence
 | Versions (PyPI, 2026-10-22) | Django 6.1.2 / LTS 5.2.18 ; django-ninja 1.7.1 | djangorestframework 3.18.3 | fastapi 0.160.0 ; starlette 1.9.0 |
 | Comptes, mots de passe, permissions | **Intégrés** | Intégrés | À assembler |
 | Sessions serveur révocables, cookie `HttpOnly` | **Intégrées** | Intégrées | À assembler (le `SessionMiddleware` de Starlette stocke la session dans un cookie signé côté client [Hypothèse forte]) |
-| Protection CSRF | **Intégrée** ; Ninja l'active automatiquement pour l'authentification par cookie [Vérifié : https://django-ninja.dev/reference/csrf/] | Intégrée | Absente |
+| Protection CSRF | **Intégrée** ; Ninja l'active automatiquement pour l'authentification par cookie [**Vu via les résultats de recherche** citant https://django-ninja.dev/reference/csrf/ ; la page elle-même n'a pas été lue par l'outil. Correction v2.1 : la v2 indiquait à tort « Vérifié ». `contrats-api.md` §2.4 garde de toute façon `CsrfViewMiddleware` actif sur tout `/api/` et teste chaque route] | Intégrée | Absente |
 | Migrations, ORM | **Intégrés** | Intégrés | Alembic + SQLAlchemy à ajouter |
 | MFA | django-allauth : TOTP, WebAuthn/passkeys, codes de récupération [Vérifié : https://docs.allauth.org/en/latest/mfa/introduction.html] | idem | À assembler |
 | Avis de sécurité 2025-2026 (base OSV) | **0** pour django-ninja | **8**, dont **3 « HIGH » publiés le 2026-10-22** | 0 pour fastapi ; plusieurs pour **Starlette**, dont un contournement d'authentification par en-tête `Host` (« BadHost », CVE-2026-48710) |
@@ -159,7 +160,7 @@ L05 interdit de développer soi-même cryptographie, stockage des mots de passe 
 **[Recommandation] Django 5.2 LTS + Django Ninja + django-allauth (mode « headless » pour SPA, MFA) + Argon2id + Gunicorn.**
 - **LTS 5.2** : correctifs de sécurité **jusqu'en avril 2028** ; prochaine LTS 6.2 en avril 2027 [Vérifié : https://www.djangoproject.com/download/]. Compatibilité exacte avec Python 3.13 à vérifier au démarrage [Non vérifié].
 - **Ninja plutôt que DRF** : schémas Pydantic, documentation OpenAPI qui sert à générer les types TypeScript du frontend, aucun avis de sécurité recensé.
-- **allauth headless** : conçu pour les SPA [Vérifié : https://docs.allauth.org/en/latest/headless/introduction.html] ; 65.20.1 du 2026-10-20 [Vérifié PyPI] ; exiger ≥ 65.19.4 (contournement du compteur de tentatives CVE-2026-97764 [vu via résultats de recherche, Non vérifié sur NVD]). Alternative plus légère pour le MVP : `django-otp` 1.7.5 pour le seul TOTP du SUPER_ADMIN. Choix final : Backend + Cyber.
+- **allauth headless** : conçu pour les SPA [Vérifié : https://docs.allauth.org/en/latest/headless/introduction.html] ; 65.20.1 du 2026-10-20 [Vérifié PyPI] ; exiger ≥ 65.19.4 (contournement du compteur de tentatives CVE-2026-97764 [vu via résultats de recherche, Non vérifié sur NVD]). Alternative plus légère : `django-otp` 1.7.5 pour le seul TOTP. **Tranché par le Backend (v2.1)** : allauth est retenu (passkeys et codes de récupération, préférence de Cyber), `django-otp` est écarté (`contrats-api.md` §2.1).
 - **Gunicorn (WSGI) plutôt qu'ASGI** : pas besoin d'asynchrone ; plusieurs avis Django 2026 visent spécifiquement le mode ASGI (CVE-2026-3902, CVE-2026-5766, CVE-2026-33034) [Vérifié : https://docs.djangoproject.com/en/dev/releases/security/].
 
 ---
@@ -208,6 +209,18 @@ Tout composant très utilisé a des avis de sécurité ; un projet sans aucun av
 
 L'API est un **processus permanent** quand elle est éveillée : 2 travailleurs Gunicorn, connexions persistantes (`CONN_MAX_AGE`, `CONN_HEALTH_CHECKS`) [Hypothèse : réglages à fixer par Backend]. Neon met la base en veille après 5 min d'inactivité sur Free (non désactivable) [Vérifié : https://neon.com/docs/introduction/plans] : la première requête après une pause attend son réveil [Non vérifié : durée, de l'ordre de la seconde selon Neon]. TLS obligatoire (`sslmode=require`, idéalement `verify-full`). Avec 3 utilisateurs, aucun pooler n'est nécessaire.
 
+### 5.5 Représentation du temps (v2.1, alignée sur L03 §3)
+
+**Retenu (L03 v2 §3, `regles-metier.md` R-1, L11 §C)** : on **stocke** l'heure murale (*l'heure lue sur une horloge à Paris*) sous la forme `work_date` (jour local de début) + `start_time` + `end_time` + `ends_next_day`. On **calcule** les durées et les repos en **instants UTC**, en Python, après conversion avec le fuseau du magasin (`store.time_zone` = `Europe/Paris`). Les horodatages techniques (`created_at`, `published_at`, audit) restent en `timestamptz`.
+
+Cela **remplace** ma proposition de la v1 (annexe A §4, point 2), qui manipulait les créneaux en instants UTC. La position de la BDD est meilleure : ce qui est stocké est exactement ce qui a été saisi (lisible par le propriétaire dans la console SQL), la duplication de semaine reste correcte lors d'un changement d'heure, et un futur changement des règles d'heure d'été ne décale pas les plannings déjà enregistrés.
+
+Conséquences d'architecture :
+1. La colonne générée `local_range` (heure murale) sert **uniquement** à détecter les chevauchements ; elle ne sert **jamais** à calculer une durée (L03 §3.5).
+2. Les heures 02:00–02:59 des deux nuits de changement d'heure sont refusées (`TIME_NOT_UNIQUE_DST`, L11 Q11).
+3. Les deux implémentations des règles (Python et TypeScript) doivent savoir convertir une heure murale de Paris en instant et détecter une heure inexistante ou répétée (§8.2, point 7).
+4. **Base des fuseaux horaires figée et identique partout** [Recommandation] : côté Python, déclarer la dépendance `tzdata` dans `uv.lock`, pour que le serveur Render, la CI et le poste local utilisent la même version de la base IANA, au lieu de celle du système d'exploitation de chacun [Hypothèse : `zoneinfo` utilise d'abord la base du système, puis le paquet `tzdata` ; à confirmer]. Côté navigateur, la base des fuseaux est celle du navigateur : un écart n'est possible que si les règles d'heure d'été changent, et le serveur fait foi.
+
 ---
 
 ## 6. Hébergement Python gratuit en UE
@@ -226,7 +239,15 @@ Critères imposés : gratuit, **sans carte bancaire** (ou risque de facturation 
 | Scaleway Serverless Containers | Franchise mensuelle | [Non vérifié] | Paris | Veille après 15 min [Vérifié] | Facturation au-delà de la franchise [Vérifié] | Écarté (risque de facturation, conteneurs Docker) |
 | VPS gratuit (« Always Free » de certains clouds) | Parfois | Généralement oui [Non vérifié] | — | — | Administration système complète par le propriétaire | **Écarté** par principe : serveur à administrer |
 
-**[Recommandation] Render Free, région Francfort**, déploiement natif Python (commande de build + commande de démarrage Gunicorn, sans Docker) [Vérifié : https://render.com/docs/web-services], depuis GitHub. Le retour à un déploiement précédent se fait en un clic ; il ne restaure pas la base [Vérifié : https://render.com/docs/rollbacks]. Les ports sortants bloqués sur Free sont 25, 465 et 587 (e-mail) [Vérifié : https://render.com/docs/free] : la connexion à PostgreSQL (5432) n'est pas gênée, mais **l'envoi d'e-mails est impossible** depuis l'API gratuite (réinitialisation par l'admin seulement, ce qui convient au MVP).
+**[Recommandation] Render Free, région Francfort**, déploiement natif Python (commande de build + commande de démarrage Gunicorn, sans Docker) [Vérifié : https://render.com/docs/web-services], depuis GitHub.
+
+**Retour arrière (v2.1, remarque de la Documentation vérifiée le 2026-10-23)** :
+- sur l'offre gratuite, retour possible **seulement vers les deux déploiements précédents les plus récents** (« *Rollbacks (only to the two most recent previous deploys)* ») [Vérifié : https://render.com/docs/free] ;
+- un retour arrière lancé **depuis le tableau de bord désactive le déploiement automatique** du service (pas s'il est lancé par l'API de Render) ; il faut le réactiver ensuite [Vérifié : https://render.com/docs/rollbacks] ;
+- le déploiement visé tourne avec **ses** variables d'environnement d'origine ; la configuration actuelle du service n'est pas modifiée et sert aux déploiements suivants [Vérifié, même page] ;
+- il ne restaure pas la base [Vérifié, même page].
+
+Conséquences : (1) regrouper les mises en production pour qu'une version stable figure toujours parmi les deux précédentes ; si elle n'y est plus, on « revient en avant » en redéployant l'ancien commit depuis Git ; (2) **après la rotation d'un secret** (fuite, `strategie-protection-donnees.md` §9.1), ne jamais revenir à un déploiement antérieur à la rotation : il reprendrait l'ancienne valeur, révoquée ou compromise. On redéploie à la place. Les ports sortants bloqués sur Free sont 25, 465 et 587 (e-mail) [Vérifié : https://render.com/docs/free] : la connexion à PostgreSQL (5432) n'est pas gênée, mais **l'envoi d'e-mails est impossible** depuis l'API gratuite (réinitialisation par l'admin seulement, ce qui convient au MVP).
 
 ---
 
@@ -242,10 +263,30 @@ Le navigateur appelle `https://<site>.netlify.app/api/…` ; Netlify transmet à
 | `Set-Cookie` vers le navigateur | Non documenté officiellement ; une note Netlify range `Set-Cookie` parmi les en-têtes « pouvant être remplacés » | **[Non vérifié] → premier test du prototype** |
 | Cookies vers l'API | Transmis selon un membre de l'équipe Netlify sur le forum | [Non vérifié] https://answers.netlify.com/t/clarification-on-cookie-forwarding-behavior-for-rewrites-proxies/112442 |
 | Cache | Netlify peut mettre en cache si l'API envoie `ETag`/`Last-Modified` | [Vérifié] → `Cache-Control: private, no-store` sur toute réponse authentifiée (RB-12) |
-| Règles par contexte | Les redirections de `netlify.toml` sont **globales** ; règles par contexte via un fichier `_redirects` généré au build | [Vérifié] https://docs.netlify.com/build/configure-builds/file-based-configuration/ |
+| Règles par contexte | Les redirections de `netlify.toml` sont **globales** et n'interpolent pas les variables, sauf le nom de variable du proxy signé. Netlify propose pour les adapter au contexte : un fichier `_redirects` généré, une extension de build, ou une substitution `sed` dans la commande de build (valable pour `[[redirects]]`) | [Vérifié] https://docs.netlify.com/build/configure-builds/file-based-configuration/ |
+| **Signature et contexte : contrainte combinée (v2.1)** | Le proxy **signé** doit être déclaré **dans `netlify.toml`** (« *Signed proxies must be defined in the Netlify configuration file* »). Un `_redirects` généré ne peut donc **pas** porter la signature. | [Vérifié] https://docs.netlify.com/manage/routing/redirects/rewrites-proxies/ |
 | CDN mondial | Netlify termine le TLS et relaie **toutes** les requêtes et réponses de l'API, y compris les données personnelles, depuis un nœud qui peut être hors UE ; Netlify est une société américaine | [Décision à prendre par le propriétaire, avis Cyber] — à inscrire au registre RGPD |
 
 Points de configuration à soigner (Backend + Cyber) : `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` (origine du site Netlify), `SECURE_PROXY_SSL_HEADER` ; ne faire confiance aux en-têtes `X-Forwarded-*` **que si la signature est valide** (c'est le type d'erreur exploité par « BadHost » chez Starlette et par CVE-2026-3902 chez Django ASGI) ; l'IP réelle du client (pour limiter les tentatives de connexion) est à lire dans l'en-tête transmis par Netlify [Non vérifié : nom exact].
+
+### 7.2 Mécanisme retenu pour la signature par contexte (v2.1, corrige la v2)
+
+La v2 proposait un `_redirects` généré au build. C'est incompatible avec la signature (ligne ci-dessus). **[Recommandation]** :
+1. `netlify.toml` déclare la règle `/api/*` avec `status = 200`, `force = true` et `signed = "API_PROXY_SIGNING_SECRET"`. La cible est un **marqueur** (par exemple `API_ORIGIN_PLACEHOLDER/api/:splat`).
+2. La commande de build remplace ce marqueur par la valeur de `API_ORIGIN` du contexte (production → API de production ; deploy preview → API de préproduction), par la méthode `sed` documentée par Netlify ou par une petite extension de build locale. La commande **échoue** si le marqueur subsiste ou si `API_ORIGIN` est vide.
+3. `API_PROXY_SIGNING_SECRET` a **une valeur par contexte**. L'API de production ne connaît que la valeur de production. Une preview signe donc avec un autre secret, et sa requête est refusée par l'API de production même si la cible était fausse. La vérification de `deploy_context` s'ajoute à cette barrière. [Hypothèse : Netlify signe avec la valeur du contexte du déploiement ; **à vérifier au prototype**.]
+4. La règle de repli de la SPA (`/*` → `/index.html`, 200) vient **après** la règle `/api/*` : Netlify applique la première règle qui correspond.
+5. Ni `API_ORIGIN` ni le marqueur ne sont secrets.
+
+**Limite à connaître** : sur Netlify Free, les variables ne peuvent pas être restreintes par scope (fonction Pro, L01 annexe A §2.2). Le secret de signature est donc aussi lisible **pendant le build**, donc par une dépendance npm compromise exécutée à ce moment. Un tel attaquant pourrait forger `x-nf-sign` et appeler directement l'API de Render. Il lui faudrait encore une session valide : seule la barrière « origine » tombe. Mesures : `npm ci` avec un fichier de verrouillage, `npm audit`, peu de dépendances de build, et rotation du secret en cas de doute. À évaluer par Cyber.
+
+### 7.3 Contrôle de santé de Render (v2.1)
+
+Render peut sonder un chemin de santé pour les déploiements sans interruption [Vérifié : https://render.com/docs/web-services, réglage facultatif]. Ces sondes viennent de Render, **pas** de Netlify : elles n'ont pas d'en-tête `x-nf-sign`. Si le middleware de signature s'appliquait aussi à ce chemin, chaque déploiement échouerait. **[Recommandation]**
+- soit ne configurer **aucun** chemin de santé sur Render Free (le plus simple au MVP) ;
+- soit un chemin dédié, **exempté de la seule vérification de signature**, par exemple `/healthz` hors de `/api/`. Il répond `200 ok` sans toucher la base, sans rien révéler, et sans exposer d'autre route (liste blanche d'un seul chemin exact).
+
+`GET /api/v1/health` (`contrats-api.md` §3.1) reste, lui, sous signature : c'est le préchauffage de l'interface à travers le proxy.
 
 **Alternative : sous-domaine `api.`** d'un domaine acheté (≈ 10–15 €/an [Non vérifié]) : **exclue par le budget**. Sans domaine personnel, `*.netlify.app` et `*.onrender.com` sont des sites différents : les cookies de session seraient des cookies tiers, bloqués par les navigateurs. **Le proxy est donc la seule option à 0 €.**
 
@@ -271,6 +312,7 @@ Un seul code pour le navigateur et le serveur n'est plus possible (Python dans l
 4. **Le serveur renvoie ses totaux** à chaque sauvegarde ; l'interface remplace les siens. Un écart est signalé en développement et journalisé en production (sans données personnelles).
 5. Les **paramètres** (3 min de pause par heure, 11 h) viennent de l'API, jamais codés en dur dans le TypeScript.
 6. Propriétaires : Python = Backend (puis le propriétaire) ; TypeScript = Frontend relu par Backend ; cas de test = QA relus par Backend. Une modification de règle commence **par les cas de test**.
+7. **(v2.1) Fuseaux côté TypeScript** : la copie TypeScript doit convertir une heure murale de Paris en instant et **rejeter** les heures inexistantes ou répétées (`regles-metier.md` R-1.4). `Date` seul ne le permet pas de façon fiable. Options : l'API `Temporal` (avec `disambiguation: "reject"`) si elle est disponible dans les navigateurs visés, sinon une prothèse (*polyfill*) ou une petite bibliothèque de fuseaux [Non vérifié : prise en charge de `Temporal` par les navigateurs en 2026]. Choix : Frontend, avec un critère de taille du bundle. Les cas communs sont exécutés sous plusieurs fuseaux de machine (L09 §10.2) pour prouver que le résultat ne dépend pas du fuseau du poste.
 
 ### 8.3 Conséquence de la mise en veille sur l'interface
 
@@ -284,12 +326,12 @@ L'interface affiche « Démarrage du serveur, cela peut prendre jusqu'à une min
 |---|---|---|---|
 | Interface | Vite, qui relaie `/api` vers `localhost:8000` (même principe qu'en production) | Deploy preview Netlify (gratuite, **privée** par défaut [Vérifié : https://www.netlify.com/knowledge-base/how-to-password-protect-a-netlify-site-or-deploy-previews/]) | Site Netlify |
 | API | `manage.py runserver` | **2e service Render Free** (les 750 h sont partagées, mais un service endormi n'en consomme pas [Vérifié]) | Service Render Free |
-| Base | PostgreSQL local (Docker Desktop ou installation Windows) [Décision à prendre par le propriétaire] | **Projet Neon distinct**, données **fictives** | Projet Neon de production |
-| Routage `/api` | Proxy Vite | `_redirects` généré au build → API de préproduction ; elle **refuse** `deploy_context = production` | `_redirects` → API de production ; elle **n'accepte que** `production` |
+| Base | PostgreSQL local : **installation classique sous Windows** recommandée par la Documentation (L11 Q15, DT-6 : Docker Desktop est plus lourd et son moteur WSL 2 n'est pas listé pour Windows 11 Home), même version majeure que Neon | **Projet Neon distinct**, données **fictives** | Projet Neon de production |
+| Routage `/api` | Proxy Vite | Règle signée de `netlify.toml`, cible remplacée au build par `API_ORIGIN` du contexte (§7.2) → API de préproduction ; secret de signature propre à la préproduction ; elle **refuse** `deploy_context = production` | Même règle → API de production ; secret propre à la production ; elle **n'accepte que** `production` |
 | Secrets | `.env` local | Valeurs propres au service de préproduction | Valeurs propres à la production |
 | Déploiement | — | Automatique depuis `main` | **Manuel**, après tests verts (attention : 15 crédits Netlify par déploiement de production, §10) |
 
-La double vérification (`_redirects` par contexte **et** refus du mauvais contexte signé par l'API) empêche une preview d'atteindre les données réelles même en cas d'erreur de configuration : c'est la levée de **RB-08** à 0 €.
+La triple vérification (cible par contexte, secret de signature par contexte, **et** refus du mauvais contexte signé par l'API) empêche une preview d'atteindre les données réelles même en cas d'erreur de configuration : c'est la levée de **RB-08** à 0 €.
 
 **Deux déploiements à ordonner** : migrations → API → interface ; l'API reste compatible avec la version précédente de l'interface pendant au moins un déploiement.
 
@@ -349,7 +391,7 @@ Ce qui reste pleinement faisable à 0 € : **toute la sécurité applicative** 
 Pour déménager sans réécriture, tout reste **standard** :
 - API : projet Python classique (`pyproject.toml` + `uv.lock`), démarré par une seule commande Gunicorn, configuré uniquement par variables d'environnement (méthode « twelve-factor »). Aucun service propre à Render dans le code. Le même projet tourne sur Clever Cloud, Koyeb, Scaleway ou un serveur.
 - Base : PostgreSQL standard, sans extension propre à Neon ; une sauvegarde `pg_dump` se restaure ailleurs.
-- Interface : fichiers statiques ; seul le fichier `_redirects` dépend de Netlify.
+- Interface : fichiers statiques ; seuls la règle de proxy signée de `netlify.toml` et la substitution au build dépendent de Netlify.
 
 | Si… | Solution de secours à 0 € | Solution de secours payante (si le budget change) |
 |---|---|---|
@@ -366,14 +408,15 @@ Pour déménager sans réécriture, tout reste **standard** :
 | Indispensable dès le MVP (vraies données) | Peut attendre |
 |---|---|
 | Authentification Django + Argon2id ; MFA du SUPER_ADMIN | MFA pour tous les managers (selon décision L05) |
-| Autorisations côté serveur + tests pytest de chaque règle d'autorisation | Tests bout en bout Playwright complets |
+| Autorisations côté serveur + tests pytest de chaque règle d'autorisation | Playwright complet (tous profils, WebKit, accessibilité) chaque nuit : dès la phase 3 selon L09 si le quota le permet |
 | Secrets hors du code ; gitleaks avant chaque commit ou déploiement ; `pip-audit` / `npm audit` | Dependabot, CodeQL, Bandit séparé (les règles `S` de Ruff suffisent au début) |
 | Sauvegarde quotidienne chiffrée + test de restauration | Rétention fine, deuxième lieu de stockage automatisé |
 | Séparation production / préproduction (bases distinctes, contexte signé) | Préproduction toujours disponible |
 | Proxy signé ; `Cache-Control: no-store` ; CSRF | — |
 | Règles horaires Python + copie TS + cas de test communs | Couverture exhaustive des cas limites |
 | Journal des événements sensibles (connexion, publication, changement de rôle) | Observabilité avancée, tableaux de bord |
-| CI minimale : lint (Ruff, ESLint), tests, audit des dépendances, gitleaks | mypy/pyright strict, matrice de versions, mesures de performance |
+| CI minimale : lint (Ruff, ESLint), tests, audit des dépendances, gitleaks ; vérification des types Python en mode de base (L07 phase 1) | Vérification des types en mode strict, matrice de versions, mesures de performance |
+| **(v2.1) Dès la phase 3 : une vingtaine de parcours Playwright** sous Linux (Ctrl+Z / Ctrl+Y, vue téléphone, réveil du serveur, conflit), un sous-ensemble à chaque PR (L09 §10, désaccord DQ-1 accepté) | — |
 
 ---
 
@@ -410,12 +453,12 @@ Pour déménager sans réécriture, tout reste **standard** :
 5. Accepter le temps de réveil (~1 min) et l'absence de garantie de disponibilité.
 6. Réinitialisation des mots de passe par l'administrateur uniquement (pas d'e-mail possible à 0 €).
 7. Admin Django désactivée en production.
-8. PostgreSQL local : Docker Desktop ou installation Windows.
+8. PostgreSQL local : installation classique sous Windows (recommandation de la Documentation, L11 Q15), plutôt que Docker Desktop.
 9. Ne jamais enregistrer de carte bancaire sur ces services (règle d'exploitation).
 
 ## 17. Prototype technique (avant tout développement)
 
-Sur données fictives, une demi-journée : (1) le proxy Netlify transmet-il cookies et `Set-Cookie` sans les altérer ? (2) vérification de `x-nf-sign` et refus des accès directs ; (3) un service Render Free peut-il être créé à **Francfort** ? (4) comportement réel du réveil Render + Neon derrière la limite de 26 s ; (5) allauth headless + CSRF à travers le proxy ; (6) création du rôle `raynox_app` sur Neon et refus effectif d'un `CREATE TABLE` ; (7) sauvegarde, chiffrement, restauration de bout en bout.
+Sur données fictives, une demi-journée : (1) le proxy Netlify transmet-il cookies et `Set-Cookie` sans les altérer ? (2) vérification de `x-nf-sign` et refus des accès directs ; (3) un service Render Free peut-il être créé à **Francfort** ? (4) comportement réel du réveil Render + Neon derrière la limite de 26 s ; (5) allauth headless + CSRF à travers le proxy ; (6) création du rôle `raynox_app` sur Neon et refus effectif d'un `CREATE TABLE` ; (7) sauvegarde, chiffrement, restauration de bout en bout ; **(v2.1)** (8) la substitution de la cible dans `netlify.toml` au build fonctionne, et une preview signe avec **son** secret (§7.2) ; (9) un déploiement Render réussit avec le chemin de santé choisi (§7.3) ; (10) retour arrière Render puis réactivation du déploiement automatique (§6).
 
 ---
 
@@ -676,7 +719,7 @@ flowchart TB
 
 Règles d'organisation **[Recommandation]** :
 1. **Fonctions pures** : `computeDailyWorkedMinutes(shifts)`, `computeBreakMinutes(workedMinutes, rule)`, `findRestViolations(periods, minRestMinutes)`. Mêmes entrées → mêmes sorties ; pas de `Date.now()`, pas de lecture de configuration cachée : la règle (3 min/heure, 11 h) est **passée en paramètre** (elle vient des paramètres métier en base).
-2. **Représentation du temps** : les créneaux sont manipulés en **instants absolus** (UTC) pour les calculs de durée et de repos, et convertis en heure locale `Europe/Paris` uniquement à l'affichage et à la saisie. Cela traite correctement les nuits de 23 h ou 25 h et les créneaux passant minuit. Le format de stockage exact est à décider par BDD + Backend (cadrage §3). Toutes les durées en **minutes entières**.
+2. **[Remplacé en v2.1 par §5.5 : heure murale stockée, calcul en UTC, position de L03]** **Représentation du temps** : les créneaux sont manipulés en **instants absolus** (UTC) pour les calculs de durée et de repos, et convertis en heure locale `Europe/Paris` uniquement à l'affichage et à la saisie. Cela traite correctement les nuits de 23 h ou 25 h et les créneaux passant minuit. Le format de stockage exact est à décider par BDD + Backend (cadrage §3). Toutes les durées en **minutes entières**.
 3. **Aucune dépendance lourde** dans `domain` (au plus une petite bibliothèque de fuseaux horaires), pour que le paquet reste léger dans le bundle navigateur.
 4. **Le serveur ne fait jamais confiance aux totaux envoyés par le client** : il les recalcule. Le client peut envoyer ses totaux uniquement pour détecter une divergence (signe de bogue ou de version obsolète).
 5. **Versionnement** : si une règle change (par ex. arrondi des pauses), un client resté ouvert sur l'ancienne version affichera un total différent du serveur ; le serveur renvoie ses propres totaux et le client les affiche. Acceptable, à documenter.

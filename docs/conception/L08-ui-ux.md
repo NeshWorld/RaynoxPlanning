@@ -4,9 +4,32 @@
 |---|---|
 | Responsable | Agent 2 — Frontend / UI-UX |
 | Relecteurs | QA (Agent 6), Backend (Agent 3) |
-| Version | 0.1 — 2026-10-22 — étape 1 (conception) |
-| Maquette associée | [`maquettes/planning-semaine.html`](maquettes/planning-semaine.html) (fichier autonome, à ouvrir dans un navigateur ; réduire la fenêtre sous 768 px pour voir la vue téléphone) |
+| Version | **v2 — 2026-10-23 — étape 4** : décisions D-009 à D-021 intégrées ; alignement sur `contrats-api.md` v1, `regles-metier.md`, L04 v1.1, L09 et L11 v2. (v0.1 du 2026-10-22 : étape 1.) |
+| Maquettes associées | v2, qui fait référence : [`planning-semaine-v2.html`](maquettes/planning-semaine-v2.html), [`admin-droits.html`](maquettes/admin-droits.html), [`demarrage-connexion.html`](maquettes/demarrage-connexion.html). v1, conservée pour l'historique : [`planning-semaine.html`](maquettes/planning-semaine.html). Fichiers autonomes ; réduire la fenêtre sous 768 px pour voir la vue téléphone. |
 | Statut | Proposition à discuter. Rien n'est développé. |
+
+> **Lire d'abord le §0.** Il résume ce qui change en v2 et **l'emporte** sur le reste du document en cas de contradiction. Les sections 1 à 16 sont corrigées aux endroits concernés.
+
+## 0. Ce qui change en v2
+
+| Décision / source | Effet sur l'interface |
+|---|---|
+| **D-009** : les modifications faites après publication restent invisibles jusqu'à la republication | Quatre états de planning, repris de l'API (`planning.state`) : **Jamais sauvegardé**, **Brouillon** (jamais publié), **Publié**, **Publié · N modifications non publiées**. Ce dernier état est affiché en permanence (deux pastilles + « L'équipe voit encore la version du 23 oct. »). Le bouton principal devient « **Publier les modifications (N)…** ». Les cellules modifiées depuis la publication portent l'étiquette « modifié ». |
+| **D-010 / D-011** : renforts libres, rattachement daté | Renfort = créneau placé dans le planning d'un autre rayon (bordure en pointillés + « Renfort F&L »). Rattachement daté = le salarié apparaît dans le rayon d'accueil avec l'étiquette « Rattaché jusqu'au 15 nov. · habituel F&L » (`membership: TEMPORARY_ASSIGNMENT`). Seul le SUPER_ADMIN crée un rattachement (L11 Q8), depuis l'administration. |
+| **D-012** : aucun motif | Plus aucun motif nulle part, pour personne. Deux libellés seulement, visuellement distincts : **CONGÉS** (fond plein, bordure continue) et **ABSENT** (bordure en tirets épais, double hachure). L'action rapide s'appelle **« Déclarer une absence »** (`POST /absences`, `kind: ABSENT`, dates du jour préremplies). |
+| **D-013** : alpha, MVP minimal | **Hors MVP** : vue « jour du rayon » (option C), duplication de semaine (contrat seulement esquissé, `contrats-api.md` §6), vue mensuelle **des plannings**, glisser-déposer entre jours ou entre salariés, sauvegarde automatique, indicateur « Marc consulte aussi ce planning ». **Dans le MVP** : grille semaine + panneau journée, saisie rapide, Ctrl+Z / Ctrl+Y, sauvegarde, publication, absences (vue mensuelle des absences comprise), téléphone en lecture, administration minimale. |
+| **D-014** : un planning par rayon | Un état brouillon/publié **par rayon**. La vue par défaut montre **un** rayon (une requête `GET …/weeks/{isoWeek}`). Les autres rayons sur lesquels on a au moins Lecture peuvent être ajoutés en dessous, en lecture (une requête de plus par rayon, envoyées en parallèle). |
+| **D-015** : Aucun / Lecture / Édition | Le niveau vient de `/me` (`departments[].level`, `can.*`). **Aucun** : le rayon n'apparaît pas ; une URL directe donne « Vous n'avez pas accès au planning de ce rayon » (403 `FORBIDDEN_DEPARTMENT`). **Lecture** : version publiée seulement, ni poignées, ni boutons d'édition, ni alertes ; contrat et écart **uniquement sur sa propre ligne** (L11 Q5). **Édition** : brouillon, modification, sauvegarde **et** publication. Changer le rayon d'un créneau (`transfer`) exige l'Édition sur **les deux** rayons (règle C5) : les autres rayons apparaissent dans le menu « Rayon », mais désactivés, avec la mention de son droit. |
+| **D-016 / D-007** : backend Django | La recommandation « un seul module de calcul TypeScript partagé » (§15.2) est abandonnée. Les règles sont écrites deux fois (Python et TypeScript) et vérifiées par les **cas de test JSON communs** de `regles-metier.md` §11. |
+| **D-018** : réveil d'environ 1 min | Écran « Démarrage du serveur… » (maquette `demarrage-connexion.html`), avec le comportement imposé par `contrats-api.md` §4.2 : écran affiché sans réponse au bout de 3 s ; lectures réessayées à 1, 2, 4 et 8 s, puis toutes les 10 s, pendant 90 s ; ensuite « Le serveur ne répond pas » + [Réessayer]. Une écriture n'est rejouée automatiquement qu'avec la même clé d'idempotence. Les données déjà affichées ne sont jamais effacées. |
+| **D-019** : pas d'e-mail | « Mot de passe oublié ? » affiche seulement « Adressez-vous à l'administrateur ». Le SUPER_ADMIN réinitialise depuis l'administration ; à la connexion suivante, l'écran « Choisissez votre mot de passe » est obligatoire (`PASSWORD_CHANGE_REQUIRED`). |
+| **D-021** : données créées par le propriétaire | Les écrans d'administration permettent de tout créer sans SQL : salariés, contrats, rayons (palette fermée), comptes de test, droits, rattachements, jours fériés. |
+| **Aperçu « Voir en tant que… »** | Durée de **30 min** (et non 15), fixée **par le serveur** : l'état est stocké dans la session du SUPER_ADMIN (L04 v1.1, `contrats-api.md` §3.10). Le bandeau affiche l'heure de fin (`preview.expiresAt`) et réapparaît après un rechargement grâce à l'en-tête `X-Raynox-Preview`. |
+| **L11 Q1** : double placement | Chevauchement **dans le même rayon** : refusé à la sauvegarde (422 `SHIFT_OVERLAP`, cellules en erreur). Entre deux rayons : alerte non bloquante `SHIFT_OVERLAP_OTHER_DEPARTMENT`. |
+| **L11 Q2** : pause | Calculée par jour, tous rayons confondus, **arrondie à la minute inférieure** (`PER_DAY_FLOOR`) : 7 h → 21 min ; 7 h 30 → 22 min. Non déduite des heures. |
+| **L11 Q3** : écart et absences | Semaine avec des congés ou une absence : pas d'écart chiffré, mais la mention « Congés / absence cette semaine » (`contractDeltaStatus: ABSENCE_IN_WEEK`). Jour férié non travaillé : écart calculé, avec l'information « Férié dans la semaine » à côté (`HOLIDAY_IN_WEEK`). |
+| **L11 Q10** : conflit | Pas de bouton « Écraser » en cas de conflit, pour personne. |
+| **L11 Q4 / Q7 / Q14** : visibilité | Une absence est visible tout de suite (elle n'est pas versionnée). Les notes du jour sont visibles des lecteurs au prochain « Publier ». |
 
 Légende des marqueurs : **[Recommandation]** (ce que je propose), **[Hypothèse]** (supposé, à confirmer), **[Décision à prendre par le propriétaire]**. Aucun fait externe daté n'est cité dans ce document, d'où l'absence de marqueur [Vérifié].
 

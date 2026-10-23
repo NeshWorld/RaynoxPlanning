@@ -212,7 +212,7 @@ main { padding: 20px 24px 60px; display: flex; flex-direction: column; gap: 24px
   </table>
 
   <div class="savebar" role="status">
-    <span class="grow"><b>1 changement non enregistré</b> : Claire Montel, Boucherie, Aucun → Lecture.</span>
+    <span class="grow"><b>1 changement non enregistré</b> : Claire Montel, Boucherie, Aucun → Lecture. Effet immédiat après enregistrement. Vous devrez d'abord confirmer votre mot de passe. Donner <b>Édition</b> à quelqu'un l'oblige à activer la vérification en deux étapes.</span>
     <button type="button" class="btn ghost">Annuler</button>
     <button type="button" class="btn primary">Enregistrer les droits</button>
   </div>
@@ -241,17 +241,17 @@ main { padding: 20px 24px 60px; display: flex; flex-direction: column; gap: 24px
 <div class="cols2">
 <section class="card" aria-labelledby="t-create">
   <h2 id="t-create">Créer un compte de test</h2>
-  <p class="info" style="margin:6px 0 12px">Données fictives uniquement pendant l'alpha.</p>
+  <p class="info" style="margin:6px 0 12px">Données fictives uniquement pendant l'alpha. Utilisez des identifiants neutres (ex. <b>testeur1</b>). Confirmation de votre mot de passe demandée avant la création.</p>
   <form class="form-grid" onsubmit="return false" aria-label="Nouveau compte">
     <label class="field">Nom affiché<input type="text" value="Test Boucherie" autocomplete="off"></label>
-    <label class="field">Identifiant<input type="text" value="test.boucherie" autocomplete="off"></label>
+    <label class="field">Identifiant<input type="text" value="testeur3" autocomplete="off"></label>
     <label class="field">Salarié associé (facultatif)<select><option>Aucun</option><option>Karim Lebrec</option></select></label>
     <label class="field">Droit initial sur Boucherie<select><option>Lecture</option><option>Édition</option><option>Aucun</option></select></label>
     <button type="button" class="btn primary">Créer le compte</button>
   </form>
 
   <div class="secret-box" role="alert" aria-labelledby="t-secret">
-    <h3 id="t-secret">Compte « test.boucherie » créé</h3>
+    <h3 id="t-secret">Compte « testeur3 » créé</h3>
     <p>Phrase de passe provisoire, <b>affichée une seule fois</b> :</p>
     <div class="secret-row">
       <code class="secret" id="phrase1">tomate-velo-orage-piano</code>
@@ -277,6 +277,8 @@ main { padding: 20px 24px 60px; display: flex; flex-direction: column; gap: 24px
       <li>Son mot de passe actuel cessera de fonctionner immédiatement.</li>
       <li>Ses sessions ouvertes (téléphone, ordinateur) seront fermées.</li>
       <li>Une nouvelle phrase de passe provisoire s'affichera <b>une seule fois</b>.</li>
+      <li>Son code de vérification en deux étapes n'est pas touché (action séparée : « Réinitialiser le MFA »).</li>
+      <li>Vous devrez d'abord confirmer votre mot de passe.</li>
     </ul>
     <div class="actions"><button type="button" class="btn ghost">Annuler</button><button type="button" class="btn primary">Réinitialiser</button></div>
   </div>

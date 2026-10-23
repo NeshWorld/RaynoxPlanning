@@ -4,7 +4,7 @@
 |---|---|
 | Responsable | Agent 3 — Backend / API |
 | Relecteurs | QA (Agent 6), Frontend (Agent 2), BDD (Agent 4) |
-| Version | **1** (étape 2b), 2026-10-23 — `rulesVersion = 1` |
+| Version | **1.1** (étape 4), 2026-10-23 — `rulesVersion = 1`. v1.1 : hypothèse H-Q16 (R-7.1), cas T-42 à T-61 de QA (L09 §2.4), valeurs de `break_rule` alignées sur L03 v2, champs `decisions` et `error` du format des cas (§11.1). Version 1 : étape 2b. |
 | Statut | Proposition. Les points DM-6, DM-7 et DM-8 attendent une décision du propriétaire. |
 | Portée | Spécification **indépendante du langage**. L'implémentation **Python** (`backend/planning/rules/`) **fait foi** ; la copie **TypeScript** (`packages/rules-ts/`) sert à l'affichage immédiat (L01 §8.2). Les deux exécutent les mêmes cas de test (§11), exportés plus tard en fichiers JSON (`shared/rules-fixtures/`). |
 
@@ -111,7 +111,7 @@ Cahier §3.3 : **3 minutes de pause par heure travaillée, configurable** (`brea
 | **A. Par jour, arrondi inférieur** | `⌊W_jour × r / 60⌋` | 22 | **5** | Proportionnelle (au prorata exact des minutes) ; insensible au découpage de la journée en créneaux ; une seule valeur par jour, facile à lire | Perd au plus 59 secondes par jour |
 | B. Par créneau, arrondi inférieur, puis somme | `Σ ⌊W_créneau × r / 60⌋` | 22 | 4 | Simple à expliquer créneau par créneau | Une journée découpée en petits créneaux **perd** des minutes de pause |
 | C. Par jour, arrondi au plus proche (0,5 vers le haut) | `⌊W_jour × r / 60 + 0,5⌋` | 23 | 5 | Écart moyen nul | Moins intuitif (« pourquoi 23 ? ») ; 0,5 à traiter de la même façon en Python et en TypeScript |
-| D. Par heure **entière** commencée ou complète | `⌊W_jour / 60⌋ × r` | 21 | 3 | « 3 minutes par heure » au sens littéral | Une heure entamée ne compte pas ; 7 h 59 = 21 min comme 7 h |
+| D. Par heure **complète** | `⌊W_jour / 60⌋ × r` | 21 | 3 | « 3 minutes par heure » au sens littéral | Une heure entamée ne compte pas ; 7 h 59 = 21 min comme 7 h |
 | E. Par semaine | `⌊W_semaine × r / 60⌋` | — | — | Le plus précis sur la semaine | Pas de pause par jour, alors que la grille l'affiche (cahier §3.1) |
 
 **[Recommandation] Option A : par jour, sur la somme des minutes du jour (tous rayons confondus), arrondie à la minute inférieure.**
@@ -124,7 +124,7 @@ pauseSemaine(e, W)   = Σ pauseJour(e, d)     (et non une pause recalculée sur 
 - **Créneau qui passe minuit** : il compte dans la journée de sa `workDate` (R-1.3), donc sa pause aussi.
 - **Renfort le même jour** dans un autre rayon : la pause se calcule sur la journée entière ; une journée partagée entre deux rayons ne perd pas de minutes.
 - Le calcul se fait en **entiers** : `(W × r) // 60` (division entière), ce qui évite toute différence d'arrondi entre Python et TypeScript.
-- Le choix est enregistré dans `business_setting.break_rule` (`PER_DAY_FLOOR`) et dans le `rules_snapshot` de chaque publication, pour qu'un changement futur ne réécrive pas le passé (ajout de colonne à L03, `contrats-api.md` §7.1).
+- Le choix est enregistré dans `business_setting.break_rule` et dans le `rules_snapshot` de chaque publication, pour qu'un changement futur ne réécrive pas le passé. Valeurs autorisées par le `CHECK` de L03 v2 §2.14, alignées sur le tableau : **A = `PER_DAY_FLOOR`** (défaut), B = `PER_SHIFT_FLOOR`, C = `PER_DAY_ROUND`, D = `PER_FULL_HOUR`. L'option E n'a pas de valeur : elle est écartée.
 
 **[Décision à prendre par le propriétaire] (DM-7)** : valider l'option A, ou en choisir une autre du tableau.
 
@@ -222,6 +222,21 @@ Conséquences voulues :
 - un créneau de nuit (`22:00 → 06:00`) appartient à la période de sa `workDate`, donc la fin de la période est le lendemain à 06:00 ;
 - un renfort dans un autre rayon le même jour fait partie de la même période.
 
+**Hypothèse H-Q16 (L11 Q16) : une nuit coupée à minuit forme une seule période.** [Hypothèse — recommandation de l'orchestrateur et de QA (Q-QA-1), **non encore validée** par le propriétaire]
+
+- Si la période du jour `d` finit **exactement à 00:00** (heure murale) le jour `d'` = `d + 1`, et que la période du jour `d'` **commence exactement à cet instant** (repos = 0), alors `d` et `d'` forment **une seule période de travail**, que l'on peut appeler une période étendue :
+
+  ```
+  SI finPériode(e, d) = UTC(d + 1, 00:00) = débutPériode(e, d + 1)
+  ALORS période étendue = [ débutPériode(e, d) ; max(finPériode(e, d), finPériode(e, d + 1)) ]
+  ```
+
+  Il n'y a **aucune** alerte de repos entre `d` et `d + 1`. Le repos suivant se mesure depuis la fin de la période étendue. La règle s'applique en chaîne si la nuit suivante est aussi coupée à minuit.
+- **Ne change pas** : la durée de chaque créneau, le jour où elle est comptée (R-1.3 : 120 min le 26, 360 min le 27 dans T-49), ni la pause, qui reste calculée **par jour de début** (R-3).
+- **Hors de cette hypothèse** : deux créneaux de jours différents qui se touchent à une **autre** heure que minuit (exemple : nuit `22:00 → 05:00 +1`, puis créneau du lendemain qui commence à `05:00`) restent deux périodes, avec l'alerte « repos 0 min ». **[Recommandation Backend, à soumettre au propriétaire]** : généraliser H-Q16 à **tout** repos exactement nul (« deux créneaux qui se touchent forment une seule période »). Ce serait plus simple à expliquer, et cela correspond à la même réalité : un travail continu. Je n'applique pas cette variante tant que Q16 n'est pas tranchée.
+- Si Q16 est **refusée**, la règle stricte s'applique (alerte « repos 0 min », cas T-49 variante « règle stricte ») ; l'interface peut alors suggérer de saisir `22:00 → 06:00` en un seul créneau.
+- Paramètre : la règle est codée, pas configurable. Son choix entre dans `rulesVersion` (passage à 2 au moment de la décision).
+
 ### R-7.2 Repos entre deux périodes
 
 Pour deux journées de travail **consécutives** du salarié (`d`, puis `d'` = la prochaine date après `d` qui a au moins un créneau compté) :
@@ -232,7 +247,8 @@ repos(e, d → d') = débutPériode(e, d') − finPériode(e, d)     en minutes,
 
 - Alerte `DAILY_REST_SHORT` (WARNING) si `repos < minDailyRestMinutes` (comparaison **stricte** : 660 min exactement = pas d'alerte).
 - L'alerte est **datée du jour `d'`** (le jour de la reprise), avec `restMinutes`, `thresholdMinutes`, la fin et le début concernés (`contrats-api.md` §3.3.2).
-- Si `repos ≤ 0` (la période suivante commence avant la fin de la précédente), le chevauchement est signalé par R-8 ; l'alerte de repos indique `restMinutes = 0`.
+- Si `repos < 0` (la période suivante commence avant la fin de la précédente), le chevauchement est signalé par R-8 ; l'alerte de repos indique `restMinutes = 0`.
+- Si `repos = 0` exactement : une seule période sous H-Q16 quand la jonction est à minuit (aucune alerte) ; sinon alerte avec `restMinutes = 0`.
 - `minDailyRestMinutes = 0` désactive l'alerte.
 - Les alertes sont **non bloquantes** (cahier §3.9) : jamais d'erreur.
 
@@ -356,6 +372,32 @@ Les valeurs ont été **recalculées** le 2026-10-23 avec une implémentation de
 | T-40 | Semaine ISO de fin d'année | dates `2026-12-31` et `2027-01-03` | toutes deux en **`2026-W53`** ; `2027-W53` → **`VALIDATION_ERROR`** |
 | T-41 | Semaine du changement d'heure | `2026-W43` | le dimanche 25 octobre a `dstChange = FALL_BACK`, `dayLengthMinutes = 1500` |
 
+**Cas ajoutés par QA (L09 §2.4), intégrés en v1.1.** Les valeurs ont été **recalculées** par le Backend le 2026-10-23 avec la même implémentation de référence (`zoneinfo`) et sont identiques à celles de QA [Vérifié par calcul].
+
+| # | Scénario | Entrée | Résultat attendu |
+|---|---|---|---|
+| T-42 | Fin juste **avant** l'heure répétée | `2026-10-25 00:00→01:59` | durée **119**, accepté (01:59 est unique) |
+| T-43 | Nuit qui traverse l'heure répétée, fin à 03:00 | `2026-10-24 23:00→03:00 +1` | durée **300** (5 h réelles, 4 h à l'horloge) ; accepté |
+| T-44 | Début **dans** l'heure inexistante | `2026-03-29 02:00→06:00` | refus **`TIME_NOT_UNIQUE_DST`** |
+| T-45 | Fin à 03:00 le matin du passage à l'heure d'été | `2026-03-29 01:00→03:00` | durée **60** (2 h à l'horloge) |
+| T-46 | Journée entière les deux dimanches | `2026-10-25 00:00→08:00` ; `2026-03-29 00:00→08:00` | **540** ; **420** |
+| T-47 | Semaine du passage à l'heure d'été | `2026-W13` | le dimanche 29 mars a `dstChange = SPRING_FORWARD`, `dayLengthMinutes = 1380` |
+| T-48 | Repos qui traverse l'heure d'été, **exactement** au seuil | `2026-03-28 …→20:00` puis `2026-03-29 08:00→…` | repos **660** réelles (12 h à l'horloge) → **aucune** alerte |
+| T-49 | **Minuit** : fin à 00:00, reprise à 00:00 | `2026-10-26 22:00→00:00 +1` et `2026-10-27 00:00→06:00` (même rayon) | **pas** de chevauchement ; heuresJour 26 = **120**, 27 = **360** ; pauses **6** et **18**. **Sous H-Q16** (référence actuelle, marquée `"decisions": ["H-Q16"]`) : **une seule période**, **aucune** alerte de repos. **Variante « règle stricte »** (si Q16 est refusée) : `DAILY_REST_SHORT` datée du 27, `restMinutes = 0`. |
+| T-50 | Créneau qui **commence** à 00:00 | `2026-10-27 00:00→06:00` | durée **360**, compté le **27** |
+| T-51 | Durées extrêmes | `2026-10-27 23:59→00:00 +1` ; `2026-10-27 00:01→00:00 +1` | **1** ; **1 439** (plus long créneau possible) |
+| T-52 | Bornes de semaines ISO | `2026-W53` ; `2027-W01` ; `2020-W53` ; `2032-W53` ; date `2024-12-30` ; `2027-W53`, `2026-W54`, `2026-W00`, `2026-w44` | `2026-W53` = 28 déc. 2026 → 3 janv. 2027 ; `2027-W01` commence le 4 janv. 2027 ; `2020-W53` (lundi 28 déc. 2020) et `2032-W53` (lundi 27 déc. 2032) **existent** ; le 30 déc. 2024 est en **`2025-W01`** ; les quatre derniers → **`VALIDATION_ERROR`** |
+| T-53 | Repos à cheval sur deux **années** | `2027-01-03 13:00→21:00` (planning `2026-W53`) puis `2027-01-04 06:00→12:00` (planning `2027-W01`) | repos **540** → alerte datée du **4 janvier 2027** ; vue `2026-W53` : `crossesWeek = "NEXT"` ; vue `2027-W01` : `"PREVIOUS"` |
+| T-54 | Nuit du dernier dimanche de la semaine 53 | `2027-01-03 22:00→06:00 +1` | durée **480**, comptée en **`2026-W53`** |
+| T-55 | `workDate` hors de la semaine du planning | planning `2026-W44`, créneau `2026-11-02` | refus **`SHIFT_OUTSIDE_WEEK`** |
+| T-56 | Formats d'heure refusés | `24:00`, `9:00`, `09:00:00`, `09:5`, `25:00`, `09h00` | **`VALIDATION_ERROR`** (format API `HH:MM` strict ; la saisie souple est convertie par l'interface) |
+| T-57 | Arrondis des petits volumes et autre taux | 19, 20 et 59 min travaillées (r = 3) ; 450 min avec r = 15 | pauses **0**, **1**, **2** ; **112** |
+| T-58 | Après une nuit de 25 h, reprise l'après-midi | `2026-10-24 22:00→06:00 +1` puis `2026-10-25 17:00→…` | repos **660** → aucune alerte |
+| T-59 | Ordre des créneaux | les créneaux de T-24 fournis dans l'ordre inverse | résultats **identiques** à T-24 |
+| T-60 | Créneau de presque 24 h commencé le samedi précédent | vue `2026-W45` ; `2026-10-31 23:58→23:57 +1` (fin dim. 1er nov. 23:57) ; `2026-11-02 06:00→…` | durée **1 439** ; repos **363** → alerte datée du 2 nov., `crossesWeek = "PREVIOUS"` ; ce créneau doit figurer dans `neighbors.previous` (fenêtre de 3 jours, R-7.5) |
+| T-61 | Fuseau de la machine | tous les cas, sous 4 valeurs de la variable `TZ` | résultats identiques |
+| T-62 | Créneaux qui se touchent **ailleurs** qu'à minuit (ajout Backend) | `2026-10-26 22:00→05:00 +1` puis `2026-10-27 05:00→09:00` | **Sous H-Q16** : deux périodes, `DAILY_REST_SHORT` daté du 27, `restMinutes = 0`. Si la variante généralisée de R-7.1 est retenue : une seule période, aucune alerte. |
+
 ### 11.1 Format des fichiers de cas communs (proposition)
 
 Un fichier par famille (`durees.json`, `pauses.json`, `repos.json`, `chevauchements.json`, `contrat.json`, `semaines.json`), chaque cas suivant la forme de L01 §8.2 :
@@ -385,6 +427,7 @@ Un fichier par famille (`durees.json`, `pauses.json`, `repos.json`, `chevaucheme
 - `portee` : `"commun"` (Python **et** TypeScript) par défaut. `"serveur"` seulement si Frontend démontre qu'un cas ne peut pas être reproduit dans le navigateur ; je recommande que **tous** les cas de changement d'heure restent communs, car l'interface affiche aussi des durées ces nuits-là.
 - Une modification de règle commence **par les cas de test** et augmente `rulesVersion` (L01 §8.2 point 6).
 - Les identifiants sont fictifs (`e1`, `r1`) : aucune donnée réelle dans les fichiers.
+- **Ajouts de QA acceptés (L09 §2.1)** : champ `decisions` (liste des décisions ou hypothèses dont dépend le résultat : `"DM-6=refus"`, `"DM-7=A"`, `"DM-8=A"`, `"H-Q16"`, `"R-1.4=refus"`) ; `attendu.error` (`{ "code", "shiftRef" }`) pour un cas de refus ; comparaison **partielle** (seules les clés de `attendu` sont vérifiées, mais la liste des codes d'alerte doit être **exacte**) ; schéma JSON vérifié en CI des deux côtés. Les cas à deux variantes (T-49, T-62) sont écrits **deux fois** (`T-49` et `T-49-strict`), et le test de complétude ignore les suffixes de variante.
 
 ---
 
@@ -398,3 +441,4 @@ Un fichier par famille (`durees.json`, `pauses.json`, `repos.json`, `chevaucheme
 6. **Écart au contrat** : tolérance ; sous-contrat = alerte ou simple information ?
 7. **Repos** : exceptions à prévoir ?
 8. **Créneau pendant une absence** : neutralisé (recommandé) plutôt que supprimé ou compté ?
+9. **Q16 (H-Q16)** : une nuit saisie en deux créneaux qui se touchent à minuit forme une seule période de travail (recommandé) ? Et faut-il l'étendre à **tout** contact entre deux créneaux de jours différents (recommandation Backend, cas T-62) ?

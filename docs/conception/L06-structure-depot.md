@@ -4,7 +4,7 @@
 |---|---|
 | Responsable | Agent 1 — Architecte |
 | Relecteurs | Orchestrateur, Cybersécurité |
-| Statut | **Version 2**. La v1 (monorepo TypeScript) est conservée en **annexe A** |
+| Statut | **Version 2.1** (2026-10-23, revue de l'étape 4) : proxy signé déclaré dans `netlify.toml` au lieu d'un `_redirects` généré (L01 v2.1 §7.2) ; dossier `frontend/e2e/` et Playwright dès la phase 3 (demande QA, L09 DQ-1) ; vérification des types dès la phase 1 (L07) ; dépendance `tzdata` ; chemin de santé Render. La v1 (monorepo TypeScript) est conservée en **annexe A** |
 | Date | 2026-10-22 |
 | Hypothèses | Stack et hébergement de L01 v2 : Django + Ninja sur Render Free, React + Vite sur Netlify Free, Neon Free, sauvegardes GitHub Actions ; alpha à ~3 utilisateurs ; budget 0 € |
 
@@ -16,7 +16,7 @@ Légende : **[Vérifié]**, **[Non vérifié]**, **[Hypothèse]**, **[Recommanda
 
 1. **Un seul dépôt GitHub privé** pour l'interface, l'API, les règles, les cas de test communs et la documentation : une modification de règle horaire (Python + TypeScript + cas de test) tient dans **une seule pull request**.
 2. **Un dossier = un agent propriétaire** ; les autres relisent.
-3. **Aucun fichier propre à un hébergeur dans le code applicatif** : seuls `netlify.toml`, `frontend/public/_redirects.template` et `render.yaml` (facultatif) dépendent des fournisseurs → portabilité (L01 v2 §12).
+3. **Aucun fichier propre à un hébergeur dans le code applicatif** : seuls `netlify.toml`, `scripts/netlify/` et `render.yaml` (facultatif) dépendent des fournisseurs → portabilité (L01 v2 §12).
 4. **MVP** : seuls les outils indispensables sont mis en place au départ (§6).
 
 ---
@@ -50,7 +50,7 @@ RaynoxPlanning/
 ├── frontend/                        # Interface React + TypeScript + Vite
 │   ├── src/
 │   ├── public/
-│   │   └── _redirects.template      # modèle du proxy /api/* (complété au build selon le contexte)
+│   ├── e2e/                         # Playwright : ~20 parcours, ordinateur + téléphone (QA, dès la phase 3)
 │   ├── package.json
 │   ├── package-lock.json
 │   └── vite.config.ts
@@ -59,7 +59,7 @@ RaynoxPlanning/
 ├── shared/
 │   └── rules-fixtures/              # cas de test JSON communs, lus par pytest ET Vitest
 ├── scripts/
-│   └── netlify/                     # génération de _redirects selon le contexte Netlify
+│   └── netlify/                     # substitution de la cible du proxy signé dans netlify.toml selon le contexte (échoue si le marqueur subsiste)
 ├── .github/
 │   ├── workflows/
 │   │   ├── ci.yml                   # MVP : lint, tests, audits, gitleaks
@@ -70,7 +70,7 @@ RaynoxPlanning/
 │   ├── conception/
 │   ├── adr/                         # une décision technique = un fichier (contexte, décision, conséquences)
 │   └── admin/                       # guides du propriétaire (Agent 7)
-├── netlify.toml                     # build du frontend, en-têtes de sécurité
+├── netlify.toml                     # build du frontend, en-têtes de sécurité, règle /api/* SIGNÉE (cible = marqueur remplacé au build), puis repli SPA
 ├── render.yaml                      # facultatif : description du service Render (« blueprint »)
 ├── .env.example                     # valeurs FICTIVES
 ├── .gitignore
@@ -100,11 +100,12 @@ Remarques :
 | `backend/db/backup/` | BDD (4) | Cyber, Documentation, QA | RB-07 |
 | `backend/db/seeds/` | BDD (4) | Cyber (aucune donnée réelle), QA | |
 | `backend/tests/` | QA (6) pour les scénarios d'autorisation ; Backend pour les tests unitaires | Backend / QA | |
-| `frontend/` | Frontend (2) | QA, Backend, Cyber (bundle) | |
+| `frontend/` (hors `e2e/`) | Frontend (2) | QA, Backend, Cyber (bundle) | |
+| `frontend/e2e/` (v2.1) | QA (6) | Frontend | Parcours Playwright, dès la phase 3 (L09) |
 | `packages/rules-ts/` | Frontend (2) | **Backend (obligatoire)**, QA | |
 | `shared/rules-fixtures/` | QA (6) | Backend, Frontend | Source commune des deux implémentations |
 | `.github/workflows/backup.yml`, `migrate.yml` | BDD (4) | **Cyber (obligatoire)**, Architecte | |
-| `.github/workflows/ci.yml`, `netlify.toml`, `render.yaml`, `scripts/netlify/`, `frontend/public/_redirects.template`, `.env.example`, `.gitignore`, `.gitleaks.toml`, fichiers de version | Architecte (1) | **Cyber (obligatoire)**, Orchestrateur | Fichiers à fort impact sécurité |
+| `.github/workflows/ci.yml`, `netlify.toml`, `render.yaml`, `scripts/netlify/`, `.env.example`, `.gitignore`, `.gitleaks.toml`, fichiers de version | Architecte (1) | **Cyber (obligatoire)**, Orchestrateur | Fichiers à fort impact sécurité |
 | `docs/adr/` | Architecte (1) | Orchestrateur | |
 | `docs/admin/` | Documentation (7) | Cyber, BDD, Architecte | |
 | `docs/conception/` | selon `00-cadrage.md` §5 | | |
@@ -123,8 +124,8 @@ Remarques :
 | Variable | Public / secret | Où | Remarque |
 |---|---|---|---|
 | `VITE_APP_ENV` | Public | Build Netlify / `.env` local | `local` / `staging` / `production` (bandeau « préproduction ») |
-| `API_ORIGIN` | Non secret | Netlify (build), par contexte | URL de l'API à insérer dans `_redirects` (production vs préproduction) |
-| `API_PROXY_SIGNING_SECRET` | **Secret** | Netlify (variable marquée secrète ; scope *Runtime* si les scopes sont disponibles) **et** Render | Signature `x-nf-sign` [Vérifié : https://docs.netlify.com/manage/routing/redirects/rewrites-proxies/] |
+| `API_ORIGIN` | Non secret | Netlify (build), **une valeur par contexte** | URL de l'API substituée au build dans la règle signée de `netlify.toml` (production vs préproduction), L01 v2.1 §7.2 |
+| `API_PROXY_SIGNING_SECRET` | **Secret** | Netlify (variable marquée secrète, **une valeur par contexte** ; sur Free, pas de restriction de scope : aussi lisible au build) **et** Render (chaque service ne connaît que la valeur de son contexte) | Signature `x-nf-sign` [Vérifié : https://docs.netlify.com/manage/routing/redirects/rewrites-proxies/] |
 | `APP_ENV` | Non secret | Render | Doit correspondre au `deploy_context` accepté |
 | `DJANGO_SECRET_KEY` | **Secret** | Render (une valeur par service) | Régénérée en cas de fuite (déconnecte tout le monde) |
 | `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS` | Non secret | Render | Origine du site Netlify |
@@ -178,14 +179,17 @@ API_PROXY_SIGNING_SECRET=CHANGE_ME
 | `npm audit`, ESLint, Prettier, Vitest | Équivalents côté frontend | **Oui** (Vitest pour les cas de test communs) |
 | **gitleaks** | Détecteur de secrets : hook local avant commit **et** CI ; scan de l'historique avant le premier déploiement | **Oui** (exigence du cahier §8.3) |
 | Contrôle du bundle (`envPrefix`, motifs de secrets) | Script de CI | **Oui** |
-| mypy ou pyright | Vérification des types Python | Plus tard (mypy 2.4.0 ou pyright 1.1.414 disponibles [Vérifié PyPI]) |
-| Bandit (séparé) | Analyse de sécurité Python | Plus tard (les règles `S` de Ruff en reprennent l'essentiel) |
+| mypy ou pyright | Vérification des types Python | **Oui, en mode de base dès la phase 1** (alignement sur L07) ; mode strict plus tard (mypy 2.4.0 ou pyright 1.1.414 disponibles [Vérifié PyPI]) |
+| Bandit (séparé) | Analyse de sécurité Python | Hebdomadaire, pour information (L09 §6) ; les règles `S` de Ruff restent la barrière bloquante |
 | Dependabot | Propositions de mises à jour | Plus tard (gratuit, mais génère du bruit) |
-| Playwright | Tests bout en bout | Plus tard (quelques parcours manuels au MVP) |
+| **Playwright** | Tests bout en bout dans un vrai navigateur (Ctrl+Z / Ctrl+Y, vue téléphone, réveil du serveur, conflit) | **Oui, dès la phase 3** (v2.1, demande QA L09 DQ-1 acceptée) : ~20 parcours sous Linux, un sous-ensemble à chaque PR qui touche l'interface ou l'API, le reste chaque nuit ouvrée avec commit ; budget L09 §10 |
+| `tzdata` (paquet Python) | Base des fuseaux horaires figée par `uv.lock`, identique sur Render, en CI et en local (L01 v2.1 §5.5) | **Oui** |
 | CodeQL | Analyse statique | Plus tard ; sur dépôt privé, nécessite une offre GitHub payante [Non vérifié] |
 | Supervision, tableaux de bord | — | Plus tard |
 
-**CI = GitHub Actions** (2 000 minutes/mois gratuites en dépôt privé [Vérifié : https://docs.github.com/en/billing/concepts/product-billing/github-actions]). Chaîne MVP d'une PR : Ruff → pytest (avec un PostgreSQL de service) → pip-audit → Vitest → build du frontend → contrôle du bundle → npm audit → gitleaks.
+**CI = GitHub Actions** (2 000 minutes/mois gratuites en dépôt privé [Vérifié : https://docs.github.com/en/billing/concepts/product-billing/github-actions]). Chaîne MVP d'une PR : Ruff → vérification des types (mode de base) → pytest (avec un PostgreSQL de service) → pip-audit → Vitest → build du frontend → contrôle du bundle → npm audit → gitleaks ; à partir de la phase 3, **+ Playwright court** si la PR touche `frontend/` ou l'API. Le détail des déclencheurs, des durées et des garde-fous de quota est dans **L09 §10**, qui fait foi (≈ 1 240 min/mois en développement soutenu, sur 2 000).
+
+**Contrôle de santé Render (v2.1)** : soit aucun chemin de santé configuré, soit `/healthz`, seul chemin exempté de la vérification de signature, sans accès à la base ni information (L01 v2.1 §7.3).
 
 ---
 

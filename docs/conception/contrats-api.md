@@ -4,7 +4,7 @@
 |---|---|
 | Responsable | Agent 3 — Backend / API |
 | Relecteurs | Architecte (Agent 1), Cybersécurité (Agent 5), Frontend (Agent 2), BDD (Agent 4) |
-| Version | **1** (étape 2b), 2026-10-23 |
+| Version | **1.1** (étape 4, revue croisée), 2026-10-23. Version 1 : étape 2b. Changements de la v1.1 : §0 bis. |
 | Statut | Proposition à valider. Aucun code applicatif. Les extraits Python et JSON sont **illustratifs**. |
 | Pile | Django 5.2 LTS + Django Ninja + django-allauth (mode « headless », client « browser ») + Argon2id, servie par Gunicorn sur Render Free, derrière le proxy Netlify `/api/*` signé (`x-nf-sign`), base Neon Free (D-016, D-017) |
 | Décisions appliquées | D-009 (invisible jusqu'à republication), D-010 (renforts libres), D-011 (rattachement daté), D-012 (« Absent » / « Congés » sans motif), D-013 (alpha, MVP minimal), D-014 (publication par rayon), D-015 (Aucun / Lecture / Édition, attribués par le SUPER_ADMIN), D-018 (réveil d'environ 1 min), D-019 (pas d'e-mail) |
@@ -43,6 +43,22 @@ Légende : **[Vérifié]** (source consultée, lien et date) · **[Non vérifié
 | **Session** | Après la connexion, le serveur crée une session (stockée en base) et donne au navigateur un **cookie** `HttpOnly` qui la désigne. Le JavaScript ne peut pas lire ce cookie. |
 | **Schéma (Pydantic / Ninja)** | Description en Python de la forme attendue d'une requête ou d'une réponse. Ninja refuse automatiquement une requête qui ne la respecte pas, et en tire une documentation OpenAPI. |
 | **OpenAPI** | Description standard et lisible par une machine de tous les endpoints. Elle sert à **générer les types TypeScript** du frontend : les deux côtés ne peuvent pas diverger sans que la compilation le signale. |
+
+---
+
+## 0 bis. Changements de la v1.1 (étape 4)
+
+| # | Changement | Origine | Où |
+|---|---|---|---|
+| C-1 | Colonne `key` renommée **`idempotency_key`** ; seuls les succès sont mémorisés ; **`authorize` est rejouée avant de renvoyer une réponse mémorisée** | L03 v2 §2.17 bis et §12.2 ; condition de Cyber (`strategie-protection-donnees.md` §11 ter.1) | §4.3 |
+| C-2 | Les notes publiées sont lues dans la table **`day_note_published`** (et non dans une colonne `notes_snapshot`) ; nouveau compteur **`notesVersion`** ; « déjà publié » seulement si `draftVersion` **et** `notesVersion` sont inchangés ; l'état « modifications non publiées » tient compte des notes | L03 v2 §2.9, §2.13.1, §6.2 | §3.3.2, §3.5, §3.8b |
+| C-3 | Valeur par défaut d'`audience` des notes : explicite dans l'API | QA DQ-6 | §3.8b |
+| C-4 | Nouvelle route **`GET /api/v1/employees/{employeeId}/contract`** (lecture d'un contrat, 404 si invisible) | QA DQ-2, L04 AA-06 à AA-08 | §3.8c |
+| C-5 | Nouvelle route **`GET /api/v1/me/login-history`** (J-02) ; lecture de ses sessions refusée en aperçu | QA DQ-4, Q-QA-4, Q-QA-5 | §2.2, §3.6b |
+| C-6 | Règle exacte entre `FORBIDDEN_DEPARTMENT` et `FORBIDDEN` pour une **écriture** | QA Q-QA-3 | §1.6 bis |
+| C-7 | Aperçu : acteur relu à chaque requête, expiration **absolue**, refus d'un second aperçu (`PREVIEW_ALREADY_ACTIVE`), aperçu effacé à la connexion et à la réauthentification | Cyber §11 bis.1, L04 v1.1 C9, AV-09 à AV-11 | §3.10 |
+| C-8 | Absences : visibles en Lecture **dès leur enregistrement** pour les semaines déjà publiées (C10 confirmée) | L04 v1.1, L11 Q4 et Q7 | §3.7 |
+| C-9 | Cas de test T-42 à T-61 et hypothèse **H-Q16** (créneaux qui se touchent à minuit) | L09 §2.4, L11 Q16 | `regles-metier.md` |
 
 ---
 
@@ -119,7 +135,7 @@ Toutes les erreurs de `/api/v1` ont **le même corps** (cadrage §3) :
 | `BAD_REQUEST` | 400 | JSON illisible | `{}` |
 | `UNAUTHENTICATED` | 401 | Pas de session, session expirée ou révoquée, compte désactivé (L04 AT-01, AT-02) | `{ "reason": "NO_SESSION" \| "IDLE_TIMEOUT" \| "ABSOLUTE_TIMEOUT" \| "REVOKED" }` |
 | `FORBIDDEN` | 403 | Refus générique : action interdite sur une ressource visible, route réservée au SUPER_ADMIN, requête non signée par le proxy (403 **générique**, sans cause, L05 T-28) | `{}` |
-| `FORBIDDEN_DEPARTMENT` | 403 | Collection d'un rayon sans droit (L04 §4.1) : « Vous n'avez pas accès au planning de ce rayon » | `{ "departmentId" }` |
+| `FORBIDDEN_DEPARTMENT` | 403 | Requête (lecture **ou écriture**) qui désigne un rayon par son identifiant alors que l'utilisateur n'a **aucun** droit sur ce rayon (L04 §4.1) : « Vous n'avez pas accès au planning de ce rayon ». Règle exacte : §1.6 bis. | `{ "departmentId" }` |
 | `CSRF_FAILED` | 403 | Jeton CSRF absent ou faux, `Origin` étranger ou `null` (L04 AT-04) | `{}` |
 | `MFA_REQUIRED` | 403 | MFA exigé et non vérifié dans cette session | `{ "enrolled": true }` |
 | `MFA_ENROLLMENT_REQUIRED` | 403 | MFA exigé mais aucun facteur enregistré : seuls l'enrôlement, `/me` et la déconnexion sont permis | `{}` |
@@ -127,6 +143,7 @@ Toutes les erreurs de `/api/v1` ont **le même corps** (cadrage §3) :
 | `REAUTH_REQUIRED` | 403 | Action sensible sans réauthentification récente (L04 U-03, C-02…) | `{ "methods": ["password", "mfa"] }` |
 | `PREVIEW_READ_ONLY` | 403 | Toute écriture pendant « Voir en tant que… » (L04 C9) | `{}` |
 | `PREVIEW_TARGET_INVALID` | 403 | Cible d'aperçu inactive, soi-même ou SUPER_ADMIN | `{}` |
+| `PREVIEW_ALREADY_ACTIVE` | 409 | `POST /admin/preview` alors qu'un aperçu est déjà actif : il faut d'abord le quitter (Cyber §11 bis.1, L04 C9) | `{ "targetUserId" }` |
 | `SELF_ACTION_FORBIDDEN` | 403 | Le SUPER_ADMIN se désactive ou réinitialise son propre MFA (L04 C11) | `{}` |
 | `NOT_FOUND` | 404 | Objet inexistant **ou** invisible ; route inconnue | `{}` |
 | `METHOD_NOT_ALLOWED` | 405 | Ex. déconnexion en `GET` (L04 AT-05) | `{}` |
@@ -161,6 +178,20 @@ Toutes les erreurs de `/api/v1` ont **le même corps** (cadrage §3) :
 **Ordre de priorité** quand plusieurs erreurs s'appliquent : signature du proxy (403) → session (401) → CSRF (403) → aperçu (403 `PREVIEW_READ_ONLY`) → MFA / mot de passe temporaire (403) → **schéma** (422 `VALIDATION_ERROR`) → visibilité (404) → droit d'action (403) → version (409) → règles métier (422). Remarque : Ninja valide le schéma avant d'entrer dans la vue. Un utilisateur sans droit peut donc recevoir un 422 sur un corps mal formé avant le 403. Cela ne révèle rien sur les données [Recommandation : acceptable].
 
 **Alertes ≠ erreurs.** Les alertes non bloquantes (repos < 11 h, écart au contrat, chevauchement **entre deux rayons**, créneau pendant une absence, jour férié travaillé) ne sont **jamais** des erreurs : elles arrivent dans le champ `alerts` d'une réponse 200 (format au §3.3.3, codes dans `regles-metier.md` §10).
+
+### 1.6 bis `FORBIDDEN_DEPARTMENT`, `FORBIDDEN` ou `NOT_FOUND` ? (réponse à Q-QA-3)
+
+La règle est la même pour une lecture et pour une écriture. Elle dépend de **ce que l'URL désigne** et du **niveau** de l'utilisateur (le sujet, en aperçu) sur le rayon concerné, **lu en base** :
+
+| L'URL ou le corps désigne… | Niveau sur ce rayon | Réponse |
+|---|---|---|
+| un **rayon** par son identifiant (`/departments/{id}/…` : vue semaine, sauvegarde, publication, historique, notes, absences d'un rayon), ou un rayon cible (`transfer.targetDepartmentId`) | **Aucun** | **403 `FORBIDDEN_DEPARTMENT`** (le rayon n'est pas secret, P-01) |
+| idem | **Lecture**, et l'action exige Édition (P-05, P-06, P-07, P-11, N-01, A-01 à A-03, `mode=draft`, `context`) | **403 `FORBIDDEN`** (`details.requiredLevel = "EDIT"`) |
+| un **objet** par son identifiant (créneau dans un lot, absence, note, salarié, contrat) | objet invisible pour le sujet | **404 `NOT_FOUND`** (indiscernable d'un objet inexistant, L04 §4.1) |
+| un objet **visible** | action interdite (ex. lecteur qui modifie une note qu'il voit) | **403 `FORBIDDEN`** |
+| une route `/admin/*` | pas SUPER_ADMIN | **403 `FORBIDDEN`** |
+
+Exemples testables : L1 (Lecture R1) qui sauvegarde R1 → 403 `FORBIDDEN` ; L1 qui sauvegarde R2 → 403 `FORBIDDEN_DEPARTMENT` ; E1 qui supprime dans R1 un créneau de R2 → 404 ; E1 qui transfère vers R2 sans droit sur R2 → 403 `FORBIDDEN_DEPARTMENT` ; E1 avec Lecture seule sur R2 → 403 `FORBIDDEN` (C5).
 
 ---
 
@@ -201,7 +232,9 @@ Chemins relatifs à `/api/auth/browser/v1`. Tous passent par la signature du pro
 | `POST /account/password/change` `{ "current_password", "new_password" }` | Changer **son** mot de passe (U-08) | Lève le drapeau `mustChangePassword`. **Toutes les autres sessions** de l'utilisateur sont révoquées (L05 §4.6) [Hypothèse : comportement d'allauth à vérifier, sinon ajouté par un signal]. |
 | `/account/authenticators/...` (TOTP, codes de récupération, WebAuthn) | Gérer **son** MFA (U-08) | Réauthentification exigée par allauth |
 
-Gestion de **ses** sessions (U-09) : l'application `allauth.usersessions` liste et révoque les sessions d'un utilisateur [Hypothèse : à confirmer à l'installation ; elle ajoute une table qui manque à L03 §2.5]. Sinon, nous ajoutons une petite table `user_session_index` (identifiant de session ↔ utilisateur) pour révoquer « toutes les sessions » d'un compte (U-02, U-10), car la table `django_session` ne permet pas de chercher par utilisateur.
+Gestion de **ses** sessions (U-09) : l'application `allauth.usersessions` garde la trace des sessions authentifiées d'un utilisateur [Vérifié par la BDD, L03 v2 §2.5 et rapport étape 3] ; son fonctionnement en mode headless reste à confirmer à l'installation [Hypothèse]. Repli : une petite table `user_session_index` (identifiant de session ↔ utilisateur), pour révoquer « toutes les sessions » d'un compte (U-02, U-10). Réglages et conditions de Cyber (`strategie-protection-donnees.md` §11 ter.2) : `USERSESSIONS_TRACK_ACTIVITY = False` ; ligne supprimée avec la session (à vérifier avec `clearsessions`) ; l'adresse IP enregistrée n'est **ni affichée** comme celle de l'utilisateur **ni utilisée** pour une décision tant que l'en-tête fiable du proxy n'est pas identifié, et elle n'est jamais copiée dans l'audit.
+
+Pendant un **aperçu**, la lecture et la révocation de **ses** sessions sont refusées : **403 `FORBIDDEN`** (L04 U-09 « Non » en aperçu ; réponse à Q-QA-4). Les sessions de la cible ne sont jamais montrées.
 
 ### 2.3 Nos endpoints autour de la session
 
@@ -306,9 +339,11 @@ Vue d'ensemble :
 | 3.4 | `POST /api/v1/departments/{departmentId}/weeks/{isoWeek}/draft/save` | P-05, S-01 à S-05 |
 | 3.5 | `POST /api/v1/departments/{departmentId}/weeks/{isoWeek}/publications` ; `GET` (historique) | P-06, P-11 |
 | 3.6 | `GET /api/v1/me/schedule` | S-06 Conc., A-04 Conc., E-05 Conc., N-02 (C1) |
+| 3.6b | `GET /api/v1/me/login-history` (v1.1) | J-02 |
 | 3.7 | `GET/POST /api/v1/absences`, `PATCH/DELETE /api/v1/absences/{id}` | A-01 à A-06 |
 | 3.8 | `GET /api/v1/employees/search` | E-02 |
 | 3.8b | Notes : `POST /api/v1/departments/{departmentId}/notes`, `PATCH/DELETE /api/v1/notes/{id}` | N-01 |
+| 3.8c | `GET /api/v1/employees/{employeeId}/contract` (v1.1) | E-05, E-06 |
 | 3.9 | `/api/v1/admin/...` | E-03 à E-08, U-01 à U-10, C-02 à C-05, J-01 |
 | 3.10 | `POST/DELETE /api/v1/admin/preview` | U-11, U-12, C9 |
 
@@ -370,13 +405,14 @@ Une semaine jamais sauvegardée renvoie **200** avec des listes vides et `planni
     "exists": true,
     "state": "PUBLISHED_WITH_CHANGES",
     "draftVersion": 7,
+    "notesVersion": 2,
     "draftUpdatedAt": "2026-10-23T08:51:00Z",
     "draftUpdatedBy": { "displayName": "Marc Ferrandi" },
     "lastPublication": {
       "number": 2, "publishedAt": "2026-10-22T15:05:00Z",
-      "publishedBy": { "displayName": "Claire Montel" }, "sourceDraftVersion": 5
+      "publishedBy": { "displayName": "Claire Montel" }, "sourceDraftVersion": 5, "sourceNotesVersion": 1
     },
-    "unpublishedChanges": { "changedShiftCount": 3, "affectedEmployeeIds": ["…", "…"] }
+    "unpublishedChanges": { "changedShiftCount": 3, "affectedEmployeeIds": ["…", "…"], "notesChanged": true }
   },
   "permissions": { "level": "EDIT", "canEdit": true, "canPublish": true,
                    "canManageAbsences": true, "canManageNotes": true, "canSeeContracts": true },
@@ -421,13 +457,13 @@ Règles de construction :
 
 | Champ | Contenu exact | Projection selon les droits |
 |---|---|---|
-| `planning.state` | `NEVER_SAVED`, `DRAFT_ONLY`, `PUBLISHED`, `PUBLISHED_WITH_CHANGES` (déduit, L03 §2.9). Pour un lecteur : `PUBLISHED` ou `NOT_PUBLISHED` seulement. | `draftVersion`, `draftUpdatedBy`, `unpublishedChanges` : **absents** pour Lec(R) (P-04) |
+| `planning.state` | `NEVER_SAVED`, `DRAFT_ONLY`, `PUBLISHED`, `PUBLISHED_WITH_CHANGES` (déduit, L03 v2 §2.9). `PUBLISHED_WITH_CHANGES` si `draftVersion > sourceDraftVersion` **ou** `notesVersion > sourceNotesVersion` de la dernière publication. Pour un lecteur : `PUBLISHED` ou `NOT_PUBLISHED` seulement. | `draftVersion`, `notesVersion`, `draftUpdatedBy`, `unpublishedChanges`, `lastPublication.source*Version` : **absents** pour Lec(R) (P-04) |
 | `employees` | Salariés dont le **rayon effectif** est R au moins un jour de la semaine (rattachement daté compris, D-011), **plus** ceux qui ont un créneau dans le planning de R (renfort entrant, `membership: "REINFORCEMENT_ONLY"`). `membership` : `MEMBER`, `TEMPORARY_ASSIGNMENT`, `REINFORCEMENT_ONLY`. Salariés actifs, plus les inactifs qui ont un créneau cette semaine. | `weeklyContractMinutes`, `contractDeltaMinutes`, `contractDeltaStatus` : seulement si E-05 l'autorise (SA, Éd(R), et **jamais** pour un renfort entrant, E-06) ; absents pour Lec(R) (C2), sauf pour la propre ligne du lecteur (Conc.) |
 | `shifts` | Créneaux du planning de R dans la version demandée (`shift_draft` ou dernière `shift_published`). `workedMinutes` = durée réelle (R-1). `neutralized: true` = créneau pendant une absence (R-6), affiché mais non compté. | — |
 | `externalShifts` | Créneaux des salariés de la liste dans **d'autres** rayons, cette semaine : renforts **sortants** (S-07, L03 §4.2) et autres engagements. Version utilisée pour chaque autre rayon R2 : le **brouillon** si l'utilisateur est SA ou a Éd(R2), sinon la **version publiée** (C4 : jamais le brouillon d'un rayon sans Édition) [Recommandation]. La même règle sert aux totaux tous rayons et aux alertes. | Lec(R) : seulement les créneaux publiés, sans `departmentId` si Lecture n'est pas accordée sur R2 (`kind: "OTHER_DEPARTMENT"`) [Recommandation, à valider par Cyber, L03 §4.3] |
 | `neighbors` | Pour chaque salarié de la liste : ses créneaux dont `workDate` tombe dans les **3 jours avant** `startDate` et les **2 jours après** `endDate` (justification : `regles-metier.md` R-7.5), tous rayons confondus (même règle de version que `externalShifts`). Sert au repos de 11 h entre deux semaines (R-7.5). | Idem |
-| `absences` | Absences qui touchent la semaine, salariés de la liste | Lec(R) : catégorie et dates, **semaines publiées seulement** (C10), sans auteur. Renfort entrant : visible pour Éd(R) (A-05). |
-| `notes` | Notes du jour pour R et pour tout le magasin | Lec(R) : notes **publiées** (§3.8b) ; Éd(R) : notes actuelles |
+| `absences` | Absences qui touchent la semaine, salariés de la liste | Lec(R) : catégorie et dates, seulement si la semaine a **au moins une publication**, et alors **dès leur enregistrement**, même ajoutées après la dernière publication (L04 v1.1 C10, L11 Q4 et Q7) ; jamais l'auteur. Semaine jamais publiée : `absences: []`. Renfort entrant : visible pour Éd(R) (A-05). |
+| `notes` | Notes de rayon (R) et notes du magasin, pour la semaine. Chaque note : `{ id, date, scope: "DEPARTMENT" \| "STORE", body, audience? }` | Éd(R), SA : table de travail `day_note` (toutes les notes de R, `audience` présent). Lec(R) : notes de R lues dans **`day_note_published`** de la **dernière publication** (seules les notes `ALL` y sont copiées, L03 v2 §2.13.1), plus les notes du magasin `ALL` lues dans `day_note` (non versionnées, L03 v2 §2.13) ; `audience` absent. Semaine jamais publiée : seulement les notes du magasin. |
 | `alerts` | Calculées par le serveur (`regles-metier.md`), sur la vue demandée : brouillon de R + versions visibles des autres rayons | Lec(R) : pas d'alerte d'écart au contrat sur les collègues (C2) |
 | `week.days[].dstChange` | `null` ou `{ "type": "SPRING_FORWARD" \| "FALL_BACK", "dayLengthMinutes": 1380 \| 1500 }` | — |
 
@@ -539,18 +575,18 @@ Le serveur renvoie la **vue complète recalculée** : l'interface remplace ses t
 
 - **Droit** : P-06 : SA ou Éd(R), condition C6.
 - **Idempotence** : **clé exigée** (`Idempotency-Key`), stockée dans `planning_publication.idempotency_key` (`UNIQUE`, L03 §2.10.3).
-- **Corps** : `{ "expectedDraftVersion": 8 }`.
+- **Corps** : `{ "expectedDraftVersion": 8, "expectedNotesVersion": 2 }`. `expectedNotesVersion` est **facultatif** [Recommandation] : s'il est fourni et diffère de `notes_version`, réponse 409 `VERSION_CONFLICT` (`details.currentNotesVersion`), pour ne pas publier une note que l'utilisateur n'a pas vue. L03 v2 §6.2 ne vérifie que `draft_version` : c'est compatible, la vérification s'ajoute.
 - **Principe** : publie **le dernier brouillon sauvegardé**, et seulement lui. **[Recommandation]** Si l'écran contient des modifications non sauvegardées, l'interface appelle d'abord la sauvegarde (§3.4), montre le récapitulatif (L08 §5.3) à partir de la réponse, puis publie. Pour l'utilisateur, « Publier » sauvegarde aussi ; techniquement, ce sont deux requêtes courtes, chacune bien en dessous des 26 s, avec chacune sa clé.
 
 Traitement (une transaction, L03 §6.2) :
 
-1. `authorize(P-06, R)`.
+1. `authorize(P-06, R)` (toujours **avant** le rejeu : un utilisateur qui a perdu Édition reçoit 403, pas la publication mémorisée).
 2. Clé déjà utilisée **pour ce planning** → 200 avec la publication existante, `"replayed": true`. Clé utilisée pour un autre planning → 422 `IDEMPOTENCY_KEY_REUSED`.
-3. `SELECT … FROM planning_week WHERE … FOR UPDATE` ; planning inexistant → 422 `NOTHING_TO_PUBLISH` ; `draft_version ≠ expectedDraftVersion` → **409 `VERSION_CONFLICT`** (mêmes détails qu'au §3.4.4).
-4. La dernière publication a déjà `source_draft_version = draft_version` → 200 avec cette publication, `"alreadyPublished": true` : rien de nouveau n'est créé.
-5. Calcul de `worked_minutes` de chaque créneau (R-1, en UTC) et des totaux ; `rules_snapshot` (paramètres en vigueur) ; copie des notes (§3.8b).
-6. Insertion de `planning_publication` (numéro = maximum + 1) puis de `shift_published`.
-7. Audit `PLANNING.PUBLISH` (semaine, rayon, numéro, version).
+3. `SELECT id, draft_version, notes_version … FOR UPDATE` ; planning inexistant → 422 `NOTHING_TO_PUBLISH` ; `draft_version ≠ expectedDraftVersion` (ou `notes_version ≠ expectedNotesVersion` s'il est fourni) → **409 `VERSION_CONFLICT`** (mêmes détails qu'au §3.4.4).
+4. La dernière publication a déjà `source_draft_version = draft_version` **et** `source_notes_version = notes_version` → 200 avec cette publication, `"alreadyPublished": true` : rien de nouveau n'est créé. Si **seules les notes** ont changé, une nouvelle publication est créée (voulu, L03 v2 §6.2).
+5. Calcul de `worked_minutes` de chaque créneau (R-1, en UTC) et des totaux ; `rules_snapshot` (paramètres en vigueur, dont `break_rule` et `contract_tolerance_minutes`).
+6. Insertion de `planning_publication` (numéro = maximum + 1, `source_draft_version`, `source_notes_version`), puis de `shift_published`, puis de **`day_note_published`** (notes de R de la semaine avec `audience = 'ALL'`, L03 v2 §6.2).
+7. Audit `PLANNING.PUBLISH` (semaine, rayon, numéro, `draft_version`, `notes_version`).
 8. `COMMIT` : les salariés voient la nouvelle version **à cet instant** (L03 §6.2).
 
 **Réponse 201** (création) ou **200** (réessai ou déjà publié) :
@@ -558,7 +594,7 @@ Traitement (une transaction, L03 §6.2) :
 ```json
 {
   "publication": { "number": 3, "publishedAt": "2026-10-23T09:02:00Z", "sourceDraftVersion": 8,
-                   "shiftCount": 41, "totalWorkedMinutes": 6600 },
+                   "sourceNotesVersion": 2, "shiftCount": 41, "totalWorkedMinutes": 6600 },
   "replayed": false,
   "alreadyPublished": false,
   "alerts": [ "…alertes non bloquantes de la version publiée…" ]
@@ -613,14 +649,21 @@ Les alertes **ne bloquent pas** la publication (cahier §3.9). Le récapitulatif
 - Compte sans fiche salarié (le propriétaire, par exemple) : 200 avec `hasEmployeeProfile: false` et `weeks: []`.
 - **Idempotence** : lecture.
 
+### 3.6b `GET /api/v1/me/login-history` — mon historique de connexions (J-02)
+
+- **Droit** : J-02 : tout utilisateur connecté, **pour lui-même** ; **aperçu → 403 `FORBIDDEN`** (L04 J-02 « Non » en aperçu). Réponse à DQ-4 / Q-QA-5 : l'endpoint est **dans le MVP**, car il ne coûte qu'une requête sur `audit_event` (déjà alimentée par les événements `AUTH.*`, L05 §6.1). Il peut glisser hors MVP sans conséquence si le planning de développement l'exige.
+- **Paramètres** : `limit` (défaut 20, au plus 50) ; 90 derniers jours seulement.
+- **Réponse 200** : `{ "events": [ { "occurredAt", "eventType": "AUTH.LOGIN" | "AUTH.LOGIN_FAILED" | "AUTH.LOGOUT" | "AUTH.MFA_FAILED" | "AUTH.PASSWORD_CHANGED", "outcome" } ] }`. Filtre en dur : `actor_user_id = moi` **ou** (échec de connexion visant mon identifiant). **Pas** d'adresse IP tant que l'en-tête fiable du proxy n'est pas identifié (Cyber §11 ter.2, point 3) ; ensuite, seulement l'IP tronquée (L11 S6). Jamais le nom d'un autre utilisateur.
+- **Idempotence** : lecture.
+
 ### 3.7 Absences et congés (D-012)
 
-Une absence = `{ id, employeeId, kind: "ABSENT" | "LEAVE", startDate, endDate }`. **Aucun** motif, **aucun** champ texte (L04 §3.3). Une absence n'est pas versionnée : visible des éditeurs dès son enregistrement (L03 §2.11). Rayon qui détermine le droit : le rayon **de rattachement** du salarié à la date de début (L04 §1.5).
+Une absence = `{ id, employeeId, kind: "ABSENT" | "LEAVE", startDate, endDate }`. **Aucun** motif, **aucun** champ texte (L04 §3.3). Une absence n'est pas versionnée : visible des éditeurs dès son enregistrement (L03 §2.11), et des lecteurs dès son enregistrement **pour les semaines qui ont au moins une publication** (L04 v1.1 C10, confirmée par Cyber ; recommandation L11 Q4 et Q7, non encore validée par le propriétaire). Rayon qui détermine le droit : le rayon **de rattachement** du salarié à la date de début (L04 §1.5).
 
 #### `GET /api/v1/absences`
 
 - **Paramètres** : `departmentId` (obligatoire), `month=YYYY-MM` **ou** `from`/`to` (62 jours au plus).
-- **Droit** : A-04, A-06 : SA, Éd(R) : tout ; Lec(R) : catégorie et dates, **semaines publiées seulement** (C10), sans auteur ; Auc(R) → 403 `FORBIDDEN_DEPARTMENT`. Ses propres absences : par « Mon planning ».
+- **Droit** : A-04, A-06 : SA, Éd(R) : tout ; Lec(R) : catégorie et dates, pour les jours des semaines ISO qui ont **au moins une publication** de R (les parties d'une absence qui tombent dans une semaine jamais publiée sont **coupées**), sans auteur (C10) ; Auc(R) → 403 `FORBIDDEN_DEPARTMENT`. Ses propres absences : par « Mon planning ».
 - **Réponse 200** : `{ "employees": [ { "id", "displayName" } ], "absences": [ … ], "holidays": [ { "date", "label" } ] }`. `createdBy` est présent seulement pour SA et Éd(R).
 
 #### `POST /api/v1/absences` — déclarer
@@ -652,16 +695,32 @@ Une absence = `{ id, employeeId, kind: "ABSENT" | "LEAVE", startDate, endDate }`
 
 ### 3.8b Notes de journée
 
-**Problème signalé (voir §7)** : L04 rattache les notes au **planning** (N-02 « notes de la version publiée », N-03 « notes du brouillon »), alors que L03 `day_note` n'est pas versionnée. **[Recommandation]** Garder `day_note` telle quelle pour l'édition, et copier, à chaque publication, les notes de la semaine du rayon et du magasin dans une colonne `planning_publication.notes_snapshot jsonb`. Les lecteurs voient les notes publiées, les éditeurs les notes actuelles. Cela respecte D-009 et L04 pour un coût d'une colonne.
+**Modèle (v1.1, aligné sur L03 v2 §2.9, §2.13, §2.13.1, §6.2)** :
+- **Notes d'un rayon** : écrites dans la table de travail `day_note`, lues par les éditeurs. **Versionnées comme les horaires** (recommandation L11 Q14) : chaque création, modification ou suppression augmente `planning_week.notes_version` de la semaine qui contient la date (ligne `planning_week` créée au besoin), sous verrou de cette ligne. À la publication, les notes `audience = 'ALL'` sont copiées dans **`day_note_published`**, que lisent les lecteurs. Le compteur est **séparé** de `draftVersion` : ajouter une note ne provoque pas de 409 sur la grille d'un autre éditeur.
+- **Notes du magasin** : SUPER_ADMIN seul ; **non versionnées** (L03 v2 §2.13, [Décision à prendre par le propriétaire], L03 §10.1 q. 11) : une note `ALL` est visible tout de suite de tous ceux qui ont accès à un rayon.
 
 | Méthode et chemin | Droit | Corps / réponse |
 |---|---|---|
-| `POST /api/v1/departments/{departmentId}/notes` | N-01 : SA, Éd(R) | `{ "date", "body" }` (texte brut, 1 à 280 caractères, L03 §2.13) → 201 `{ "note" }`. Clé d'idempotence exigée. |
-| `PATCH /api/v1/notes/{noteId}` | N-01 | `{ "body", "expectedUpdatedAt" }` → 200 ; 409 si la note a changé |
-| `DELETE /api/v1/notes/{noteId}` | N-01 | 204 ; 404 au second appel |
-| `POST /api/v1/admin/store-notes` (note pour tout le magasin) | SA seulement [Recommandation] | Même corps |
+| `POST /api/v1/departments/{departmentId}/notes` | N-01 : SA, Éd(R) | `{ "date", "body", "audience"? }` (texte brut, 1 à 280 caractères, L03 §2.13) → 201 `{ "note": {…}, "notesVersion": 3 }`. Clé d'idempotence exigée. Date hors de toute semaine valide → 422. |
+| `PATCH /api/v1/notes/{noteId}` | N-01 (rayon de la note, lu en base) | `{ "body"?, "audience"?, "expectedUpdatedAt" }` → 200 `{ "note", "notesVersion" }` ; 409 si la note a changé |
+| `DELETE /api/v1/notes/{noteId}` | N-01 | 200 `{ "notesVersion" }` ; 404 au second appel |
+| `POST /api/v1/admin/store-notes`, `PATCH`/`DELETE /api/v1/admin/store-notes/{noteId}` | SA seulement | Même corps, sans `notesVersion` |
 
-Le champ `audience` de L03 (`EDITORS` / `ALL`) est réglé par la décision L08 q. 18 (**[Décision à prendre par le propriétaire]**). En attendant : `ALL`, c'est-à-dire visible de toutes les personnes qui ont accès au rayon, une fois publiée. Le contenu d'une note n'est jamais copié dans l'audit (L03 §2.13).
+**Valeur d'`audience` (réponse à DQ-6)** :
+- Le champ est **facultatif** dans la requête. **S'il est absent, l'API enregistre `ALL`**, et l'écrit **toujours explicitement** dans l'`INSERT`. Le défaut `'EDITORS'` de la base (L03 v2 §2.13) n'est donc **jamais** utilisé par l'API : c'est un filet de sécurité, le plus restrictif, pour une écriture qui viendrait d'ailleurs (script SQL du propriétaire).
+- `ALL` = visible de toutes les personnes qui ont accès au rayon, **après publication** pour une note de rayon. `EDITORS` = éditeurs et SA seulement, jamais copiée dans `day_note_published`.
+- Le défaut `ALL` est **provisoire** : décision L08 q. 18 (**[Décision à prendre par le propriétaire]**). Si le propriétaire préfère `EDITORS`, seul ce défaut de l'API change, et le test N-02 de QA aussi.
+- Le contenu d'une note n'est jamais copié dans l'audit (L03 §2.13).
+
+### 3.8c `GET /api/v1/employees/{employeeId}/contract` — lire un contrat (réponse à DQ-2)
+
+L04 AA-06 à AA-08 supposent cette route. Elle est **ajoutée**, parce qu'elle donne un comportement simple à tester (200 ou 404) et qu'elle sert au salarié pour son propre contrat (AA-07), sans passer par l'administration.
+
+- **Droit** : E-05 : SA ; Éd(R) pour un salarié **rattaché** à R (rayon effectif du jour, L04 §1.5) ; le salarié concerné pour **sa** fiche. **Jamais** pour un renfort entrant (E-06, AA-08), ni pour Lec(R) sur un collègue (AA-06). Aperçu : comme la cible.
+- **Réponse 200** : `{ "employeeId", "current": { "weeklyMinutes", "validFrom", "validTo" } | null, "upcoming": [ … ] }`. L'historique complet reste réservé à `/admin/employees/{id}/contracts`.
+- **Erreurs** : **404 `NOT_FOUND`** pour tout salarié dont le contrat n'est pas visible, **même si le salarié lui-même est visible** dans la grille (AA-06). Le corps est identique à celui d'un identifiant inexistant.
+- **Idempotence** : lecture.
+- La vue semaine continue d'inclure `weeklyContractMinutes` selon les mêmes règles (§3.3.2) : la route ne donne **rien de plus** que ce que l'écran montre déjà.
 
 ### 3.9 Administration (SUPER_ADMIN)
 
@@ -766,8 +825,8 @@ Trois mécanismes étaient possibles :
 **`POST /api/v1/admin/preview`** — démarrer
 - **Droit** : U-11 : SA, hors aperçu. Un autre utilisateur → 403 `FORBIDDEN`, journalisé (AV-04).
 - **Corps** : `{ "targetUserId": "…" }`.
-- **Contrôles** : cible existante, **active**, **différente** du SA, **non** SUPER_ADMIN → sinon 403 `PREVIEW_TARGET_INVALID` (AV-05).
-- **Effet** : `session["preview"] = { targetUserId, startedAt, expiresAt = startedAt + 30 min }`. Audit `PREVIEW.START` (auteur = SA, `preview_target_user_id` = cible). **Aucun** cookie nouveau, à part la mise à jour normale de la session existante.
+- **Contrôles** : un aperçu est **déjà actif** → **409 `PREVIEW_ALREADY_ACTIVE`** (il faut d'abord le quitter, pour que l'audit reste lisible : Cyber §11 bis.1 condition 2, L04 v1.1 C9) ; cible existante, **active**, **différente** du SA, **non** SUPER_ADMIN → sinon 403 `PREVIEW_TARGET_INVALID` (AV-05). MFA vérifié dans la session (comme toute route de SA).
+- **Effet** : `session["preview"] = { targetUserId, startedAt, expiresAt = startedAt + 30 min }`. L'expiration est **absolue** (calculée depuis `startedAt`, jamais prolongée par l'activité : Cyber §11 bis.1, ligne 6). Audit `PREVIEW.START` (auteur = SA, `preview_target_user_id` = cible). **Aucun** cookie nouveau, à part la mise à jour normale de la session existante.
 - **Réponse 200** : `{ "preview": { "targetUserId", "targetDisplayName", "startedAt", "expiresAt" } }`.
 
 **`DELETE /api/v1/admin/preview`** — quitter (U-12)
@@ -775,12 +834,14 @@ Trois mécanismes étaient possibles :
 
 #### 3.10.3 Pendant l'aperçu
 
-1. Le middleware `ActorContext` lit `session["preview"]` à **chaque** requête, relit la cible en base (toujours active ? toujours non SA ?) et vérifie l'expiration. Expiré ou cible devenue invalide → l'aperçu est supprimé de la session, audit `PREVIEW.END` (motif `EXPIRED`), et la requête est traitée **normalement**, sans aperçu. Seule exception : une **écriture** reçoit 403 `PREVIEW_READ_ONLY` avec `details.previewEnded: true`, pour que le SA voie que l'aperçu vient de finir avant d'écrire (AV-08).
+1. Le middleware `ActorContext` lit `session["preview"]` à **chaque** requête. Il relit en base **l'acteur** (toujours actif ? toujours SUPER_ADMIN ? MFA vérifié dans cette session ?) **et la cible** (toujours active ? toujours non SA ?), et vérifie l'expiration absolue (condition 2 de Cyber §11 bis.1, L04 AV-11). Acteur qui n'est plus SA ou plus actif → aperçu effacé, audit `PREVIEW.END` (motif `ACTOR_INVALID`) ; compte désactivé → 401 comme d'habitude. Expiré ou cible devenue invalide → l'aperçu est supprimé de la session, audit `PREVIEW.END` (motif `EXPIRED` ou `TARGET_INVALID`), et la requête est traitée **normalement**, sans aperçu. Seule exception : une **écriture** reçoit 403 `PREVIEW_READ_ONLY` avec `details.previewEnded: true`, pour que le SA voie que l'aperçu vient de finir avant d'écrire (AV-08).
 2. **Toute** méthode autre que `GET` / `HEAD` → **403 `PREVIEW_READ_ONLY`**, sauf `DELETE /api/v1/admin/preview` et `DELETE /api/auth/browser/v1/auth/session` (déconnexion, qui termine l'aperçu). Ce refus est fait **avant** les routes, dans un middleware, pour couvrir aussi les endpoints allauth (changer **son** mot de passe pendant l'aperçu est refusé, AV-03). Audit `PREVIEW.WRITE_DENIED`.
 3. Les lectures sont évaluées avec le **sujet = cible** : mêmes droits, mêmes projections, publié seulement si la cible n'a pas Édition (AV-01). `/me` renvoie la cible plus le bloc `preview`.
 4. Les routes `/api/v1/admin/*` (sauf `DELETE /admin/preview`) répondent comme pour la cible : 403 (la cible n'est pas SA).
 5. Chaque réponse porte l'en-tête `X-Raynox-Preview: <targetUserId>` : l'interface affiche le bandeau (L08 §11.2) même si elle avait « oublié » l'aperçu, par exemple après un rechargement de page.
 6. Les lectures ne sont pas journalisées une par une (volume) ; le nombre en est résumé dans `PREVIEW.END`.
+7. **Aperçu effacé à chaque nouvelle connexion, réauthentification ou changement d'identifiant de session** (Cyber §11 bis.1 condition 1, L04 AV-10). Django peut **conserver** les données de session quand il change l'identifiant de session (`cycle_key`) [Hypothèse, à vérifier à l'installation] : on ne s'y fie donc pas. Un récepteur du signal Django `user_logged_in`, et le point d'entrée de la réauthentification d'allauth, suppriment explicitement `session["preview"]` et journalisent `PREVIEW.END` (motif `RELOGIN`). Pendant l'aperçu, la réauthentification est de toute façon refusée (c'est une écriture) ; ce point couvre une **nouvelle connexion** faite depuis un autre onglet.
+8. Lire ou révoquer **ses** sessions (U-09) et lire son historique de connexions (J-02) : 403 `FORBIDDEN` en aperçu (§2.2, §3.6b).
 
 ---
 
@@ -814,20 +875,25 @@ Trois mécanismes étaient possibles :
 | `PATCH` | Verrouillage optimiste (`expectedUpdatedAt` / `expectedVersion`) | Le second envoi reçoit 409 si le premier a réussi ; l'interface relit et constate que sa modification est déjà là. |
 | Réinitialisation de mot de passe | Volontairement **non** rejouable (on ne stocke pas le secret) | Relancer = nouveau mot de passe ; sans danger |
 
-**Table `api_idempotency` [Recommandation, ajout à L03]** :
+**Table `api_idempotency`** (acceptée par la BDD : L03 v2 §2.17 bis ; par Cyber : `strategie-protection-donnees.md` §11 ter.1) :
 
 | Colonne | Type | Rôle |
 |---|---|---|
-| `key` | `uuid` | Clé envoyée par le client |
-| `user_id` | `uuid` | Une clé n'est valable que pour son auteur (une autre personne qui la réutiliserait reçoit 422) |
+| `user_id` | `uuid` | PK (1/2). Une clé n'est valable que pour son auteur. |
+| `idempotency_key` | `uuid` | PK (2/2). Valeur de l'en-tête `Idempotency-Key` (nom de colonne v1.1 : `key` dans la v1) |
 | `endpoint` | `text` | Ex. `POST /absences` |
-| `request_hash` | `text` | Empreinte SHA-256 du corps normalisé : même clé + corps différent → 422 `IDEMPOTENCY_KEY_REUSED` |
-| `status_code`, `response_body` | `smallint`, `jsonb` | Réponse à renvoyer. **Jamais** pour une réponse qui contient un secret (création de compte : seule la ligne `user` est rejouée, `temporaryPassword` est remplacé par `null` avec `details.passwordAlreadyShown: true` ; le SA peut réinitialiser). |
-| `created_at` | `timestamptz` | Purge après **24 h** (tâche planifiée) |
+| `request_hash` | `text` | Empreinte SHA-256 (hexadécimal) du corps normalisé : même clé + corps différent, ou autre endpoint → 422 `IDEMPOTENCY_KEY_REUSED` |
+| `status_code`, `response_body` | `smallint` (2xx seulement), `jsonb` (16 Ko au plus) | Réponse à renvoyer. **Seuls les succès** sont mémorisés (la ligne est écrite dans la même transaction que l'écriture métier). **Jamais de secret** : à la création d'un compte, `temporaryPassword` est remplacé par `null` avant l'enregistrement, et la réponse rejouée porte `details.passwordAlreadyShown: true` ; le SA peut réinitialiser. Un test lit la table après une création de compte (L04 AT-09). |
+| `created_at` | `timestamptz` | Purge après **24 h** |
 
-PK `(user_id, key)`. L'insertion de cette ligne se fait **dans la même transaction** que l'écriture métier : si l'écriture échoue, la clé n'est pas consommée. Deux envois simultanés de la même clé : le second attend le verrou de la clé primaire ; s'il dépasse 5 s, il reçoit 409 `IDEMPOTENCY_IN_PROGRESS` et le client réessaie.
+**Déroulé d'une création avec clé** :
+1. Middlewares (signature, session, CSRF, aperçu), puis schéma.
+2. **`authorize` est exécutée d'abord, toujours, y compris pour un réessai** (condition 1 de Cyber §11 ter.1, L04 AT-08) : un utilisateur qui a perdu ses droits entre deux envois reçoit 403 ou 404, **jamais** la réponse mémorisée.
+3. Transaction : `SET LOCAL lock_timeout = '5s'` ; écriture métier ; `INSERT` dans `api_idempotency`.
+4. Si l'`INSERT` échoue sur la **clé primaire** (un premier envoi a déjà réussi) : `ROLLBACK` de l'écriture en double, relecture de la ligne mémorisée ; même `request_hash` et même `endpoint` → renvoi de `status_code` et `response_body` tels quels ; sinon 422 `IDEMPOTENCY_KEY_REUSED`. Au-delà de 5 s d'attente du verrou → 409 `IDEMPOTENCY_IN_PROGRESS`, le client réessaie.
+5. Pour éviter de faire l'écriture puis de l'annuler, le service **lit d'abord** la ligne `(user_id, idempotency_key)` : trouvée → étape 4 directement. Le contrôle de l'étape 4 reste le filet en cas d'envois simultanés.
 
-L03 §9 écartait une table générique d'idempotence (« `last_save_key` et `idempotency_key` suffisent ») : c'était vrai pour la sauvegarde et la publication, mais pas pour la déclaration d'absence, qu'un réessai transformerait en 422 `ABSENCE_OVERLAP` incompréhensible pour l'utilisateur. Désaccord signalé au §7.
+**Purge** (L03 v2 §2.17 bis, Cyber §11 ter.3) : une requête **unique, écrite en dur**, `DELETE … WHERE created_at < now() - interval '24 hours'`, exécutée par l'API au plus une fois par heure (à l'occasion d'une écriture), sans paramètre venant de l'utilisateur. Repli : job GitHub Actions quotidien. L'anonymisation d'un salarié supprime aussi ses lignes (Cyber §11 ter.1 condition 5). La table n'apparaît dans aucune vue `diag`, aucun audit, aucun journal.
 
 ### 4.4 Côté serveur
 
@@ -954,35 +1020,35 @@ Ces contrats ne sont **pas** à développer maintenant (cahier §4, D-013). Ils 
 
 ## 7. Écarts avec les autres livrables et questions
 
-### 7.1 Ajouts demandés à L03 (BDD)
+### 7.1 Ajouts demandés à L03 (BDD) — état après L03 v2
 
-1. `app_user.must_change_password boolean NOT NULL DEFAULT false` (D-019, mot de passe temporaire).
-2. Table **`api_idempotency`** (§4.3) : contredit L03 §9, qui la jugeait inutile. Raison : rejouer la déclaration d'une absence.
-3. `planning_publication.notes_snapshot jsonb NOT NULL DEFAULT '[]'` (§3.8b) : sinon, L04 N-02 / N-03 (notes publiées ou du brouillon) n'ont pas de support en base.
-4. Index de sessions par utilisateur : `allauth.usersessions` ou une table `user_session_index` (§2.2), pour révoquer toutes les sessions d'un compte (U-02, U-10, L05 §4.6).
-5. [Facultatif, selon DM-7 / DM-8] colonnes `break_rule` et `contract_tolerance_minutes` dans `business_setting` (`regles-metier.md`).
+| # | Demande de la v1 | Réponse de L03 v2 | État dans ce document (v1.1) |
+|---|---|---|---|
+| 1 | `app_user.must_change_password` | Acceptée | Appliqué (§2.6, §3.9.3) |
+| 2 | Table `api_idempotency` | Acceptée, colonne renommée `idempotency_key`, succès seulement | Appliqué (§4.3) |
+| 3 | `planning_publication.notes_snapshot jsonb` | Besoin accepté, **forme remplacée** par la table `day_note_published` + compteur `planning_week.notes_version` | Appliqué ; je **rejoins** la BDD : le compteur comble un vrai trou de ma proposition (§3.5, §3.8b) |
+| 4 | Index des sessions par utilisateur | `allauth.usersessions` (repli `user_session_index`) | Appliqué (§2.2) |
+| 5 | `break_rule`, `contract_tolerance_minutes` | Acceptées | Appliqué (`regles-metier.md` R-3.2, R-4.3) |
 
 ### 7.2 Précisions ou désaccords
 
 | Avec | Point | Position Backend |
 |---|---|---|
-| L05 T-05 point 1 | « L'identifiant de la cible est un paramètre de lecture » | Je propose un **état serveur dans la session** du SA (§3.10.1), plus sûr ; les exigences 1 à 7 de T-05 restent respectées. À valider par Cyber. |
+| L05 T-05 point 1 | « L'identifiant de la cible est un paramètre de lecture » | **Résolu** : l'état serveur dans la session du SA (§3.10.1) est validé par Cyber (`strategie-protection-donnees.md` §11 bis.1) et intégré à L04 v1.1 ; ses conditions sont appliquées (§3.10). |
 | L03 §6.2 / L08 §15.3 | « Publier = sauvegarder le lot + figer, en une transaction » | Je sépare **deux requêtes** (sauvegarde, puis publication du dernier brouillon sauvegardé), comme le demande la mission et C6. L'utilisateur ne voit qu'un bouton. Avantage : le récapitulatif de publication porte sur une version sauvegardée et recalculée par le serveur. |
 | L08 §15.3 | 409 « avec la liste des créneaux touchés de part et d'autre » | Le serveur renvoie le brouillon actuel complet + le résumé de **tes** opérations ; « les modifications de Marc » sont calculées par l'interface par comparaison avec ce qu'elle avait chargé. Il n'y a pas d'historique en base (L03 §6.1). |
 | L08 §15.4 | Types d'absence avec niveau de sensibilité | Abandonné (D-012) ; déjà signalé par la BDD. |
-| L04 §1.5 | Notes « rattachées au planning » | L03 ne les versionne pas : proposition `notes_snapshot` (§3.8b). |
-| L04 C10 et Q-09 | Absences visibles en Lecture « pour les semaines publiées » | Implémenté tel quel ; cela veut dire qu'une absence ajoutée **après** la publication d'une semaine est visible tout de suite par un lecteur. C'est un léger écart avec l'esprit de D-009 : **[Décision à prendre par le propriétaire]**. |
+| L04 §1.5 | Notes « rattachées au planning » | **Résolu** par L03 v2 (`day_note_published`, `notes_version`). Reste ouvert : notes du **magasin** non versionnées (décision du propriétaire). |
+| L04 C10 et Q-09 | Absences visibles en Lecture « pour les semaines publiées » | **Résolu** : C10 confirmée par Cyber en v1.1 (visibles dès l'enregistrement, pour les semaines déjà publiées) ; recommandation L11 Q4 / Q7 en attente du propriétaire. |
+| L04 AA-06 à AA-08 | Route `GET /api/employees/{id}/contract` supposée | **Ajoutée** sous `/api/v1/employees/{id}/contract` (§3.8c). Le préfixe `/api/v1` remplace `/api` des exemples de L04. |
+| L04 J-02 | Aucun endpoint | **Ajouté** : `GET /api/v1/me/login-history` (§3.6b) |
+| L03 v2 §2.13 | Défaut `audience = 'EDITORS'` en base | Gardé comme filet ; l'API écrit toujours la valeur, `ALL` par défaut en attendant L08 q. 18 (§3.8b) |
+| L08 §11.2 | Aperçu de 15 min | Je garde **30 min** (L04 C9, Cyber) ; L08 est à aligner (QA DQ-3) |
 | L01 §2.3 | Ordre « validation puis authentification » | Avec Ninja, la validation du schéma intervient après les middlewares (session, CSRF) mais avant `authorize`. Ordre exact au §1.6. Sans conséquence de sécurité. |
 
 ### 7.3 Questions pour le propriétaire
 
-1. **DM-6** : refuser à la sauvegarde un chevauchement **dans un même rayon** (recommandé), avec une simple alerte entre deux rayons ?
-2. **DM-10** : pas d'« Écraser » dans le MVP, même pour le SUPER_ADMIN (recommandé) ?
-3. **Changer le rayon d'un créneau** (`transfer`) dès le MVP, ou plus tard ?
-4. Le salarié voit-il son **écart au contrat** dans « Mon planning » (recommandé : oui) ? Ses propres alertes de repos ?
-5. Un salarié en renfort voit-il les **notes** des journées où il travaille dans un autre rayon (L04 Q-02, recommandé : oui) ?
-6. Notes : visibles des seuls éditeurs, ou de tous ceux qui ont accès au rayon après publication ?
-7. Absence ajoutée après la publication : visible des collègues tout de suite, ou seulement à la republication ?
+Elles sont regroupées dans L11 v2 (Q1, Q4, Q5, Q7, Q9, Q10, Q12, Q14, Q16). Reste propre à ce document : le défaut d'`audience` des notes (`ALL` ou `EDITORS`, L08 q. 18) et la visibilité immédiate des notes du **magasin**.
 
 ---
 

@@ -77,7 +77,8 @@ p { margin: 0; }
 <button type="button" data-screen="login" aria-pressed="false">2. Connexion</button>
 <button type="button" data-screen="error" aria-pressed="false">2 bis. Erreur</button>
 <button type="button" data-screen="mfa" aria-pressed="false">3. Code MFA (SUPER_ADMIN)</button>
-<button type="button" data-screen="late" aria-pressed="false">4. Démarrage trop long</button>
+<button type="button" data-screen="newpw" aria-pressed="false">4. Nouveau mot de passe</button>
+<button type="button" data-screen="late" aria-pressed="false">5. Serveur muet (90 s)</button>
 </span></div>
 
 <div class="stage">
@@ -92,9 +93,9 @@ p { margin: 0; }
   <div class="timeline"><span id="wake-elapsed">0:00 écoulée</span><span>environ 1:00</span></div>
   <ul class="steps" aria-live="polite">
     <li><span class="mk" aria-hidden="true">✓</span>Page chargée</li>
-    <li><span class="mk" aria-hidden="true" id="wake-mk">…</span><span id="wake-status">Le serveur se réveille · essai n° 1, prochain essai dans 5 s</span></li>
+    <li><span class="mk" aria-hidden="true" id="wake-mk">…</span><span id="wake-status">Le serveur se réveille · essai n° 1, prochain essai dans 1 s</span></li>
   </ul>
-  <p class="reassure"><b>Vous n'avez rien à faire.</b> La page réessaie toute seule et passe à la connexion dès que le serveur répond. Aucune donnée n'est perdue.</p>
+  <p class="reassure"><b>Vous n'avez rien à faire.</b> La page réessaie toute seule (après 1, 2, 4 et 8 s, puis toutes les 10 s, pendant 1 min 30) et passe à la connexion dès que le serveur répond. Ce qui est déjà à l'écran n'est pas effacé.</p>
   <p class="ready" id="wake-ready" hidden>Serveur prêt. Ouverture de la connexion…</p>
 </section>
 
@@ -130,7 +131,7 @@ p { margin: 0; }
 <section class="panel" data-screen="mfa" hidden aria-labelledby="t-mfa">
   <span class="logo">Raynox<b>Planning</b></span>
   <h1 id="t-mfa">Vérification en deux étapes</h1>
-  <p class="muted">Compte administrateur : saisissez le code à 6 chiffres affiché par votre application d'authentification.</p>
+  <p class="muted">Votre compte demande un second contrôle : saisissez le code à 6 chiffres affiché par votre application d'authentification.</p>
   <form onsubmit="return false" aria-label="Code de vérification">
     <label class="field">Code à 6 chiffres<input class="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="••••••"></label>
     <button type="submit" class="btn primary">Vérifier</button>
@@ -139,14 +140,29 @@ p { margin: 0; }
   <p class="help">Le code change toutes les 30 secondes. Téléphone perdu : utilisez un des codes de secours notés lors de l'activation (procédure dans le guide d'administration).</p>
 </section>
 
-<!-- 4. Démarrage trop long -->
+<!-- 4. Mot de passe provisoire à remplacer (PASSWORD_CHANGE_REQUIRED) -->
+<section class="panel" data-screen="newpw" hidden aria-labelledby="t-newpw">
+  <span class="logo">Raynox<b>Planning</b></span>
+  <h1 id="t-newpw">Choisissez votre mot de passe</h1>
+  <p class="muted">Vous vous êtes connecté avec une phrase de passe provisoire. Remplacez-la avant de continuer.</p>
+  <form onsubmit="return false" aria-label="Nouveau mot de passe">
+    <input type="text" name="username" autocomplete="username" value="claire.montel" hidden>
+    <label class="field">Phrase de passe provisoire<span class="pw"><input type="password" autocomplete="current-password" placeholder="Celle qu'on vous a remise"><button type="button" aria-label="Afficher le mot de passe">Afficher</button></span></label>
+    <label class="field">Nouveau mot de passe<span class="pw"><input type="password" autocomplete="new-password" aria-describedby="pw-rule"><button type="button" aria-label="Afficher le mot de passe">Afficher</button></span></label>
+    <p class="small muted" id="pw-rule" style="margin-top:4px">Au moins 12 caractères. Une phrase de plusieurs mots est plus facile à retenir. Les mots de passe trop courants sont refusés.</p>
+    <label class="field">Confirmer le nouveau mot de passe<span class="pw"><input type="password" autocomplete="new-password"><button type="button" aria-label="Afficher le mot de passe">Afficher</button></span></label>
+    <button type="submit" class="btn primary">Enregistrer et continuer</button>
+  </form>
+  <p class="help">Vos autres connexions ouvertes (autre téléphone, autre ordinateur) seront fermées.</p>
+</section>
+
+<!-- 5. Serveur toujours muet après 90 s -->
 <section class="panel wake" data-screen="late" hidden aria-labelledby="t-late">
   <span class="logo">Raynox<b>Planning</b></span>
-  <h1 id="t-late">Le serveur met plus de temps que prévu</h1>
-  <p class="muted">Cela fait plus de 2 minutes. La page continue d'essayer toutes les 15 secondes.</p>
-  <ul class="steps"><li><span class="mk" aria-hidden="true">…</span>Essai n° 14 · prochain essai dans 12 s</li></ul>
-  <button type="button" class="btn primary">Réessayer maintenant</button>
-  <p class="reassure">Si cela dure plus de 5 minutes, le service est peut-être en maintenance. Réessayez plus tard ; rien n'est perdu.</p>
+  <h1 id="t-late">Le serveur ne répond pas</h1>
+  <p class="muted">La page a réessayé pendant 1 min 30 sans réponse. Les essais automatiques sont arrêtés.</p>
+  <button type="button" class="btn primary">Réessayer</button>
+  <p class="reassure">Ce qui était à l'écran est conservé. Si le problème dure plus de quelques minutes, le service est peut-être en maintenance : réessayez plus tard.</p>
 </section>
 
 </div>
@@ -164,7 +180,7 @@ p { margin: 0; }
     stopWake(); t0 = Date.now();
     document.getElementById('wake-ready').hidden = true;
     timer = setInterval(function () {
-      var s = Math.floor((Date.now() - t0) / 1000), SIM = 45; // simulation : le serveur répond après 45 s
+      var s = Math.floor((Date.now() - t0) / 1000), SIM = 45; // simulation : le serveur répond après 45 s (limite réelle : 90 s, puis écran 5)
       document.getElementById('wake-elapsed').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' écoulée';
       document.getElementById('wake-bar').style.width = Math.min(95, s / 60 * 100) + '%';
       if (s >= SIM) {
@@ -176,7 +192,9 @@ p { margin: 0; }
         setTimeout(function () { show('login'); }, 2000);
         return;
       }
-      var essai = Math.floor(s / 5) + 1, reste = 5 - (s % 5);
+      var tries = [0, 1, 3, 7, 15]; while (tries[tries.length - 1] <= s) tries.push(tries[tries.length - 1] + 10);
+      var essai = 0; while (tries[essai] <= s) essai++;
+      var reste = tries[essai] - s;
       document.getElementById('wake-status').textContent = 'Le serveur se réveille · essai n° ' + essai + ', prochain essai dans ' + reste + ' s';
     }, 1000);
   }

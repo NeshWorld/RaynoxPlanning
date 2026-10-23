@@ -4,7 +4,7 @@
 |---|---|
 | Responsables | **Agent 5 — Cybersécurité (principal)** + Agent 4 — Base de données |
 | Relecteurs | Architecte (Agent 1), Documentation (Agent 7) |
-| Version | 1 — étape 3 (2026-10-23), complétée pour L03 v2 (19 tables) |
+| Version | 1.1 — étape 4 (2026-10-23) : poste sous Windows 11 Home et clé `age` protégée par une phrase de passe (§3.1, §5.6), numéros des tests d'aperçu. Version 1 : étape 3, complétée pour L03 v2 (19 tables) |
 | Périmètre | **Alpha** à environ 3 utilisateurs, budget **0 €** (D-008), stack validée D-016 / D-017 (Django sur Render Free, Neon Free, Netlify Free, GitHub Actions), **données de planning inventées par le propriétaire** (D-021) |
 | Documents sources | L03 (schéma), L04 (droits), L05 v2 (risques), L01 v2 / L02 v2 (architecture, sauvegardes), `contrats-api.md`, `regles-metier.md`, rapports BDD (étape 2) et Backend (étape 2b) |
 
@@ -149,7 +149,7 @@ Le principe de **minimisation** du RGPD : on ne collecte que les données **néc
 | GitHub Actions → Neon (sauvegarde, migrations) | TLS (même exigence Neon) | — | [Vérifié] (Neon) |
 | Artefacts de sauvegarde chez GitHub | HTTPS | **Chiffrés par nous** avec `age` avant envoi : ce chiffrement ne dépend pas de GitHub | [Recommandation], indépendant du fournisseur |
 | Copie mensuelle hors ligne | — | Reste chiffrée (`age`) sur le disque ou la clé USB | [Recommandation] |
-| Poste du propriétaire | — | **Chiffrement du disque** (BitLocker sous Windows, si son édition le propose) **[Non vérifié pour l'édition du propriétaire]**. Sinon, au minimum un mot de passe de session et le verrouillage automatique. | [Recommandation] |
+| Poste du propriétaire | — | (v1.1, revue de l'étape 4) Le poste est sous **Windows 11 Home**. BitLocker n'y est normalement pas disponible ; le « chiffrement de l'appareil » peut l'être selon le matériel **[Non vérifié]**. À activer s'il existe. **Dans tous les cas, la clé privée `age` est elle-même protégée par une phrase de passe** (§5.6), pour ne pas dépendre du chiffrement du disque. Au minimum aussi : mot de passe de session et verrouillage automatique. | [Recommandation] |
 
 ### 3.2 Exigences
 
@@ -271,7 +271,7 @@ La sauvegarde contient **tout**, y compris les empreintes de mots de passe, les 
 | **Perdue, les deux copies** | **Toutes** les sauvegardes existantes sont illisibles : c'est comme n'avoir **aucune** sauvegarde | 1. Générer une **nouvelle paire de clés** `age` hors ligne, faire deux copies de la clé privée. 2. Remplacer la clé publique dans GitHub. 3. Lancer **tout de suite** une sauvegarde manuelle. 4. Faire **immédiatement** le test de déchiffrement (§5.4) avec la nouvelle clé. 5. Supprimer les anciens artefacts, devenus inutiles. 6. Consigner l'incident. Tant que l'étape 4 n'a pas réussi, la seule protection est l'historique de 6 h de Neon. |
 | **Volée ou peut-être copiée** (PC compromis, clé USB perdue hors du domicile) | Quiconque a la clé **et** l'accès aux artefacts peut lire toutes les sauvegardes | Comme la ligne précédente, **plus** : supprimer **immédiatement** tous les artefacts chiffrés avec l'ancienne clé, y compris les copies hors ligne, ou les rechiffrer avec la nouvelle clé ; vérifier la sécurité du compte GitHub (sessions, jetons) ; si de vraies données étaient concernées, appliquer le §9.2 (violation possible). |
 
-**Prévention [Recommandation]** : deux copies de la clé privée, sur deux supports et dans deux lieux différents (PC + coffre) ; la clé privée peut être protégée par une **phrase de passe** (option d'`age` **[Non vérifié en détail]**), notée sur papier et rangée séparément de la clé.
+**Prévention [Recommandation]** : deux copies de la clé privée, sur deux supports et dans deux lieux différents (PC + coffre) ; (v1.1) la clé privée **doit** être protégée par une **phrase de passe**. `age` accepte un fichier de clé lui-même chiffré par phrase de passe : on le crée en envoyant la sortie d'`age-keygen` à `age -p`, et `age -d -i` le déchiffre automatiquement en demandant la phrase **[Vérifié : README d'age, section « Passphrase-protected key files », https://github.com/FiloSottile/age, consulté le 2026-10-23]**. La phrase est générée, notée sur papier et rangée **séparément** des copies de la clé. Le vol du PC ou de la clé USB ne suffit plus alors à lire les sauvegardes. Cela compense l'absence probable de BitLocker sous Windows 11 Home (§3.1). La procédure de L10 (module G) est à adapter en conséquence.
 
 ---
 
@@ -524,7 +524,7 @@ Vérification point par point contre T-05 :
 **Conditions supplémentaires [Recommandation] :**
 1. L'état d'aperçu est **effacé** à toute nouvelle connexion, à la réauthentification et au changement d'identifiant de session : Django peut conserver les données de session lors du renouvellement de l'identifiant **[Hypothèse — à vérifier par Backend]**.
 2. `POST /admin/preview` est refusé si un aperçu est déjà actif (il faut d'abord le quitter), pour que l'audit reste lisible.
-3. Test QA ajouté : AV-09 « pendant l'aperçu, une écriture depuis un **autre onglet** ou par `curl` avec le même cookie → 403 `PREVIEW_READ_ONLY` » ; AV-10 « après une nouvelle connexion du SA, plus d'aperçu ».
+3. Tests QA ajoutés (numéros v1.2 de L04) : AV-13 « pendant l'aperçu, une écriture depuis un **autre onglet** ou par `curl` avec le même cookie → 403 `PREVIEW_READ_ONLY` » ; AV-14 « après une nouvelle connexion du SA, plus d'aperçu » ; AV-15 « l'acteur n'est plus SA → fin de l'aperçu ».
 
 ### 11 bis.2 Règle C10 de L04 : absence visible avant la republication
 
