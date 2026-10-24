@@ -24,12 +24,13 @@
 | **D-018** : réveil d'environ 1 min | Écran « Démarrage du serveur… » (maquette `demarrage-connexion.html`), avec le comportement imposé par `contrats-api.md` §4.2 : écran affiché sans réponse au bout de 3 s ; lectures réessayées à 1, 2, 4 et 8 s, puis toutes les 10 s, pendant 90 s ; ensuite « Le serveur ne répond pas » + [Réessayer]. Une écriture n'est rejouée automatiquement qu'avec la même clé d'idempotence. Les données déjà affichées ne sont jamais effacées. |
 | **D-019** : pas d'e-mail | « Mot de passe oublié ? » affiche seulement « Adressez-vous à l'administrateur ». Le SUPER_ADMIN réinitialise depuis l'administration ; à la connexion suivante, l'écran « Choisissez votre mot de passe » est obligatoire (`PASSWORD_CHANGE_REQUIRED`). |
 | **D-021** : données créées par le propriétaire | Les écrans d'administration permettent de tout créer sans SQL : salariés, contrats, rayons (palette fermée), comptes de test, droits, rattachements, jours fériés. |
-| **Aperçu « Voir en tant que… »** | Durée de **30 min** (et non 15), fixée **par le serveur** : l'état est stocké dans la session du SUPER_ADMIN (L04 v1.1, `contrats-api.md` §3.10). Le bandeau affiche l'heure de fin (`preview.expiresAt`) et réapparaît après un rechargement grâce à l'en-tête `X-Raynox-Preview`. |
+| **Aperçu « Voir en tant que… »** | Durée de **30 min**, fixée **par le serveur** (cette durée fait foi) : l'état est stocké dans la session du SUPER_ADMIN (L04 v1.1, `contrats-api.md` §3.10). Le bandeau affiche l'heure de fin (`preview.expiresAt`) et réapparaît après un rechargement grâce à l'en-tête `X-Raynox-Preview`. |
 | **L11 Q1** : double placement | Chevauchement **dans le même rayon** : refusé à la sauvegarde (422 `SHIFT_OVERLAP`, cellules en erreur). Entre deux rayons : alerte non bloquante `SHIFT_OVERLAP_OTHER_DEPARTMENT`. |
 | **L11 Q2** : pause | Calculée par jour, tous rayons confondus, **arrondie à la minute inférieure** (`PER_DAY_FLOOR`) : 7 h → 21 min ; 7 h 30 → 22 min. Non déduite des heures. |
 | **L11 Q3** : écart et absences | Semaine avec des congés ou une absence : pas d'écart chiffré, mais la mention « Congés / absence cette semaine » (`contractDeltaStatus: ABSENCE_IN_WEEK`). Jour férié non travaillé : écart calculé, avec l'information « Férié dans la semaine » à côté (`HOLIDAY_IN_WEEK`). |
 | **L11 Q10** : conflit | Pas de bouton « Écraser » en cas de conflit, pour personne. |
 | **L11 Q4 / Q7 / Q14** : visibilité | Une absence est visible tout de suite (elle n'est pas versionnée). Les notes du jour sont visibles des lecteurs au prochain « Publier ». |
+| **D-022** : modification à court terme | Alerte `SHORT_NOTICE_CHANGE` (avertissement, **jamais bloquante**, `regles-metier.md` R-10, `contrats-api.md` v1.1 §3.3.3). Elle s'affiche pour chaque couple (salarié, jour) dont les horaires diffèrent de la dernière publication et dont le jour est à moins de `shortNoticeDays` jours (7 par défaut, jours calendaires, 0 = désactivée) de la date du jour à Paris (`settings.today`, fournie par le serveur). Elle est rappelée dans la confirmation de publication. Détail au §6 et au §5.3. |
 
 Légende des marqueurs : **[Recommandation]** (ce que je propose), **[Hypothèse]** (supposé, à confirmer), **[Décision à prendre par le propriétaire]**. Aucun fait externe daté n'est cité dans ce document, d'où l'absence de marqueur [Vérifié].
 
@@ -282,6 +283,8 @@ Indépendamment : **modifications non sauvegardées** (« ● 2 modifications no
 └──────────────────────────────────────────────────────────┘
 ```
 
+**v2 (D-022)** : le récapitulatif commence par l'encadré « **Changements à court délai (moins de 7 jours) : 2 jours modifiés à moins de 7 jours** », suivi de la liste « mercredi 28 oct. (dans 4 jours) : Yasmine Corbière ; vendredi 30 oct. (dans 6 jours) : Noé Garnier » et de « Pensez à prévenir ces personnes ». Ces alertes sont calculées avant la publication, par rapport à la publication précédente, puisqu'après publication il n'y a plus de différence.
+
 Le libellé du bouton reprend le nombre d'alertes : on ne publie pas par réflexe sans les avoir vues. Si aucune alerte : « Publier ».
 
 **v2 : tranché par D-009** (invisible jusqu'à la republication). Le salarié voit le marqueur « Modifié le … » sur les jours concernés (`changedInLatestPublication` de `/me/schedule`).
@@ -323,6 +326,7 @@ Principe (verrouillage optimiste, proposé dans le cadrage) : le navigateur envo
 | Créneau sur un **jour d'absence ou de congés** (`SHIFT_DURING_ABSENCE`) | Cellule | Pastille ambre, créneau grisé « non compté » | « ⚠ Créneau pendant une absence » |
 | Créneau sur un **jour férié** (`HOLIDAY_WORKED`) | Cellule | Information (gris) | « Férié travaillé » |
 | Salarié désactivé avec des créneaux (`EMPLOYEE_INACTIVE_SHIFT`) | Ligne salarié | Pastille ambre | « ⚠ Salarié désactivé » |
+| **Modification à court terme** (`SHORT_NOTICE_CHANGE`, D-022), éditeurs et SUPER_ADMIN seulement | Cellule modifiée + compteur de la ligne + barre récapitulative + confirmation de publication | Pastille ambre avec une **horloge** (et non le triangle, pour la distinguer du repos) : « Court terme · dans 4 j » | Texte complet (barre, infobulle, lecteur d'écran) : « Modification à court terme : mercredi 28 octobre est dans 4 jours. L'équipe a peut-être déjà organisé sa semaine. Pensez à prévenir Yasmine Corbière. » Jour passé : « Modification d'un jour passé : jeudi 22 octobre. » L'alerte apparaît dès la modification à l'écran (calcul local avec `settings.today`), le serveur la confirme à la sauvegarde, et elle disparaît une fois la modification publiée. À 7 jours exactement, pas d'alerte. |
 
 **v2** : les codes et leurs détails viennent du serveur (`alerts[]`, `regles-metier.md` §10). Le texte est construit par l'interface à partir du code et des chiffres (`contrats-api.md` §3.3.3). Un lecteur ne voit aucune alerte sur les lignes de ses collègues.
 
@@ -534,7 +538,7 @@ Les pages d'administration ont un **fond de bandeau différent** (gris foncé) p
 | État | Affichage | Action proposée |
 |---|---|---|
 | **Chargement** | Squelettes : en-tête de semaine réel (connu tout de suite), lignes grises animées à la place des salariés et des cellules. Animation désactivée si l'utilisateur a demandé « réduire les animations ». | — |
-| **Réveil du serveur** (pas de réponse en 3 s, ou 502 / 503 / 504 / corps non JSON) | Avant la connexion : écran plein « Démarrage du serveur… » (maquette `demarrage-connexion.html`). Après : bandeau « Démarrage du serveur, cela peut prendre jusqu'à une minute… », sans effacer l'écran. Lectures réessayées à 1, 2, 4 et 8 s puis toutes les 10 s, pendant 90 s (`contrats-api.md` §4.2) | Après 90 s : « Le serveur ne répond pas » + [Réessayer] |
+| **Réveil du serveur** (pas de réponse en 3 s, ou 502 / 503 / 504 / corps non JSON) | Avant la connexion : écran plein « Démarrage du serveur… » (maquette `demarrage-connexion.html`). Après : bandeau « Démarrage du serveur, cela peut prendre jusqu'à une minute… », sans effacer l'écran. Lectures réessayées à 1, 2, 4 et 8 s puis toutes les 10 s, pendant 90 s (`contrats-api.md` §4.2) | Après 90 s depuis le premier échec (environ 11 essais) : « Le serveur ne répond pas » + [Réessayer], qui relance un cycle de 90 s ; jamais de réessai sans fin (`contrats-api.md` v1.1 §4.2) |
 | Écriture pendant le réveil | « Sauvegarder » et « Publier » affichent « En attente du serveur… » ; réessai automatique avec la même clé d'idempotence | — |
 | **Mot de passe provisoire** (`PASSWORD_CHANGE_REQUIRED`) | Écran « Choisissez votre mot de passe » avant tout le reste | [Enregistrer et continuer] |
 | **MFA** (`MFA_REQUIRED` / `MFA_ENROLLMENT_REQUIRED`) | Écran du code à 6 chiffres / écran d'activation (QR code + codes de secours) | — |
@@ -673,3 +677,4 @@ Le « niveau de sensibilité des types d'absence » est abandonné (D-012). Les 
 3. Ordre par défaut des salariés dans la grille (rayon puis heure de début, recommandé).
 4. **Notes** : uniquement sur une journée (MVP) ; sur un créneau, plus tard.
 5. Affichage par défaut : **un seul rayon** à la fois (recommandé), ou tous les rayons visibles l'un sous l'autre ?
+6. **D-022** : délai par défaut de 7 jours calendaires, ou 10 (pour couvrir les 7 jours ouvrés du délai de prévenance des temps partiels, `regles-metier.md` R-10.4) ? Et tutoiement ou vouvoiement dans l'interface ? Le libellé de l'orchestrateur tutoie (« Pense à prévenir »), le reste de l'interface vouvoie ; la maquette vouvoie et nomme la personne à prévenir.

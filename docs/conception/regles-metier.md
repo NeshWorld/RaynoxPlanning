@@ -4,7 +4,7 @@
 |---|---|
 | Responsable | Agent 3 — Backend / API |
 | Relecteurs | QA (Agent 6), Frontend (Agent 2), BDD (Agent 4) |
-| Version | **1.1** (étape 4), 2026-10-23 — `rulesVersion = 1`. v1.1 : hypothèse H-Q16 (R-7.1), cas T-42 à T-61 de QA (L09 §2.4), valeurs de `break_rule` alignées sur L03 v2, champs `decisions` et `error` du format des cas (§11.1). Version 1 : étape 2b. |
+| Version | **1.1** (étape 4), 2026-10-24 — `rulesVersion = 1`. v1.1 : hypothèse H-Q16 précisée (R-7.1 : tout contact exact), total du rayon (R-2.1), chevauchement entre semaines du même rayon (R-8), alerte de délai court D-022 (R-10), cas T-42 à T-63 de QA (L09 §2.4) et T-64 à T-75, valeurs de `break_rule` alignées sur L03 v2, champs `decisions` et `error` du format des cas (§11.1). Version 1 : étape 2b. |
 | Statut | Proposition. Les points DM-6, DM-7 et DM-8 attendent une décision du propriétaire. |
 | Portée | Spécification **indépendante du langage**. L'implémentation **Python** (`backend/planning/rules/`) **fait foi** ; la copie **TypeScript** (`packages/rules-ts/`) sert à l'affichage immédiat (L01 §8.2). Les deux exécutent les mêmes cas de test (§11), exportés plus tard en fichiers JSON (`shared/rules-fixtures/`). |
 
@@ -92,7 +92,29 @@ heuresSemaine(e, W)     = Σ heuresJour(e, d) pour d du lundi au dimanche de W
 - **Le temps entre deux créneaux** (coupure d'une journée coupée) **n'est pas** du temps travaillé (cahier §3.2) : il n'apparaît dans aucune somme.
 - Deux créneaux qui se touchent (`10:00` fin, `10:00` début) : pas de coupure (durée 0, non affichée, L11 §D).
 - Deux créneaux qui **se chevauchent** dans deux rayons différents : les durées sont additionnées **telles quelles** (pas de déduplication) et l'alerte de chevauchement (R-8) signale l'anomalie. Raison : un chevauchement est une erreur de saisie à corriger, pas une règle de calcul.
-- Les totaux affichés dans la grille d'un rayon sont **tous rayons** (`workedMinutes`) ; la part du rayon est aussi fournie (`workedMinutesThisDepartment`), pour que le manager voie l'effet d'un renfort.
+- Les totaux affichés dans la grille d'un rayon sont **tous rayons** (`workedMinutes`) ; la part du rayon est aussi fournie (`workedMinutesThisDepartment`), pour que le manager voie l'effet d'un renfort. Pour un lecteur, les totaux d'un collègue sont limités au rayon (L04 v1.2 C2, `contrats-api.md` §3.3.2).
+
+### R-2.1 « Total du rayon » : deux nombres distincts (v1.1, réponse à QA C-05)
+
+Le mot « total du rayon » recouvrait deux calculs différents. Ils reçoivent deux noms et deux libellés :
+
+```
+heuresDansLeRayon(R, W) = Σ durée(c) pour les créneaux comptés du planning de R, semaine W
+heuresÉquipe(R, W)      = Σ heuresSemaine(e, W) pour les salariés e affichés dans la grille de R
+```
+
+| | **Heures planifiées dans ce rayon** (`workedMinutesInDepartment`) | **Heures de l'équipe, tous rayons** (`teamWorkedMinutesAllDepartments`) |
+|---|---|---|
+| Qui compte | **Tout créneau du planning de R**, quel que soit le salarié : salariés du rayon **et renforts entrants** | Les salariés affichés dans la grille de R (rayon effectif R, plus renforts entrants), avec **toutes** leurs heures |
+| Renfort sortant (salarié de R qui aide en F&L) | **Non** compté (il est dans le planning de F&L) | Compté |
+| Pauses | **Non** déduites, **non** ajoutées (R-3.3 : la pause est affichée à part) | Idem |
+| Créneaux neutralisés (absence) | Exclus (R-6.1) | Exclus |
+| Correspond à | `total_worked_minutes` de la publication de R (L03), aux créneaux neutralisés près | Rien en base : c'est un calcul d'affichage |
+| Qui le voit | Tous ceux qui voient le planning de R | SA et Éd(R) seulement (il révèle des heures dans d'autres rayons) |
+
+Exemple de la maquette (QA C-05) : Caisses = 107 h dans le rayon, 110 h pour l'équipe (les 3 h de renfort de Yasmine en F&L). Le récapitulatif de publication compare **la même grandeur** des deux côtés (« Heures dans ce rayon : 107 h ; version publiée : 106 h »).
+
+Pauses dans le récapitulatif : somme des pauses du jour (R-3) des salariés de l'équipe, sous le libellé « Pauses de l'équipe ». Aucune « pause du rayon » n'est calculée, car la pause appartient à une journée de salarié, tous rayons confondus.
 
 ---
 
@@ -222,20 +244,22 @@ Conséquences voulues :
 - un créneau de nuit (`22:00 → 06:00`) appartient à la période de sa `workDate`, donc la fin de la période est le lendemain à 06:00 ;
 - un renfort dans un autre rayon le même jour fait partie de la même période.
 
-**Hypothèse H-Q16 (L11 Q16) : une nuit coupée à minuit forme une seule période.** [Hypothèse — recommandation de l'orchestrateur et de QA (Q-QA-1), **non encore validée** par le propriétaire]
+**Hypothèse H-Q16 (L11 Q16, précisée par l'orchestrateur) : deux créneaux qui se touchent forment une seule période.** [Hypothèse — recommandation de l'orchestrateur, de QA (Q-QA-1) et du Backend, **non encore validée** par le propriétaire]
 
-- Si la période du jour `d` finit **exactement à 00:00** (heure murale) le jour `d'` = `d + 1`, et que la période du jour `d'` **commence exactement à cet instant** (repos = 0), alors `d` et `d'` forment **une seule période de travail**, que l'on peut appeler une période étendue :
+- **Règle** : si la période d'une journée `d` **finit exactement** à l'instant où commence la période de la journée de travail suivante `d'` (repos **exactement nul** : fin = début, en UTC), les deux journées forment **une seule période de travail** (période étendue). Peu importe l'heure de la jonction : **minuit** (`22:00 → 00:00 +1` puis `00:00 → 06:00`) ou **une autre heure** (`20:00 → 02:00 +1` puis `02:00 → 06:00`).
 
   ```
-  SI finPériode(e, d) = UTC(d + 1, 00:00) = débutPériode(e, d + 1)
-  ALORS période étendue = [ débutPériode(e, d) ; max(finPériode(e, d), finPériode(e, d + 1)) ]
+  SI finPériode(e, d) = débutPériode(e, d')        (égalité exacte des instants UTC)
+  ALORS période étendue = [ débutPériode(e, d) ; max(finPériode(e, d), finPériode(e, d')) ]
   ```
 
-  Il n'y a **aucune** alerte de repos entre `d` et `d + 1`. Le repos suivant se mesure depuis la fin de la période étendue. La règle s'applique en chaîne si la nuit suivante est aussi coupée à minuit.
-- **Ne change pas** : la durée de chaque créneau, le jour où elle est comptée (R-1.3 : 120 min le 26, 360 min le 27 dans T-49), ni la pause, qui reste calculée **par jour de début** (R-3).
-- **Hors de cette hypothèse** : deux créneaux de jours différents qui se touchent à une **autre** heure que minuit (exemple : nuit `22:00 → 05:00 +1`, puis créneau du lendemain qui commence à `05:00`) restent deux périodes, avec l'alerte « repos 0 min ». **[Recommandation Backend, à soumettre au propriétaire]** : généraliser H-Q16 à **tout** repos exactement nul (« deux créneaux qui se touchent forment une seule période »). Ce serait plus simple à expliquer, et cela correspond à la même réalité : un travail continu. Je n'applique pas cette variante tant que Q16 n'est pas tranchée.
-- Si Q16 est **refusée**, la règle stricte s'applique (alerte « repos 0 min », cas T-49 variante « règle stricte ») ; l'interface peut alors suggérer de saisir `22:00 → 06:00` en un seul créneau.
-- Paramètre : la règle est codée, pas configurable. Son choix entre dans `rulesVersion` (passage à 2 au moment de la décision).
+- La fusion se fait **par journée entière** : toute la journée `d'` entre dans la période étendue, y compris un créneau plus tardif le même jour (cas T-63). La coupure de cette journée n'est toujours pas un repos (R-7.1).
+- La fusion est **transitive** : une chaîne de jonctions exactes sur plusieurs jours forme une seule période.
+- **Avec un écart, même d'une minute ou de 15 min** (`… → 00:00` puis `00:15 → …`), ce sont **deux** périodes, et le repos est vérifié normalement (cas T-62 : alerte `restMinutes = 15`).
+- Il n'y a **aucune** alerte de repos à l'intérieur d'une période étendue. Le repos suivant se mesure depuis la fin de la période étendue.
+- **Ne change pas** : la durée de chaque créneau, le jour où elle est comptée (R-1.3 : 120 min le 26 et 360 min le 27 dans T-49), ni la pause, qui reste calculée **par jour de début** (R-3, option A). Conséquence assumée : une nuit coupée à minuit peut perdre une minute de pause par rapport à la même nuit saisie en un seul créneau (arrondi sur deux jours). Si le propriétaire veut l'éviter, il faudra calculer la pause par période (question au §12).
+- Si Q16 est **refusée**, la règle stricte s'applique : repos nul = alerte `restMinutes = 0` (variantes `T-49-strict`, `T-64-strict`) ; l'interface peut alors suggérer de saisir la nuit en un seul créneau.
+- La règle est codée, pas configurable. Sa validation fera passer `rulesVersion` à 2.
 
 ### R-7.2 Repos entre deux périodes
 
@@ -248,7 +272,7 @@ repos(e, d → d') = débutPériode(e, d') − finPériode(e, d)     en minutes,
 - Alerte `DAILY_REST_SHORT` (WARNING) si `repos < minDailyRestMinutes` (comparaison **stricte** : 660 min exactement = pas d'alerte).
 - L'alerte est **datée du jour `d'`** (le jour de la reprise), avec `restMinutes`, `thresholdMinutes`, la fin et le début concernés (`contrats-api.md` §3.3.2).
 - Si `repos < 0` (la période suivante commence avant la fin de la précédente), le chevauchement est signalé par R-8 ; l'alerte de repos indique `restMinutes = 0`.
-- Si `repos = 0` exactement : une seule période sous H-Q16 quand la jonction est à minuit (aucune alerte) ; sinon alerte avec `restMinutes = 0`.
+- Si `repos = 0` exactement : sous H-Q16, les deux journées forment une seule période (aucune alerte), quelle que soit l'heure de la jonction ; en règle stricte, alerte avec `restMinutes = 0`.
 - `minDailyRestMinutes = 0` désactive l'alerte.
 - Les alertes sont **non bloquantes** (cahier §3.9) : jamais d'erreur.
 
@@ -287,11 +311,11 @@ Deux créneaux qui se **touchent** (fin de `a` = début de `b`) ne se chevauchen
 
 | Cas | Effet | Code |
 |---|---|---|
-| Même **planning** (même rayon, même semaine) | **[Recommandation]** **refus** de la sauvegarde (422), avec la liste de tous les chevauchements | `SHIFT_OVERLAP` (erreur) |
+| Même **rayon** : même semaine, **ou deux semaines voisines** (v1.1, L03 v3 B-01 : la base compare `(department_id, employee_id, local_range)`) | **[Recommandation]** **refus** de la sauvegarde (422), avec la liste de tous les chevauchements, y compris avec un créneau du brouillon de la semaine précédente ou suivante du même rayon | `SHIFT_OVERLAP` (erreur) |
 | **Deux rayons** différents | **Alerte** non bloquante, à la sauvegarde et à la publication. Pour un rayon sur lequel l'utilisateur n'a pas de droit, le message ne nomme pas le rayon d'un brouillon (L03 §4.3) | `SHIFT_OVERLAP_OTHER_DEPARTMENT` (WARNING) |
 | Pendant l'édition, dans le navigateur | Affiché tout de suite (hachures), jamais bloquant pendant un glisser (L08 §4) | — |
 
-Le cas « deux rayons » peut aussi traverser deux semaines (dimanche 22:00 → lundi 02:00 dans W, et lundi 01:00 dans W+1) : il est détecté avec les créneaux voisins.
+Les deux cas peuvent traverser deux semaines (dimanche 22:00 → lundi 02:00 dans W, et lundi 01:00 dans W+1) : ils sont détectés avec les créneaux voisins. Dans le **même** rayon, c'est un refus (T-74) ; dans deux rayons, une alerte.
 
 **[Décision à prendre par le propriétaire] (DM-6)** : refuser dans un même rayon (recommandation commune Frontend, BDD et Backend), ou seulement alerter. Le cahier veut des alertes non bloquantes pour le **repos** ; un chevauchement est une erreur de saisie.
 
@@ -302,6 +326,49 @@ Le cas « deux rayons » peut aussi traverser deux semaines (dimanche 22:00 → 
 - Semaine du lundi au dimanche ; la semaine 1 est celle qui contient le premier jeudi de l'année (norme ISO 8601).
 - [Vérifié par calcul, 2026-10-23] **2026 compte 53 semaines** : `2026-W53` va du lundi 28 décembre 2026 au dimanche 3 janvier 2027. `2027-W53` **n'existe pas** (le 27 décembre 2027 est en `2027-W52`). Le 26 octobre 2026 est le lundi de `2026-W44` (L03 §3.4).
 - Conversion `YYYY-Www` ↔ lundi faite par une seule fonction de `rules/`, testée (§11).
+
+---
+
+## R-10 Modification à court délai (décision D-022)
+
+**Décision du propriétaire (D-022)** : quand on modifie les horaires d'un jour situé à moins de 7 jours, l'application affiche un **avertissement non bloquant**. Elle avertit, elle n'empêche jamais.
+
+### R-10.1 Paramètre et date de référence
+
+- `shortNoticeDays` = `business_setting.short_notice_days`, **7** par défaut, de 0 à 31 jours **calendaires** ; 0 désactive l'alerte (nouvelle colonne demandée à la BDD, `contrats-api.md` §7.1).
+- `aujourdhui` = la **date du jour à Paris** (Europe/Paris), calculée par le **serveur** au moment de la requête, et non par l'horloge du poste. Les fonctions de `rules/` restent pures : `aujourdhui` est un **paramètre** (le service le calcule ; la vue semaine le renvoie dans `settings.today` pour la copie TypeScript).
+- `joursRestants(d) = d − aujourdhui`, en jours calendaires (exemple : du samedi 24 au jeudi 29 = 5).
+
+### R-10.2 Ce qui est « modifié »
+
+Pour un planning (rayon R, semaine W), un couple **(salarié e, jour d)** est **modifié** si l'ensemble des créneaux de `e` de `workDate = d` dans le **brouillon** de R diffère de celui de la **dernière publication** de R (comparaison de `(start, end, endsNextDay)` ; un créneau ajouté, supprimé, déplacé d'un jour ou changé d'heure compte). Si W n'a **jamais** été publiée, chaque couple (salarié, jour) qui a au moins un créneau compte comme `ADDED`. C'est la liste `unpublishedChanges.changedDays` de `contrats-api.md` §3.3.2.
+
+- Le **jour** d'un créneau est sa `workDate` (R-1.3), même s'il finit le lendemain.
+- Un **transfert** vers un autre rayon modifie le jour dans les **deux** plannings.
+- Une **absence** déclarée n'est pas une modification d'horaires : R-10 ne s'applique pas (la neutralisation a sa propre alerte, R-6.1).
+- Un créneau neutralisé compte comme les autres (ses horaires ont été modifiés).
+
+### R-10.3 Règle
+
+```
+POUR chaque (e, d) modifié :
+  SI shortNoticeDays > 0 ET joursRestants(d) < shortNoticeDays
+  ALORS alerte SHORT_NOTICE_CHANGE (WARNING), datée de d,
+        details = { daysAhead: joursRestants(d), shortNoticeDays, change: ADDED | REMOVED | MODIFIED }
+```
+
+- **Aujourd'hui** (`daysAhead = 0`) et le **passé** (`daysAhead < 0`, correction après coup) déclenchent aussi l'alerte : un salarié non prévenu reste non prévenu.
+- 7 jours exactement (`daysAhead = 7`) : **pas** d'alerte (« à moins de 7 jours »).
+- L'alerte dure tant que la modification n'est **pas publiée** : après publication, il n'y a plus de différence avec la dernière publication, donc plus d'alerte. Elle est **rappelée** dans le récapitulatif de publication (« Changements à court délai »).
+- **Jamais bloquante**, jamais une erreur ; visible des seuls éditeurs et du SA.
+- Libellé proposé (à la place de « attention vous êtes en train de modifier un jour inférieur à 1 semaine de délais ») : **« Modification à moins de 7 jours : samedi 31 octobre (dans 2 jours). Pensez à prévenir Noé Garnier. »** Pour le passé : « Modification d'un jour passé : jeudi 22 octobre. »
+
+### R-10.4 Ce que dit le Code du travail (indication, pas une règle de l'application)
+
+- **Temps partiel** : toute modification de la répartition de la durée du travail entre les jours de la semaine ou les semaines du mois doit être notifiée au salarié en respectant un **délai de prévenance** (art. L3123-11). À défaut d'accord collectif, ce délai est de **7 jours ouvrés** (art. L3123-31). Un accord d'entreprise ou de branche étendu peut le réduire, sans descendre sous **3 jours ouvrés**, et doit alors prévoir des contreparties en dessous de 7 jours ouvrés (art. L3123-24). La Cour de cassation (9 novembre 2016, n° 15-19401) écarte ce délai quand la modification se fait avec l'accord exprès du salarié.
+- Sources : texte de L3123-24 lu sur Légifrance (https://www.legifrance.gouv.fr/codes/id/LEGIARTI000006902564/2026-08-06), consulté le 2026-10-24 [Vérifié] ; L3123-11, L3123-31 (https://code.travail.gouv.fr/code-du-travail/l3123-31) et l'arrêt de 2016 vus seulement **via des résultats de recherche** le 2026-10-24 [Non vérifié en source primaire].
+- **Temps plein** : je n'ai pas trouvé de délai légal général pour un changement d'horaires ; un délai peut venir de la convention collective ou d'un accord d'aménagement du temps de travail [Non vérifié : à voir avec la convention collective du magasin].
+- **Conséquence pratique** : 7 jours **ouvrés** font en général **9 à 10 jours calendaires**. Le paramètre est en jours calendaires (plus simple à expliquer) ; pour couvrir le délai légal des temps partiels, le propriétaire peut le régler à **10**. L'application **n'empêche rien** et ne vérifie ni si le salarié est à temps partiel, ni s'il a donné son accord : c'est au responsable de juger. **[Décision à prendre par le propriétaire]** valeur par défaut : 7 (D-022) ou 10.
 
 ---
 
@@ -317,6 +384,7 @@ Le cas « deux rayons » peut aussi traverser deux semaines (dimanche 22:00 → 
 | `HOLIDAY_WORKED` | INFO | R-5 | `label` |
 | `HOLIDAY_IN_WEEK` | INFO | R-6.3 | `dates` |
 | `EMPLOYEE_INACTIVE_SHIFT` | WARNING | Créneau d'un salarié désactivé après sa saisie | `shiftId` |
+| `SHORT_NOTICE_CHANGE` | WARNING | R-10 (D-022) : jour modifié à moins de `shortNoticeDays` jours | `daysAhead`, `shortNoticeDays`, `change` |
 
 Erreurs bloquantes associées (rappel, `contrats-api.md` §1.6) : `SHIFT_INVALID_TIMES`, `SHIFT_OUTSIDE_WEEK`, `TIME_NOT_UNIQUE_DST`, `SHIFT_OVERLAP`.
 
@@ -396,7 +464,21 @@ Les valeurs ont été **recalculées** le 2026-10-23 avec une implémentation de
 | T-59 | Ordre des créneaux | les créneaux de T-24 fournis dans l'ordre inverse | résultats **identiques** à T-24 |
 | T-60 | Créneau de presque 24 h commencé le samedi précédent | vue `2026-W45` ; `2026-10-31 23:58→23:57 +1` (fin dim. 1er nov. 23:57) ; `2026-11-02 06:00→…` | durée **1 439** ; repos **363** → alerte datée du 2 nov., `crossesWeek = "PREVIOUS"` ; ce créneau doit figurer dans `neighbors.previous` (fenêtre de 3 jours, R-7.5) |
 | T-61 | Fuseau de la machine | tous les cas, sous 4 valeurs de la variable `TZ` | résultats identiques |
-| T-62 | Créneaux qui se touchent **ailleurs** qu'à minuit (ajout Backend) | `2026-10-26 22:00→05:00 +1` puis `2026-10-27 05:00→09:00` | **Sous H-Q16** : deux périodes, `DAILY_REST_SHORT` daté du 27, `restMinutes = 0`. Si la variante généralisée de R-7.1 est retenue : une seule période, aucune alerte. |
+| T-62 | Presque collés à minuit, **pas** collés (QA) | `2026-10-26 22:00→00:00 +1` et `2026-10-27 00:15→06:00` | **deux** périodes ; repos **15** → `DAILY_REST_SHORT` daté du 27, `restMinutes = 15` (limite de H-Q16) |
+| T-63 | Période fusionnée, puis reprise (QA) | `2026-10-26 22:00→00:00 +1`, `2026-10-27 00:00→06:00`, puis `2026-10-27 16:00→20:00` et `2026-10-28 05:00→…` | **Sous H-Q16** : la période fusionnée va du 26 à 22:00 à la fin de **toute** la journée du 27 (20:00) ; repos jusqu'au 28 à 05:00 = **540** → alerte datée du 28 |
+| T-64 | Créneaux qui se touchent **ailleurs** qu'à minuit (Backend) | `2026-10-26 22:00→05:00 +1` puis `2026-10-27 05:00→09:00` | **Sous H-Q16** (version précisée : tout contact exact) : **une seule période**, aucune alerte de repos ; heuresJour 26 = **420**, 27 = **240**. Variante `T-64-strict` : `DAILY_REST_SHORT` daté du 27, `restMinutes = 0` |
+| T-65 | D-022 : jour modifié dans 6 jours | `today = 2026-10-24`, N = 7 ; créneau du `2026-10-30` modifié par rapport à la publication | **`SHORT_NOTICE_CHANGE`** daté du 30, `daysAhead = 6`, `change = MODIFIED` |
+| T-66 | D-022 : 7 jours exactement | `today = 2026-10-24` ; créneau ajouté le `2026-10-31` | **aucune** alerte |
+| T-67 | D-022 : aujourd'hui | `today = 2026-10-24` ; créneau du `2026-10-24` supprimé | alerte, `daysAhead = 0`, `change = REMOVED` |
+| T-68 | D-022 : jour passé | `today = 2026-10-24` ; créneau du `2026-10-22` corrigé | alerte, `daysAhead = −2` |
+| T-69 | D-022 : déplacement vers un jour proche | `today = 2026-10-24` ; créneau déplacé du `2026-11-05` (W45) au `2026-10-28` (W44) | dans W44 : alerte datée du 28 (`daysAhead = 4`, `ADDED`) ; dans W45 : le 5 novembre est modifié mais `daysAhead = 12` → aucune alerte |
+| T-70 | D-022 : semaine jamais publiée | `today = 2026-10-24` ; brouillon W44 avec des créneaux du 26 au 30 pour `e1`, aucune publication | une alerte par jour du 26 au 30 (`daysAhead` de 2 à 6, `ADDED`) |
+| T-71 | D-022 : jour non modifié | `today = 2026-10-24` ; seul le 29 a changé, le 27 est identique à la publication | une seule alerte (le 29) |
+| T-72 | D-022 : désactivée | N = 0 ; cas T-65 | **aucune** alerte |
+| T-73 | D-022 : créneau de nuit | `today = 2026-10-24` ; créneau `2026-10-30 22:00→02:00 +1` ajouté | alerte datée du **30** (`workDate`), `daysAhead = 6` |
+| T-74 | Chevauchement entre deux semaines, même rayon (L03 v3 B-01) | rayon R1 : `2026-11-01 22:00→06:00 +1` (W44) et `2026-11-02 05:00→09:00` (W45) | refus **`SHIFT_OVERLAP`**, `overlapMinutes = 60`, avec la semaine de l'autre créneau. Même situation dans deux rayons : alerte `SHIFT_OVERLAP_OTHER_DEPARTMENT` seulement |
+
+Test de **service** (pas une règle pure, T-75) : à `2026-10-24T22:30:00Z`, il est 00:30 le 25 octobre à Paris ; le service doit passer `today = 2026-10-25` aux règles.
 
 ### 11.1 Format des fichiers de cas communs (proposition)
 
@@ -441,4 +523,5 @@ Un fichier par famille (`durees.json`, `pauses.json`, `repos.json`, `chevaucheme
 6. **Écart au contrat** : tolérance ; sous-contrat = alerte ou simple information ?
 7. **Repos** : exceptions à prévoir ?
 8. **Créneau pendant une absence** : neutralisé (recommandé) plutôt que supprimé ou compté ?
-9. **Q16 (H-Q16)** : une nuit saisie en deux créneaux qui se touchent à minuit forme une seule période de travail (recommandé) ? Et faut-il l'étendre à **tout** contact entre deux créneaux de jours différents (recommandation Backend, cas T-62) ?
+9. **Q16 (H-Q16)** : deux créneaux qui se touchent exactement (à minuit ou à toute autre heure) forment une seule période de travail, et un écart même de 15 min donne deux périodes (recommandé) ? La pause reste-t-elle calculée par jour de début ?
+10. **D-022** : délai de l'avertissement : 7 jours calendaires (décision) ou 10, pour couvrir les 7 jours ouvrés légaux des temps partiels ?

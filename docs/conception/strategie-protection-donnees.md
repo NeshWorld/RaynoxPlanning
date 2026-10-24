@@ -590,7 +590,7 @@ Rédaction corrigée de C10 (appliquée dans L04) : *« Avec Lecture sur R, l'ut
 ### 11 ter.3 `DELETE` accordé à `raynox_app` sur `api_idempotency`
 
 **Verdict : accepté.** C'est une table **technique** : supprimer à tort l'une de ses lignes ne fait perdre qu'une protection contre les doublons pendant quelques heures, aucune donnée métier. Conditions :
-1. `DELETE` sur **cette table seulement**, pas d'`UPDATE`. C'est ajouté au test automatique des droits (L03 §5.2), qui échoue si `DELETE` apparaît sur une autre table imprévue.
+1. Pas d'`UPDATE` sur `api_idempotency`. (v1.3) Le `DELETE` technique de `raynox_app` couvre aussi `django_session`, `usersessions` et `django_cache` (famille A du §8, L03 v3), et **aucune autre table technique**. Le test automatique des droits (L03 §5.2) échoue si `DELETE` apparaît sur une table imprévue.
 2. La requête de purge est **unique**, écrite en dur dans le code (`WHERE created_at < now() - interval '24 hours'`), sans paramètre venant de l'utilisateur.
 3. Le principe « l'application ne supprime pas de données métier » reste intact. La liste complète des tables où `raynox_app` peut supprimer (L03 §2.18 : droits, rattachements, brouillon, absences, jours fériés, notes, idempotence) est **relue par Cyber à chaque migration** qui la modifie.
 

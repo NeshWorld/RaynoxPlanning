@@ -4,7 +4,7 @@
 |---|---|
 | Responsable | Agent 3 — Backend / API |
 | Relecteurs | Architecte (Agent 1), Cybersécurité (Agent 5), Frontend (Agent 2), BDD (Agent 4) |
-| Version | **1.1** (étape 4, revue croisée), 2026-10-23. Version 1 : étape 2b. Changements de la v1.1 : §0 bis. |
+| Version | **1.1** (étape 4, revue croisée), 2026-10-24. Version 1 : étape 2b. Changements de la v1.1 : §0 bis. |
 | Statut | Proposition à valider. Aucun code applicatif. Les extraits Python et JSON sont **illustratifs**. |
 | Pile | Django 5.2 LTS + Django Ninja + django-allauth (mode « headless », client « browser ») + Argon2id, servie par Gunicorn sur Render Free, derrière le proxy Netlify `/api/*` signé (`x-nf-sign`), base Neon Free (D-016, D-017) |
 | Décisions appliquées | D-009 (invisible jusqu'à republication), D-010 (renforts libres), D-011 (rattachement daté), D-012 (« Absent » / « Congés » sans motif), D-013 (alpha, MVP minimal), D-014 (publication par rayon), D-015 (Aucun / Lecture / Édition, attribués par le SUPER_ADMIN), D-018 (réveil d'environ 1 min), D-019 (pas d'e-mail) |
@@ -58,7 +58,7 @@ Légende : **[Vérifié]** (source consultée, lien et date) · **[Non vérifié
 | C-6 | Règle exacte entre `FORBIDDEN_DEPARTMENT` et `FORBIDDEN` pour une **écriture** | QA Q-QA-3 | §1.6 bis |
 | C-7 | Aperçu : acteur relu à chaque requête, expiration **absolue**, refus d'un second aperçu (`PREVIEW_ALREADY_ACTIVE`), aperçu effacé à la connexion et à la réauthentification | Cyber §11 bis.1, L04 v1.1 C9, AV-09 à AV-11 | §3.10 |
 | C-8 | Absences : visibles en Lecture **dès leur enregistrement** pour les semaines déjà publiées (C10 confirmée) | L04 v1.1, L11 Q4 et Q7 | §3.7 |
-| C-9 | Cas de test T-42 à T-63 (QA) et T-64 (Backend) ; hypothèse **H-Q16** (créneaux qui se touchent à minuit) | L09 §2.4, L11 Q16 | `regles-metier.md` |
+| C-9 | Cas de test T-42 à T-63 (QA) et T-64 à T-75 (Backend) ; hypothèse **H-Q16** précisée : deux créneaux qui se touchent exactement, à minuit ou à une autre heure, forment une seule période | L09 §2.4, L11 Q16 | `regles-metier.md` |
 | C-10 | Lecture : **rien** des autres rayons (ni `externalShifts`, ni `neighbors` des collègues), et seulement **ses propres** alertes | Cyber API-1, L04 v1.2 C2 | §3.3.2 |
 | C-11 | Limitation de débit **par compte**, plus un plafond global ; pas de limite par IP tant que l'IP fiable n'est pas prouvée | Cyber API-2 | §5.2 bis |
 | C-12 | `netlify.toml` (proxy signé, une cible et un secret par contexte) ; `GET /healthz` hors signature pour Render | Architecte A-01, A-02 | §1.1, §3.1 |
@@ -68,6 +68,7 @@ Légende : **[Vérifié]** (source consultée, lien et date) · **[Non vérifié
 | C-16 | Mot de passe provisoire : 4 mots en minuscules séparés par des tirets, liste d'au moins 7 776 mots, `secrets`, valable 72 h, affiché une fois (règle tranchée par Cyber, L05 §4.8 bis) ; enregistrement des droits **par lot** ; `unpublishedChanges.changedDays` et total publié dans la vue semaine | QA C-08, L11 Q13 / S4, revue UI/UX | §3.3.2, §3.9.3, §3.9.4 |
 | C-17 | Paramètres `breakRule` et `contractToleranceMinutes` ; bornes de `weeklyMinutes` ; `updated_at` fiable pour le verrouillage optimiste | BDD 2-06 à 2-08 | §3.7, §3.9.2, §3.9.6 |
 | C-18 | Si « Voir en tant que… » est reporté après l'alpha (L07), ses routes ne sont **pas montées** en production | Cyber API-6, QA C-01 | §3.10 |
+| C-19 | Alerte **`SHORT_NOTICE_CHANGE`** (D-022) : modification d'un jour à moins de `shortNoticeDays` jours (7 par défaut), avertissement jamais bloquant, rappelé à la publication ; réauthentification explicite sur l'écran des droits | Décision D-022, QA C-07 | §3.3.3, §3.5, §3.9.4, §3.9.6 |
 
 ---
 
@@ -437,7 +438,8 @@ Une semaine jamais sauvegardée renvoie **200** avec des listes vides et `planni
   "permissions": { "level": "EDIT", "canEdit": true, "canPublish": true,
                    "canManageAbsences": true, "canManageNotes": true, "canSeeContracts": true },
   "settings": { "timeZone": "Europe/Paris", "breakMinutesPerHour": 3, "breakRule": "PER_DAY_FLOOR",
-                "minDailyRestMinutes": 660, "snapMinutes": 15, "contractToleranceMinutes": 0, "rulesVersion": 1 },
+                "minDailyRestMinutes": 660, "snapMinutes": 15, "contractToleranceMinutes": 0,
+                "shortNoticeDays": 7, "today": "2026-10-24", "rulesVersion": 1 },
   "departmentTotals": { "workedMinutesInDepartment": 6420, "teamWorkedMinutesAllDepartments": 6600 },
   "employees": [
     {
@@ -497,6 +499,12 @@ Règles de construction :
 #### 3.3.3 Format d'une alerte
 
 `{ "code", "severity": "WARNING" | "INFO", "employeeId", "date", "shiftIds"?: [...], "details": {...} }`. Codes et détails : `regles-metier.md` §10. Le texte affiché est construit par l'interface à partir du code et des chiffres (« Repos 9 h », L08 §6), jamais renvoyé déjà rédigé, pour rester traduisible et testable.
+
+**Alerte de délai court (décision D-022, v1.1)** : code **`SHORT_NOTICE_CHANGE`** (WARNING, **jamais bloquante**), règle exacte dans `regles-metier.md` R-10. Une alerte par couple (salarié, jour) dont les horaires diffèrent de la **dernière publication** (ou, si la semaine n'a jamais été publiée, par jour qui a au moins un créneau), quand ce jour est à **moins de `shortNoticeDays` jours** de la date du jour à Paris. `details = { "daysAhead": 2, "shortNoticeDays": 7, "change": "ADDED" | "REMOVED" | "MODIFIED" }`.
+- Elle est renvoyée avec les autres alertes dans la réponse de **sauvegarde** (§3.4.3) et de la **vue semaine** en mode brouillon, et **rappelée** dans la réponse de **publication** (§3.5), pour le récapitulatif « Publier ».
+- Visible des seuls SA et Éd(R) : un lecteur ne la reçoit jamais (elle porte sur la préparation).
+- Libellé proposé à l'interface (au lieu de « attention vous êtes en train de modifier un jour inférieur à 1 semaine de délais ») : **« Modification à moins de 7 jours : samedi 31 octobre (dans 2 jours). Pensez à prévenir Noé Garnier. »** ; en titre de liste : **« Changements à court délai (moins de 7 jours) »**. Le chiffre 7 vient du paramètre.
+- `settings.today` (date du jour à Paris, calculée par le serveur) est renvoyé pour que la copie TypeScript fasse le même calcul sans dépendre de l'horloge du poste.
 
 #### 3.3.4 `GET …/weeks/{isoWeek}/employees/{employeeId}/context` — avant de placer un renfort
 
@@ -609,7 +617,7 @@ Traitement (une transaction, L03 §6.2) :
 3. `SELECT id, draft_version, notes_version … FOR UPDATE` ; planning inexistant → 422 `NOTHING_TO_PUBLISH` ; `draft_version ≠ expectedDraftVersion` (ou `notes_version ≠ expectedNotesVersion` s'il est fourni) → **409 `VERSION_CONFLICT`** (mêmes détails qu'au §3.4.4).
 4. La dernière publication a déjà `source_draft_version = draft_version` **et** `source_notes_version = notes_version` → 200 avec cette publication, `"alreadyPublished": true` : rien de nouveau n'est créé. Si **seules les notes** ont changé, une nouvelle publication est créée (voulu, L03 v2 §6.2).
 5. Calcul de `worked_minutes` de chaque créneau (R-1, en UTC) et des totaux ; `rules_snapshot` (paramètres en vigueur, dont `break_rule` et `contract_tolerance_minutes`).
-6. Insertion de `planning_publication` (numéro = maximum + 1, `source_draft_version`, `source_notes_version`), puis de `shift_published`, puis de **`day_note_published`** (notes de R de la semaine avec `audience = 'ALL'`, L03 v2 §6.2).
+6. Insertion de `planning_publication` (numéro = maximum + 1, `source_draft_version`, `source_notes_version`), puis de `shift_published`, puis de **`day_note_published`** (toutes les notes de R **et** du magasin pour la semaine, L03 v3 §6.2 ; plus de filtre `audience`, colonne retirée).
 7. Audit `PLANNING.PUBLISH` (semaine, rayon, numéro, `draft_version`, `notes_version`).
 8. `COMMIT` : les salariés voient la nouvelle version **à cet instant** (L03 §6.2).
 
@@ -625,7 +633,7 @@ Traitement (une transaction, L03 §6.2) :
 }
 ```
 
-Les alertes **ne bloquent pas** la publication (cahier §3.9). Le récapitulatif « Publier malgré 2 alertes » est un garde-fou d'interface.
+Les alertes **ne bloquent pas** la publication (cahier §3.9). Le récapitulatif « Publier malgré 2 alertes » est un garde-fou d'interface. Les alertes **`SHORT_NOTICE_CHANGE`** (D-022) y sont **rappelées** en tête, sous le titre « Changements à court délai (moins de 7 jours) », avec la liste des salariés à prévenir. Elles sont calculées **avant** l'insertion de la publication (par rapport à la publication précédente), puisqu'après publier, il n'y a plus de différence.
 
 **Erreurs** : 403, 404, 409, 422 (`NOTHING_TO_PUBLISH`, `IDEMPOTENCY_KEY_REUSED`).
 
@@ -798,6 +806,8 @@ Colonne `app_user.must_change_password` : présente dans L03 v2. **Nouveau besoi
 
 Attribuer Édition rend le MFA obligatoire pour cette personne (L05 §4.3) : à sa prochaine requête, elle reçoit `MFA_ENROLLMENT_REQUIRED` si elle n'a pas de facteur.
 
+**Réauthentification sur l'écran des droits** (v1.1, QA C-07, L04 U-03) : toute modification de droits (les trois routes ci-dessus) est une **action sensible**. Sans réauthentification récente (5 min), la réponse est **403 `REAUTH_REQUIRED`** (`details.methods`). L'interface ouvre alors la boîte « Confirmez votre identité » (mot de passe, puis second facteur ; allauth `POST /auth/reauthenticate` et `/auth/2fa/reauthenticate`), puis **rejoue** la même requête avec le même corps. Recommandé à l'interface : demander cette confirmation **avant** l'enregistrement, et afficher une confirmation explicite quand un rayon passe en Édition (« Cette personne pourra modifier et publier le planning de ce rayon », L05 T-27). La même règle s'applique à la création d'un compte, à la réinitialisation d'un mot de passe ou d'un MFA, et aux paramètres.
+
 #### 3.9.5 Rayons (C-03)
 
 | Méthode et chemin | Corps → réponse |
@@ -809,8 +819,8 @@ Attribuer Édition rend le MFA obligatoire pour cette personne (L05 §4.3) : à 
 
 #### 3.9.6 Paramètres métier (C-01, C-02)
 
-- `GET /api/v1/settings` (C-01, tout utilisateur connecté) → `{ "breakMinutesPerHour", "breakRule", "minDailyRestMinutes", "snapMinutes", "contractToleranceMinutes", "rulesVersion", "version" }`. Ils sont aussi inclus dans la vue semaine.
-- `PATCH /api/v1/admin/settings` (C-02, réauth) → `{ "expectedVersion": 4, "breakMinutesPerHour"?: 3, "minDailyRestMinutes"?: 660, "snapMinutes"?: 15, "breakRule"?: "PER_DAY_FLOOR", "contractToleranceMinutes"?: 0 }` → 200. Valeurs autorisées = `CHECK` de L03 §2.14 : `breakRule` ∈ {`PER_DAY_FLOOR`, `PER_SHIFT_FLOOR`, `PER_DAY_ROUND`, `PER_FULL_HOUR`} (options A à D de `regles-metier.md` R-3.2) ; tolérance bornée comme dans L03 ; sinon 422 `VALIDATION_ERROR` ; 409 `VERSION_CONFLICT` (colonne `version`, L03 §2.14). Les publications passées ne changent pas (`rules_snapshot`).
+- `GET /api/v1/settings` (C-01, tout utilisateur connecté) → `{ "breakMinutesPerHour", "breakRule", "minDailyRestMinutes", "snapMinutes", "contractToleranceMinutes", "shortNoticeDays", "rulesVersion", "version" }`. Ils sont aussi inclus dans la vue semaine.
+- `PATCH /api/v1/admin/settings` (C-02, réauth) → `{ "expectedVersion": 4, "breakMinutesPerHour"?: 3, "minDailyRestMinutes"?: 660, "snapMinutes"?: 15, "breakRule"?: "PER_DAY_FLOOR", "contractToleranceMinutes"?: 0, "shortNoticeDays"?: 7 }` → 200. `shortNoticeDays` : 0 à 31 jours calendaires, 0 désactive l'alerte (D-022 ; nouvelle colonne `business_setting.short_notice_days`, à ajouter par la BDD). Valeurs autorisées = `CHECK` de L03 §2.14 : `breakRule` ∈ {`PER_DAY_FLOOR`, `PER_SHIFT_FLOOR`, `PER_DAY_ROUND`, `PER_FULL_HOUR`} (options A à D de `regles-metier.md` R-3.2) ; tolérance bornée comme dans L03 ; sinon 422 `VALIDATION_ERROR` ; 409 `VERSION_CONFLICT` (colonne `version`, L03 §2.14). Les publications passées ne changent pas (`rules_snapshot`).
 
 #### 3.9.7 Jours fériés (C-04)
 
@@ -919,7 +929,7 @@ Trois mécanismes étaient possibles :
 4. Si l'`INSERT` échoue sur la **clé primaire** (un premier envoi a déjà réussi) : `ROLLBACK` de l'écriture en double, relecture de la ligne mémorisée ; même `request_hash` et même `endpoint` → renvoi de `status_code` et `response_body` tels quels ; sinon 422 `IDEMPOTENCY_KEY_REUSED`. Au-delà de 5 s d'attente du verrou → 409 `IDEMPOTENCY_IN_PROGRESS`, le client réessaie.
 5. Pour éviter de faire l'écriture puis de l'annuler, le service **lit d'abord** la ligne `(user_id, idempotency_key)` : trouvée → étape 4 directement. Le contrôle de l'étape 4 reste le filet en cas d'envois simultanés.
 
-**Purge** (L03 v2 §2.17 bis, Cyber §11 ter.3) : une requête **unique, écrite en dur**, `DELETE … WHERE created_at < now() - interval '24 hours'`, exécutée par l'API au plus une fois par heure (à l'occasion d'une écriture), sans paramètre venant de l'utilisateur. Repli : job GitHub Actions quotidien. L'anonymisation d'un salarié supprime aussi ses lignes (Cyber §11 ter.1 condition 5). La table n'apparaît dans aucune vue `diag`, aucun audit, aucun journal.
+**Purge** (L03 v3 §7.1 « famille A », Cyber §11 ter.3, Architecte A-06) : faite **par l'API elle-même**, et **non par une tâche planifiée** (Render Free n'en a pas, et un job GitHub Actions demanderait de confier un secret de base de plus). Une seule fonction de purge, déclenchée **au plus une fois par heure** à l'occasion d'une requête ordinaire, exécute des requêtes **écrites en dur**, sans paramètre venant de l'utilisateur : `api_idempotency` de plus de 24 h, sessions expirées (`django_session` et lignes d'`allauth.usersessions`), entrées expirées de `django_cache` (§5.2 bis). L'anonymisation d'un salarié **vide** la table `api_idempotency` (L03 v3 B-09, Cyber §11 ter.1 condition 5). La table n'apparaît dans aucune vue `diag`, aucun audit, aucun journal.
 
 ### 4.4 Côté serveur
 
@@ -999,7 +1009,7 @@ Réglage d'allauth : vérifier à l'installation qu'aucune de ses limites ne com
 2. **Si c'est prouvé** : l'IP lue **seulement après** la vérification de la signature, jamais avant (RB-18), sert (a) à une limite **secondaire** par IP pour la connexion, haute (par exemple 50 échecs par 10 min), qui ne remplace pas la limite par compte ; (b) au journal d'audit, **tronquée** (`/24` en IPv4, `/48` en IPv6, L11 S6) ; (c) au diagnostic d'une attaque. Elle n'est **jamais** affichée comme preuve d'identité ni utilisée seule pour bloquer quelqu'un.
 3. **Si ce n'est pas prouvé** : on n'utilise **aucune** IP. L'audit garde `client_ip_prefix = NULL` et `allauth.usersessions` n'en affiche pas (Cyber §11 ter.2).
 
-**Compteurs** : ils doivent être **partagés** par les 2 processus Gunicorn, donc stockés en base (cache Django de type `DatabaseCache`). Cette table de cache **n'existe pas** dans L03 (revue Architecte A-04) : elle est à ajouter par la BDD (par exemple `raynox.django_cache`, `SELECT, INSERT, UPDATE, DELETE` pour `raynox_app`, exclue des vues `diag` et des comptages de sauvegarde), créée par une **migration** relue (`RunSQL`, ou commande `createcachetable` lancée par le job de migration avec `raynox_owner`), **jamais** par l'API au démarrage (pas de DDL pour `raynox_app`). Le verrouillage temporaire des comptes reste, lui, dans les tables d'allauth (L05 §4.7 : compteurs en base).
+**Compteurs** : ils doivent être **partagés** par les 2 processus Gunicorn, donc stockés en base (cache Django de type `DatabaseCache`), dans la table **`django_cache`** ajoutée par L03 v3 §2.17 ter (revue Architecte A-04) : `SELECT, INSERT, UPDATE, DELETE` pour `raynox_app`, exclue des vues `diag` et des comptages de sauvegarde, créée par une **migration** `RunSQL` appliquée par `raynox_owner`, **jamais** par l'API (pas de DDL pour `raynox_app`). **Clés en empreinte** (L03 v3) : une clé ne contient ni l'identifiant ni l'IP en clair, mais par exemple `login:` + HMAC-SHA-256 de l'identifiant en minuscules, calculé avec la clé secrète de Django ; un `SELECT` sur la table ne révèle donc ni qui a essayé, ni d'où [Recommandation BDD, acceptée ; à vérifier : la façon dont allauth construit ses propres clés de limitation, Hypothèse]. Le verrouillage temporaire des comptes reste, lui, dans les tables d'allauth (L05 §4.7 : compteurs en base).
 
 **Purges techniques courtes** (revue Architecte A-06, L03 v2) : une seule règle. Les purges de courte durée (`api_idempotency` après 24 h, sessions expirées de `django_session` et lignes associées d'`allauth.usersessions`, entrées expirées du cache) sont faites **par l'API**, avec `raynox_app`, au plus une fois par heure, à l'occasion d'une requête, par des requêtes **écrites en dur** sans paramètre venant du client. Cela demande `DELETE` pour `raynox_app` sur `django_session` (à accorder par la BDD). Les purges de rétention longue (audit à 12 mois, brouillons à 8 semaines) restent dans le job mensuel lancé avec `raynox_owner` (L03 §7.1). Aucune purge n'est confiée à GitHub Actions avec `raynox_app` : un secret de moins.
 
@@ -1081,6 +1091,12 @@ Ces contrats ne sont **pas** à développer maintenant (cahier §4, D-013). Ils 
 | 3 | `planning_publication.notes_snapshot jsonb` | Besoin accepté, **forme remplacée** par la table `day_note_published` + compteur `planning_week.notes_version` | Appliqué ; je **rejoins** la BDD : le compteur comble un vrai trou de ma proposition (§3.5, §3.8b) |
 | 4 | Index des sessions par utilisateur | `allauth.usersessions` (repli `user_session_index`) | Appliqué (§2.2) |
 | 5 | `break_rule`, `contract_tolerance_minutes` | Acceptées | Appliqué (`regles-metier.md` R-3.2, R-4.3) |
+| 6 | Table de cache pour la limitation de débit (Architecte A-04) | `django_cache` ajoutée en v3, clés en empreinte | Appliqué (§5.2 bis) |
+
+**Nouvelles demandes de la v1.1 à la BDD** (à traiter dans L03 v4) :
+1. `business_setting.short_notice_days smallint NOT NULL`, `db_default` 7, `CHECK (short_notice_days BETWEEN 0 AND 31)` (D-022), et sa copie dans `rules_snapshot`.
+2. `app_user.temporary_password_expires_at timestamptz NULL` (validité de 72 h du mot de passe provisoire, L05 §4.8 bis), ou une autre forme au choix de la BDD.
+3. `DELETE` pour `raynox_app` sur `django_session` (et sur la table d'`allauth.usersessions` si elle n'est pas supprimée en cascade par Django), pour la purge des sessions expirées par l'API (§5.2 bis).
 
 ### 7.2 Précisions ou désaccords
 
@@ -1090,17 +1106,17 @@ Ces contrats ne sont **pas** à développer maintenant (cahier §4, D-013). Ils 
 | L03 §6.2 / L08 §15.3 | « Publier = sauvegarder le lot + figer, en une transaction » | Je sépare **deux requêtes** (sauvegarde, puis publication du dernier brouillon sauvegardé), comme le demande la mission et C6. L'utilisateur ne voit qu'un bouton. Avantage : le récapitulatif de publication porte sur une version sauvegardée et recalculée par le serveur. |
 | L08 §15.3 | 409 « avec la liste des créneaux touchés de part et d'autre » | Le serveur renvoie le brouillon actuel complet + le résumé de **tes** opérations ; « les modifications de Marc » sont calculées par l'interface par comparaison avec ce qu'elle avait chargé. Il n'y a pas d'historique en base (L03 §6.1). |
 | L08 §15.4 | Types d'absence avec niveau de sensibilité | Abandonné (D-012) ; déjà signalé par la BDD. |
-| L04 §1.5 | Notes « rattachées au planning » | **Résolu** par L03 v2 (`day_note_published`, `notes_version`). Reste ouvert : notes du **magasin** non versionnées (décision du propriétaire). |
+| L04 §1.5 | Notes « rattachées au planning » | **Résolu** par L03 v2 et v3 (`day_note_published`, `notes_version`, notes du magasin versionnées aussi). |
 | L04 C10 et Q-09 | Absences visibles en Lecture « pour les semaines publiées » | **Résolu** : C10 confirmée par Cyber en v1.1 (visibles dès l'enregistrement, pour les semaines déjà publiées) ; recommandation L11 Q4 / Q7 en attente du propriétaire. |
-| L04 AA-06 à AA-08 | Route `GET /api/employees/{id}/contract` supposée | **Ajoutée** sous `/api/v1/employees/{id}/contract` (§3.8c). Le préfixe `/api/v1` remplace `/api` des exemples de L04. |
+| L04 AA-06 à AA-08 | Route `GET /api/employees/{id}/contract` supposée | **Résolu par L04 v1.2** : pas de route « contrat » hors administration (§3.8c). |
 | L04 J-02 | Aucun endpoint | **Ajouté** : `GET /api/v1/me/login-history` (§3.6b) |
-| L03 v2 §2.13 | Défaut `audience = 'EDITORS'` en base | Gardé comme filet ; l'API écrit toujours la valeur, `ALL` par défaut en attendant L08 q. 18 (§3.8b) |
+| L03 v2 §2.13 | Défaut `audience = 'EDITORS'` en base | **Résolu par L03 v3** : colonne retirée du MVP (§3.8b) |
 | L08 §11.2 | Aperçu de 15 min | Je garde **30 min** (L04 C9, Cyber) ; L08 est à aligner (QA DQ-3) |
 | L01 §2.3 | Ordre « validation puis authentification » | Avec Ninja, la validation du schéma intervient après les middlewares (session, CSRF) mais avant `authorize`. Ordre exact au §1.6. Sans conséquence de sécurité. |
 
 ### 7.3 Questions pour le propriétaire
 
-Elles sont regroupées dans L11 v2 (Q1, Q4, Q5, Q7, Q9, Q10, Q12, Q14, Q16). Reste propre à ce document : le défaut d'`audience` des notes (`ALL` ou `EDITORS`, L08 q. 18) et la visibilité immédiate des notes du **magasin**.
+Elles sont regroupées dans L11 v2 (Q1, Q4, Q5, Q7, Q9, Q10, Q12, Q14, Q16). Restent propres à ce document : l'alerte de délai court D-022 (7 jours calendaires, ou 10 pour couvrir les 7 jours ouvrés légaux des temps partiels, `regles-metier.md` R-10.4) ; le report éventuel de « Voir en tant que… » après l'alpha (§3.10, contraire au cahier §3.6).
 
 ---
 
