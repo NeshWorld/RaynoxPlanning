@@ -30,4 +30,8 @@ Vérifications faites par le propriétaire dans Neon (scripts `prototype/db/`) :
 1. ~~Constater `SameSite=Strict`~~ **Fait** : confirmé par le propriétaire dans les outils du navigateur pour `__Host-sessionid` et `__Host-csrftoken`. **RB-17 est levé.**
 2. ~~Test du réveil réel (P-04)~~ **Fait** : après plus de 20 min sans visite, réponse en **33,4 s** et 2 tentatives. 1re tentative : **504 au bout de 29,1 s** (le proxy Netlify abandonne vers 26 s pendant que Render démarre) ; 2e tentative : **200 en 3,2 s**. Cela confirme la conception des contrats d'API (§4.2) : écran « Démarrage du serveur… », réessai automatique côté interface, et écritures rejouables sans doublon (clé d'idempotence). Le 504 est attendu, ce n'est pas une panne.
 3. Facultatif : téléphone (6-19), deux navigateurs (6-17), lien externe (6-16).
-4. **Étape 8 : tout supprimer** dans la journée (service Render, site Netlify, schéma et rôles Neon via `04-nettoyage.sql` puis suppression du projet, secret de signature).
+4. ~~**Étape 8 : tout supprimer**~~ **Fait le 2026-10-24** par le propriétaire : nettoyage Neon puis suppression du projet, service Render, site Netlify et secret de signature supprimés. Les tests manuels facultatifs 6-16, 6-17 et 6-19 n'ont pas été faits ; ils seront repris en phase 1 sur la vraie application.
+
+## Conclusion
+
+**Phase 0 réussie.** L'architecture gratuite Netlify Free + Render Free + Neon Free, avec proxy signé et session Django en cookie `__Host-` `HttpOnly` `Secure` `SameSite=Strict`, est validée. Temps de réveil mesuré : environ 33 s (504 du proxy puis réessai).
