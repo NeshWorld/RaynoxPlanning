@@ -28,6 +28,6 @@ Vérifications faites par le propriétaire dans Neon (scripts `prototype/db/`) :
 ## Reste à faire
 
 1. Constater `SameSite=Strict` sur `__Host-sessionid` et `__Host-csrftoken` (F12 → Application → Cookies).
-2. Test du réveil réel (P-04) : laisser le service sans visite au moins 20 min, relancer les tests, noter la durée du test n° 1.
+2. ~~Test du réveil réel (P-04)~~ **Fait** : après plus de 20 min sans visite, réponse en **33,4 s** et 2 tentatives. 1re tentative : **504 au bout de 29,1 s** (le proxy Netlify abandonne vers 26 s pendant que Render démarre) ; 2e tentative : **200 en 3,2 s**. Cela confirme la conception des contrats d'API (§4.2) : écran « Démarrage du serveur… », réessai automatique côté interface, et écritures rejouables sans doublon (clé d'idempotence). Le 504 est attendu, ce n'est pas une panne.
 3. Facultatif : téléphone (6-19), deux navigateurs (6-17), lien externe (6-16).
 4. **Étape 8 : tout supprimer** dans la journée (service Render, site Netlify, schéma et rôles Neon via `04-nettoyage.sql` puis suppression du projet, secret de signature).
