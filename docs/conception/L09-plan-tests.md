@@ -778,6 +778,13 @@ Ni pytest ni Playwright en local ne passent par Netlify. Ces points sont donc v�
 
 **Si P-01a, P-01b ou P-01c échoue** : RB-17 n'est pas levé ; **arrêt** et remontée au propriétaire (L05 T-28). Le contournement par un jeton dans le JavaScript est **refusé** (Cyber) ; QA ne valide aucune phase suivante dans ce cas.
 
+**Application au prototype réel (`prototype/`, revue `revues/prototype-qa.md`, 2026-10-24)** :
+- Les chemins du prototype sont `/api/proto/…` (et non `/api/v1/…`) ; P-01c utilise `GET /api/proto/me` (`sessionValid`), P-01d `POST /api/proto/logout`, P-02 `https://<service>.onrender.com/api/proto/health`.
+- **P-05** (écriture au réveil, idempotence) et **P-09** (MFA à travers le proxy) **ne peuvent pas** être faits avec ce prototype : il n'a ni écriture enregistrée ni MFA. Ils passent en **phase 1** (critère « MFA du SUPER_ADMIN en préproduction via le proxy » et ID-S1 rejoué derrière le vrai proxy). Le critère de L07 « tous les contrôles de la fiche prototype » s'entend donc **hors P-05 et P-09**.
+- **P-06** (cache) se fait avec **deux navigateurs** : l'un connecté (session factice), l'autre non ; les deux ouvrent `/api/proto/me` à quelques secondes d'intervalle ; attendu `sessionValid` différent.
+- **P-01e** : après la connexion factice, suivre un lien vers `https://<site>/api/proto/me` **depuis un autre site** → attendu `sessionCookieReceived: false` (SameSite=Strict fonctionne) ; puis taper la même adresse dans la barre d'adresse → `true`.
+- La grille de résultats à remplir par le propriétaire est dans `revues/prototype-qa.md` §4.
+
 ### 5.4 Signature `x-nf-sign` (tests unitaires du middleware)
 
 Le middleware n° 0 (`contrats-api.md` §5.1) reçoit des jetons **fabriqués par le test** avec un secret **généré aléatoirement** au lancement de la suite.

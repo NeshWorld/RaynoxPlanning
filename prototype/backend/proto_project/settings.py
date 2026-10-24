@@ -77,6 +77,12 @@ if EXPECTED_SITE_URL:
     if _site_host and _site_host not in ALLOWED_HOSTS:
         ALLOWED_HOSTS.append(_site_host)
 
+# Revue Cyber (2026-10-24) : aucun joker dans ALLOWED_HOSTS non plus (RB-18).
+# « * » accepterait n'importe quel Host ; « .exemple » accepterait tous les sous-domaines.
+for _host in ALLOWED_HOSTS:
+    if "*" in _host or _host.startswith("."):
+        raise ImproperlyConfigured("ALLOWED_HOSTS ne doit contenir aucun joker ('*' ou '.domaine').")
+
 # --- Applications et middlewares -------------------------------------------
 INSTALLED_APPS: list[str] = []  # volontairement vide : ni admin, ni auth, ni ORM
 
