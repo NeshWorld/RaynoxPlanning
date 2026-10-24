@@ -457,7 +457,9 @@ Dans le contenu ci-dessous, les paragraphes « Ton propre MFA » et « Break-gla
 
 *Le modèle de droits en une minute (L04 §1).* Chaque personne a, **pour chaque rayon**, un niveau : **Aucun** (par défaut, aucune ligne en base), **Lecture** (planning publié seulement), **Édition** (brouillon, sauvegarde **et** publication, D-015). Toi seul (SUPER_ADMIN) attribues ces niveaux. Aucun droit n'est déduit du rayon habituel : tout est explicite. Un salarié voit toujours **ses propres** créneaux publiés.
 
-*Créer un compte de test.* Écran d'administration → Comptes → Nouveau (`POST /api/v1/admin/users`, contrats-api §3.9.3). L'application te demande de **confirmer ton mot de passe** (réauthentification), puis génère une **phrase de passe temporaire**, affichée **une seule fois** (L11 Q13, S4). Règles :
+*Créer un compte de test.* Écran d'administration → Comptes → Nouveau (`POST /api/v1/admin/users`, contrats-api §3.9.3). L'application te demande de **confirmer ton mot de passe** (réauthentification), puis génère une **phrase de passe temporaire**, affichée **une seule fois** (L11 Q13, S4).
+
+Format fixé par la Cybersécurité (L05 §4.8 bis) : **4 mots en minuscules séparés par des tirets**, tirés au hasard dans une liste de **7 776 mots** (exemple de forme seulement : `cerise-lampe-orage-tiroir`). Elle est **valable 72 h** : passé ce délai, elle ne fonctionne plus et tu en génères une nouvelle. Règles :
 - tu la remets **en main propre** ou la fais recopier sur place ; jamais par SMS, messagerie ou e-mail (L05 §4.10) ;
 - l'utilisateur doit la changer à sa première connexion. En base, c'est la colonne `app_user.must_change_password` (L03 v2 §2.4) : elle vaut `true` à la création et après chaque réinitialisation ; tant qu'elle vaut `true`, l'API n'accepte que le changement de mot de passe et la déconnexion (contrats-api §2.6). Elle repasse à `false` quand la personne a choisi son propre mot de passe ;
 - si tu l'as perdue avant de la remettre, tu relances une réinitialisation : une nouvelle remplace l'ancienne ;
@@ -469,7 +471,7 @@ Dans le contenu ci-dessous, les paragraphes « Ton propre MFA » et « Break-gla
 
 *Désactiver un compte.* Bouton « Désactiver » : la personne ne peut plus se connecter et **toutes ses sessions sont révoquées** immédiatement (T-19). On ne supprime pas : l'historique reste cohérent. Tu ne peux pas te désactiver toi-même (403 `SELF_ACTION_FORBIDDEN`).
 
-*Réinitialiser un mot de passe* (D-019 : pas d'e-mail). « Réinitialiser » → nouvelle phrase de passe temporaire affichée une fois → remise en main propre. Ses sessions sont révoquées. Son MFA n'est **pas** supprimé ; s'il a perdu son téléphone, c'est une action séparée « Réinitialiser le MFA ».
+*Réinitialiser un mot de passe* (D-019 : pas d'e-mail). « Réinitialiser » → nouvelle phrase de passe temporaire (même format : 4 mots, valable 72 h) affichée une fois → remise en main propre → changement obligatoire à la première connexion. Ses sessions sont révoquées. Son MFA n'est **pas** supprimé ; s'il a perdu son téléphone, c'est une action séparée « Réinitialiser le MFA ».
 
 *Ton propre MFA.* Obligatoire et non négociable pour toi (L05 §4.3, RB-05). Méthodes : **passkey** (sur ton téléphone ou ton PC) de préférence, application TOTP acceptée, **pas de SMS**. À l'activation, l'application te donne des **codes de secours** à usage unique : imprime-les, range-les dans un lieu physique sûr (enveloppe, coffre), jamais en photo dans ton téléphone, jamais dans le dépôt.
 
@@ -540,13 +542,15 @@ Il n'existe **aucune** route secrète, aucun mot de passe maître, aucune variab
 
 *Ce qu'un retour arrière ne restaure pas : la base.* Revenir à l'ancienne version du **code** ne remet pas les **données** ni le **schéma** dans leur état précédent [Vérifié pour Render : https://render.com/docs/rollbacks ne couvre que le code, la configuration et les disques]. Exemple : la version 1.4 ajoute une colonne ; tu reviens à la 1.3 ; la colonne est toujours là. C'est pourquoi les migrations suivent le principe « ajouter, migrer, puis supprimer » (L01 v2 §5.2) : la version précédente du code doit fonctionner avec le nouveau schéma. Pour remettre la **base** en arrière, il faut une **restauration** (module G), opération plus lourde, qui fait perdre les modifications faites depuis la sauvegarde.
 
-**Exercice pratique** (préproduction) :
-1. Fusionne une petite PR (texte d'un bouton). Vérifie qu'elle apparaît en préproduction.
-2. Sur le service Render **de préproduction**, fais un retour arrière vers le déploiement précédent. Constate que l'ancien texte revient côté API et que le déploiement automatique est désactivé. Réactive-le.
-3. Sur Netlify, publie un déploiement de **preview** précédent pour voir l'écran, puis reviens au dernier.
-4. Relis les variables de chaque contexte et vérifie qu'aucune valeur n'est commune entre production et préproduction pour `API_PROXY_SIGNING_SECRET`.
+> **Interdit : publier une deploy preview en production.** « Publish deploy » met le déploiement choisi **en production**. Une preview est construite pour le contexte preview : la règle signée de `netlify.toml` y vise l'**API de préproduction**, avec le secret de préproduction. La publier brancherait le site de production sur la préproduction. Sur Netlify, on ne publie que des déploiements **de production** antérieurs. Après tout retour arrière, on vérifie le **contexte** (étiquette « Production » du déploiement publié) et la **cible du proxy** (les données affichées sont celles de la bonne base).
 
-**Je sais le faire seul** quand je récite l'ordre de mise en production, que j'ai fait un retour arrière Render et Netlify en préproduction, et que j'explique avec un exemple pourquoi la base ne revient pas en arrière.
+**Exercice pratique** (préproduction et site Netlify d'entraînement), chaque étape avec son critère observable :
+1. **Retour arrière Render.** Fusionne une petite PR qui touche l'API. Note le commit affiché par les diagnostics (`commit` dans `GET /api/v1/admin/diagnostics`, C-05) sur la préproduction. Fais un retour arrière vers le déploiement précédent du service Render **de préproduction**. *Réussi si* `commit` affiche l'identifiant précédent **et** si Render indique que le déploiement automatique est désactivé. Réactive-le ensuite (*réussi si* le réglage apparaît activé dans **Settings**).
+2. **Retour arrière Netlify**, sur un **site d'entraînement** (un second site Netlify gratuit, page statique avec un texte visible) : publie deux versions de production (« Version 1 », puis « Version 2 »), puis **Publish deploy** sur le déploiement de production « Version 1 ». *Réussi si* la page affiche « Version 1 » **et** si le déploiement publié porte l'étiquette de contexte « Production ». Republie ensuite le plus récent.
+3. **Isolation des contextes**, vérifiée par une requête et non à l'œil (les secrets ne doivent jamais être affichés côte à côte) : depuis une deploy preview, ouvre une page de données. *Réussi si* elle affiche les données **fictives de préproduction** (par exemple les rayons « (test) ») ; l'essai d'une preview vers l'API de production doit recevoir **403** (test automatique de QA, L09 P-03 bis, dont tu lis le résultat dans la CI ou le rapport de recette).
+4. Après les étapes 1 et 2 : *réussi si* `GET /api/v1/health` répond `{"status":"ok"}` sur la préproduction et si le site d'entraînement affiche la dernière version.
+
+**Je sais le faire seul** quand je récite l'ordre de mise en production, que j'ai réussi les étapes 1 à 4 avec leurs critères, et que j'explique avec un exemple pourquoi la base ne revient pas en arrière et pourquoi on ne publie jamais une preview.
 
 ---
 
@@ -668,9 +672,9 @@ La disponibilité gratuite du MFA sur chacun de ces services est une **hypothès
 *6. La routine du lundi (15 min).* MFA toujours actifs ? Dernière sauvegarde verte ? Alertes de dépendances (`pip-audit`, `npm audit`) dans la CI ? Un correctif de sécurité Django annoncé (abonnement django-announce, L01 v2 §4) ? Consommation des forfaits (module I) ?
 
 **Exercice pratique.**
-1. Active le MFA sur les six comptes du tableau ; imprime les codes de secours ; note dans le carnet « MFA activé le … » (sans aucun code).
-2. Dans ton dépôt d'entraînement (module B), commite volontairement un faux secret `CHANGE_ME_FAUX_SECRET` dans un fichier, puis déroule la procédure §3.3 **comme s'il était réel** (exercice à blanc), en chronométrant.
-3. Relis les variables de Render et Netlify de **préproduction** avec la liste du point 3.
+1. Active le MFA sur les six comptes du tableau ; imprime les codes de secours ; note dans le carnet « MFA activé le … » (sans aucun code). *Réussi si* une déconnexion puis une reconnexion à chaque compte demande bien le second facteur.
+2. **Exercice de fuite à blanc**, dans ton **dépôt d'entraînement seulement** (module B). Une valeur `CHANGE_ME…` ne serait **pas** détectée par gitleaks, qui l'ignore exprès. Ajoute donc au dépôt d'entraînement une règle gitleaks d'exercice qui reconnaît le motif `RAYNOX_EXERCICE_` suivi de 16 chiffres : c'est un motif volontairement irréaliste, qui ne ressemble à aucun vrai secret (cadrage §2, règle 2). Écris `RAYNOX_EXERCICE_0000000000000000` dans un fichier, tente un commit, puis déroule la procédure §3.3 comme si c'était réel, en chronométrant. *Réussi si* gitleaks **bloque** le commit en citant le fichier et la ligne, si ta fiche d'incident est complète (étape 7 de §3.3, sans valeur) et si le tout prend moins de 30 minutes.
+3. Passe la liste du point 3 sur les variables de Render et Netlify de **préproduction**, en lisant les **noms** et les contextes, jamais les valeurs secrètes. *Réussi si* aucune ligne du tableau n'est concernée, ou si chaque écart est noté et signalé à Cyber.
 
 **Je sais le faire seul** quand mes six comptes ont un MFA vérifié, que j'ai fait l'exercice de fuite à blanc en moins de 30 minutes, et que je cite de mémoire au moins sept des neuf interdits.
 
@@ -769,7 +773,7 @@ Pour chaque procédure : identifiant, titre, puis le contenu prévu des 8 rubriq
 
 | # | Procédure | Objectif | Prérequis | Étapes (résumé) | Commandes expliquées | Résultat attendu | Erreurs courantes | Risques | Retour arrière | Phase |
 |---|---|---|---|---|---|---|---|---|---|---|
-| D-01 | Créer un compte avec phrase de passe temporaire | Donner un accès | Module E2 | Admin → Comptes → Nouveau ; identifiant neutre (`testeur1`, L11 S7) ; réauthentification ; remettre la phrase en main propre | Aucune | `must_change_password = true` à la création ; l'utilisateur est obligé de changer sa phrase à la première connexion, puis la colonne repasse à `false` | Envoyer la phrase par SMS ; oublier de lier la fiche salarié | Phrase interceptée | Désactiver le compte (D-03) | 4 |
+| D-01 | Créer un compte avec phrase de passe temporaire | Donner un accès | Module E2 | Admin → Comptes → Nouveau ; identifiant neutre (`testeur1`, L11 S7) ; réauthentification ; phrase de 4 mots séparés par des tirets (liste de 7 776 mots), affichée une fois, **valable 72 h** (L05 §4.8 bis) ; la remettre en main propre | Aucune | `must_change_password = true` à la création ; l'utilisateur est obligé de changer sa phrase à la première connexion, puis la colonne repasse à `false` | Envoyer la phrase par SMS ; oublier de lier la fiche salarié ; la remettre après 72 h (elle a expiré : en générer une nouvelle) | Phrase interceptée | Désactiver le compte (D-03) | 4 |
 | D-02 | Attribuer, modifier, retirer un droit par rayon | Lecture / Édition | D-01 | Tableau personnes × rayons ; réauthentification | Aucune | Effet immédiat ; entrée `PERMISSION.GRANT` dans l'audit | Donner Édition au lieu de Lecture | Accès à des brouillons | Remettre l'ancien niveau | 4 |
 | D-03 | Désactiver ou réactiver un compte | Couper un accès (départ, doute) | D-01 | Bouton Désactiver ; vérifier la coupure des sessions | Aucune | Connexion refusée | Supprimer au lieu de désactiver | Faible | Réactiver | 4 |
 | D-04 | Réinitialiser le mot de passe d'un utilisateur | Mot de passe oublié (D-019) | D-01 | Réinitialiser ; remettre en main propre | Aucune | `must_change_password` repasse à `true` ; sessions révoquées ; changement forcé à la connexion | Réinitialiser aussi le MFA sans raison | Faible | Nouvelle réinitialisation | 4 |
@@ -1068,13 +1072,17 @@ SELECT e.first_name, s.work_date, s.start_time, s.end_time
 FROM raynox.shift_draft s
 JOIN raynox.employee e ON e.id = s.employee_id
 JOIN raynox.planning_week pw ON pw.id = s.planning_week_id
+JOIN raynox.department d     ON d.id = pw.department_id
 WHERE pw.week_start = DATE '2026-11-02'
+  AND d.name = 'Caisses (test)'
 ORDER BY s.work_date, s.start_time;
--- Attendu : 5 lignes
+-- Attendu : 5 lignes (filtrées sur le rayon de test : la préproduction peut
+-- contenir d'autres plannings de la semaine 45)
 
 SELECT draft_version, notes_version
 FROM raynox.planning_week
-WHERE week_start = DATE '2026-11-02';
+WHERE week_start = DATE '2026-11-02'
+  AND department_id = (SELECT id FROM raynox.department WHERE name = 'Caisses (test)');
 -- Attendu : 1 et 1
 
 -- ===== Bloc 11 : décision =====
@@ -1284,7 +1292,7 @@ Il n'y a **pas de retour arrière vers l'ancien secret** : il est compromis par 
 | **ORM** | Couche qui traduit du code Python en requêtes SQL **paramétrées**, ce qui protège des injections SQL. |
 | **Playwright** | Outil de test qui pilote un vrai navigateur pour cliquer dans l'application comme un utilisateur (tests « de bout en bout »). |
 | **Passkey** | Clé d'accès liée à ton téléphone ou ton PC, qui remplace ou complète le mot de passe, et résiste à l'hameçonnage. |
-| **Phrase de passe** | Mot de passe composé de plusieurs mots au hasard (« cerise lampe orage tiroir ») : long, donc solide, et facile à recopier. |
+| **Phrase de passe** | Mot de passe composé de plusieurs mots tirés au hasard (forme : `cerise-lampe-orage-tiroir`) : long, donc solide, et facile à recopier. Les phrases provisoires de l'application ont 4 mots tirés d'une liste de 7 776 et expirent après 72 h. |
 | **PostgreSQL** | Le système de base de données utilisé. |
 | **Préproduction** (staging) | Copie de l'application, avec des données inventées, pour tester avant la production. |
 | **Production** | L'application réellement utilisée par les testeurs de l'alpha. |

@@ -17,7 +17,7 @@ Légende : **[Vérifié]** (source consultée, avec lien et date) · **[Non vér
 |---|---|---|---|
 | 1 | 2026-10-22 | Agent 4 (BDD) | Première version (étape 2a) : 17 tables, heure murale, modèle brouillon + instantanés publiés, rôles PostgreSQL. |
 | **2** | 2026-10-23 | Agent 4 (BDD) | Traitement des écarts relevés par le Backend (`contrats-api.md` §7.1, `rapports/etape2b-backend.md` §7). La décision et sa justification pour chaque point sont au **§11**. **Acceptés** : table `api_idempotency` (§2.17 bis), ce qui contredit le §9 de la v1 ; colonne `app_user.must_change_password` (§2.4) ; index des sessions par utilisateur via `allauth.usersessions` (§2.5) ; publication dans une requête distincte de la sauvegarde (§6.2 réécrit) ; colonnes `business_setting.break_rule` et `contract_tolerance_minutes` (§2.14). **Accepté sous une autre forme** : le versionnement des notes passe par une table `day_note_published` et un compteur `planning_week.notes_version` (§2.13, §2.9, §2.10.3), au lieu de la colonne `notes_snapshot jsonb`. **Nouveau** : §12, points à signaler à la Cybersécurité et au Backend. Le document tient compte des décisions D-016 à D-021 (Django et Neon validés, pas d'e-mail). Le schéma passe de 17 à **19 tables**. |
-| **3** | 2026-10-23 | Agent 4 (BDD) | Corrections issues de la revue croisée de l'étape 4 (`revues/bdd.md`). (1) `shift_draft.department_id`, imposé par une FK composée à trois colonnes : le refus des chevauchements dans un même rayon couvre aussi le passage d'une semaine à l'autre (§2.10.2). (2) Colonne `day_note.audience` **retirée**, ce qui tranche l'écart de valeur par défaut relevé par QA (§2.13). (3) Notes du magasin versionnées comme celles des rayons (L11 Q14) ; `day_note_published.department_id`. (4) Règle `db_default` pour les défauts (§2.0). (5) `CHECK` sur les couleurs réservées, sur la durée des absences (366 jours) et unicité du `username` sans tenir compte des majuscules. (6) Vue `diag.v_planning_status` avec `notes_version`. (7) Anonymisation : la table `api_idempotency` est vidée. (8) Sauvegarde : comptages dans le même instantané et seuils de taille (§8). Toujours **19 tables**. |
+| **3** | 2026-10-23 | Agent 4 (BDD) | Corrections issues de la revue croisée de l'étape 4 (`revues/bdd.md`). (1) `shift_draft.department_id`, imposé par une FK composée à trois colonnes : le refus des chevauchements dans un même rayon couvre aussi le passage d'une semaine à l'autre (§2.10.2). (2) Colonne `day_note.audience` **retirée**, ce qui tranche l'écart de valeur par défaut relevé par QA (§2.13). (3) Notes du magasin versionnées comme celles des rayons (L11 Q14) ; `day_note_published.department_id`. (4) Règle `db_default` pour les défauts (§2.0). (5) `CHECK` sur les couleurs réservées, sur la durée des absences (366 jours) et unicité du `username` sans tenir compte des majuscules. (6) Vue `diag.v_planning_status` avec `notes_version`. (7) Anonymisation : la table `api_idempotency` est vidée. (8) Sauvegarde : comptages dans le même instantané et seuils de taille (§8). Compléments demandés par l'orchestrateur après les revues Cyber et Architecte : (9) **déclencheurs d'audit sur les droits, obligatoires** (`department_permission`, `app_user.global_role` / `is_active`, `department_assignment`, §2.16.1) ; (10) table **`django_cache`** pour la limitation de débit, avec des clés en empreinte et une limite par compte (§2.17 ter) ; (11) `search_path` fixé par `ALTER ROLE` et point d'accès direct de Neon (§2.0, §5.2) ; (12) **règle unique de purge** en deux familles (§7.1) ; (13) anonymisation : suppression des sessions ; `client_ip_prefix` laissée `NULL` jusqu'au prototype. Le schéma passe à **20 tables**. |
 
 ---
 
@@ -246,7 +246,7 @@ Deux tables techniques n'ont aucun lien et ne figurent pas dans le diagramme : *
 
 ### 2.0 Règles communes [Recommandation]
 
-1. **Schéma dédié `raynox`** pour toutes les tables (métier et Django). Le schéma `public` n'est pas utilisé. Le schéma **`diag`** contient seulement les vues de diagnostic (§5.4). Django s'y connecte avec `search_path=raynox` dans les options de connexion [Hypothèse, réglage à confirmer par Backend].
+1. **Schéma dédié `raynox`** pour toutes les tables (métier et Django). Le schéma `public` n'est pas utilisé. Le schéma **`diag`** contient seulement les vues de diagnostic (§5.4). (v3) Le `search_path` est **fixé sur les rôles** par `ALTER ROLE … SET search_path` (§5.2), et non dans les options de connexion : ces options peuvent être ignorées par un pooler en mode transaction (`revues/architecte.md` A-05). **[Recommandation]** L'API utilise le point d'accès **direct** de Neon, et non le pooler : 2 connexions persistantes suffisent pour 3 utilisateurs, et cela évite les limites du pooler (`SET`, instantanés exportés, instructions préparées).
 2. **Clés primaires en `uuid`** pour les entités exposées à l'API. Cela confirme la convention du cadrage §3. Un identifiant `uuid` est impossible à deviner, ce qui limite l'énumération (un UUID ne remplace pas pour autant le contrôle d'autorisation, T-02). La valeur est générée par la base avec `gen_random_uuid()` (fonction intégrée depuis PostgreSQL 13) ou par Python avec `uuid.uuid4()`, au choix de Backend. Exception : `audit_event` utilise un compteur `bigint`, car son identifiant n'est jamais exposé et l'ordre d'insertion y est utile.
 3. **Texte** : `text` avec un `CHECK (char_length(...) BETWEEN 1 AND n)`. Django produira des `varchar(n)`, ce qui revient au même pour nous.
 4. **Horodatages techniques** : `created_at timestamptz NOT NULL DEFAULT now()`, et `updated_at` là où la ligne change. Toujours en `timestamptz` (cadrage §3).
@@ -1043,6 +1043,12 @@ CREATE ROLE raynox_backup   LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRL
 ALTER ROLE raynox_app SET statement_timeout = '10s';
 ALTER ROLE raynox_app SET idle_in_transaction_session_timeout = '30s';
 
+-- v3 : schéma par défaut fixé sur les rôles (et non dans la chaîne de connexion)
+ALTER ROLE raynox_owner    SET search_path = raynox;
+ALTER ROLE raynox_app      SET search_path = raynox;
+ALTER ROLE raynox_backup   SET search_path = raynox;
+ALTER ROLE raynox_readonly SET search_path = diag;
+
 -- 2. Personne n'utilise le schéma public
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
 
@@ -1292,10 +1298,20 @@ COMMIT;
 | `day_note` | 12 mois [Hypothèse] | Contexte opérationnel seulement | Script |
 | `day_note_published` (v2) | Même durée que `day_note` (12 mois) [Hypothèse] | Une note publiée ne doit pas survivre à sa source | Même script de purge, avec `raynox_owner` |
 | `api_idempotency` (v2) | **24 h** | Ne sert qu'aux réessais immédiats | Purge par l'API (`DELETE` sur les lignes de plus de 24 h, §2.17 bis) |
-| Sessions (`django_session`, `usersessions`) | Expiration de la session | Nettoyage par la commande Django `clearsessions` | Tâche planifiée (GitHub Actions) ou purge par l'API [à fixer par Backend] |
+| Sessions (`django_session`, `usersessions`) | Expiration de la session | Ne servent plus une fois expirées | **Purge par l'API** (v3, règle unique ci-dessous) |
+| `django_cache` (v3) | Expiration de chaque entrée | Compteurs de limitation de débit | **Purge par l'API** (règle unique) ; Django supprime aussi des entrées expirées quand la table grossit [Hypothèse] |
 | Sauvegardes | 30 jours (L02 §5.2) | Une donnée purgée subsiste dans les sauvegardes jusqu'à leur expiration (à inscrire au registre) | Rétention GitHub |
 
-Les purges sont des **scripts SQL relus**, testés d'abord en préproduction, lancés par un job manuel ou planifié avec `raynox_owner`, **après** une sauvegarde. Ils suppriment les enfants avant les parents (pas de `CASCADE`, §2.0). Chaque purge écrit un événement d'audit (nombre de lignes, jamais leur contenu).
+**Règle unique de purge (v3, `revues/architecte.md` A-06).** Il y a deux familles, et deux seulement :
+
+| Famille | Tables | Qui purge | Quand | Rôle |
+|---|---|---|---|---|
+| **A. Données techniques de courte durée** | `api_idempotency` (> 24 h), sessions expirées (`django_session` + `usersessions`), entrées expirées de `django_cache` | **L'API elle-même** : une seule fonction de purge, avec des requêtes écrites en dur et sans paramètre venant de l'utilisateur | **Au plus une fois par heure**, déclenchée par une requête ordinaire (pas de tâche planifiée : Render Free n'en a pas [Hypothèse]) | `raynox_app` (`DELETE` déjà accordé sur ces tables techniques) |
+| **B. Données de rétention longue** | `audit_event` (12 mois), `shift_draft` (8 semaines), anciennes publications (`shift_published`, `day_note_published`, puis `planning_publication`), `absence`, `day_note`, anonymisations | **Job GitHub Actions mensuel** | Après la sauvegarde du jour | `raynox_owner` |
+
+- Famille A : aucun secret de plus confié à GitHub, et aucun événement d'audit, car ce ne sont pas des données métier. Si l'API dort longtemps, ces lignes attendent simplement son réveil, sans enjeu.
+- Famille B : des **scripts SQL relus**, testés d'abord en préproduction, lancés **après** une sauvegarde. Ils suppriment les enfants avant les parents (pas de `CASCADE`, §2.0). Chaque purge écrit un événement d'audit (nombre de lignes, jamais leur contenu).
+- `contrats-api.md` §4.3, qui parle encore d'une « tâche planifiée », est à aligner sur cette règle (Backend).
 
 ### 7.2 Départ d'un salarié
 
@@ -1317,6 +1333,12 @@ UPDATE raynox.employee
 DELETE FROM raynox.employment_contract WHERE employee_id = :e;     -- si la durée est échue
 -- Compte : rompre le lien puis neutraliser (identifiant aléatoire, mot de passe inutilisable,
 -- suppression de ses e-mails et facteurs MFA dans les tables allauth, via le code Django).
+-- v3 (revue Cyber BDD-2) : supprimer ses sessions AVANT de rompre le lien (noms de tables indicatifs, §2.5).
+DELETE FROM raynox.django_session
+ WHERE session_key IN (SELECT us.session_key FROM raynox.usersessions_usersession us
+                       JOIN raynox.app_user u ON u.id = us.user_id WHERE u.employee_id = :e);
+DELETE FROM raynox.usersessions_usersession
+ WHERE user_id IN (SELECT id FROM raynox.app_user WHERE employee_id = :e);
 UPDATE raynox.app_user SET employee_id = NULL, is_active = false WHERE employee_id = :e;
 -- v3 : les réponses mémorisées peuvent citer ce salarié ; on ne sait pas les cibler (jsonb),
 -- donc on vide la table entière : elle ne sert qu'aux réessais des dernières 24 h (§2.17 bis).

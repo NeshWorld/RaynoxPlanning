@@ -76,14 +76,30 @@ Marqueurs : **[Vérifié par calcul]**, **[Hypothèse]**, **[Recommandation]**, 
 
 - §9.2 réécrit selon les **phases de L07** (0 à 5, « après l'alpha », « avant de vraies données »), avec pour chaque critère de L07 les tests qui le prouvent et les compléments ci-dessus (C-02, C-13, C-14, C-19 à C-22).
 - **L11 Q16** appliquée en **[Hypothèse]** : T-49 n'attend plus d'alerte de repos ; ajout de T-62 (15 min d'écart à minuit : pas de fusion) et T-63 (fusion par journée entière) ; points laissés ouverts par Q16 listés (jonction à une autre heure que minuit, pause comptée par `workDate`, exemple d'écart d'une minute). `regles-metier.md` R-7.1 reste à mettre à jour par le Backend.
-- Aperçu : AV-13 à AV-15 (L04 v1.1) ; tests **inactifs** au MVP tant que L07 reporte la fonction, et test « route absente » à la place (C-01).
-- Schéma L03 v2 : `day_note_published` + `notes_version` (au lieu de `notes_snapshot`), droits de `api_idempotency` (`DELETE` permis pour la purge, pas d'`UPDATE`), purge par l'API, 19 tables.
+- Aperçu : numérotation alignée sur **L04 v1.2** (AV-13 à AV-15 = autre onglet ou outil HTTP, reconnexion, acteur qui n'est plus SA ; AV-09 à AV-12 et AV-16 marqués « (L09) ») ; tests **inactifs** au MVP tant que L07 reporte la fonction, et test « route absente » à la place (C-01).
+- Schéma L03 v2 puis **v3** : `day_note_published` + `notes_version` (au lieu de `notes_snapshot`), purge d'`api_idempotency` par l'API, 19 tables.
 - RV-02 : écart de cadence de réessai signalé (C-04).
+
+### 3.1 Demandes des autres revues intégrées (L09 v1.1)
+
+| Source | Demande | Intégration dans L09 |
+|---|---|---|
+| `revues/bdd.md` 5-01, 5-02 | Droits sur `day_note_published` et `api_idempotency` | DB-03 étendu ; **DB-13** (`UPDATE` refusé, `DELETE` accepté seulement sur `api_idempotency`) |
+| `revues/bdd.md` 5-03, B-01 | Chevauchement d'une semaine à l'autre dans un même rayon | **T-64** (même rayon : 422 `SHIFT_OVERLAP` détaillé), **T-65** (deux rayons : alerte) ; filet de la base **DB-15** (FK composée), **DB-16**, **DB-17** |
+| `revues/bdd.md` B-02, 5-07 | Colonne `audience` retirée du MVP | DQ-6 résolu ; test : un champ `audience` envoyé → 422 |
+| `revues/bdd.md` 5-05, 5-06, 5-08, B-10 | Purge légitime, tables techniques, SUPER_ADMIN unique, sauvegarde | **DB-08 bis**, DB-09 élargi (`usersessions_usersession`, `api_idempotency`), **DB-14**, AV-05 ajusté ; BK-02, BK-06, BK-08 alignés sur L03 v3 §8 ; ID-S12 (anonymisation vide `api_idempotency`) |
+| `revues/cybersecurite.md` QA-1 | Test RB-14 (journaux) | **SC-19** : capture des journaux pendant connexion, création de compte, réinitialisation, note, erreur 500 ; aucun mot de passe (même erroné), jeton, cookie, `x-nf-sign`, texte de note, corps ni chaîne de connexion |
+| `revues/cybersecurite.md` QA-2 | IP partagée derrière le proxy | **SC-16 bis** : les échecs sur le compte A, ou sur 30 identifiants inventés, depuis la même adresse, ne bloquent pas les comptes B et C |
+| `revues/cybersecurite.md` QA-3, QA-5, QA-6 ; L04 v1.2 | Argon2id ; AT-07 à AT-09 ; aperçu reporté ; codes 403 tranchés ; AA-06 réécrit | **SC-18** ; **ID-S11** (autorisation revérifiée avant rejeu) ; §3.8 (65 cas L04) ; §9.2 ; note ¹ du §3.2, Q-QA-3 et DQ-2 résolus |
+| `revues/architecte.md` A-01 | Proxy signé dans `netlify.toml`, secret par contexte | §5.2 : **NT-01 à NT-03** (règle signée, `force = true`, marqueur remplacé, build en échec sinon, pas de `dist/api/`) ; **P-03 bis** (une preview signe avec son secret, refusée par la production) |
+| `revues/architecte.md` A-02 | Chemin `/healthz` exempté de signature | **SG-15** (aucune donnée, pas de base), **SG-16** (exemption du chemin exact seulement), **SG-17** (liste blanche ≤ 1 entrée) ; BR-07 étendu à tous les chemins |
+
+Ces demandes rejoignent plusieurs de mes constats : C-02 = PLAN-1 de Cyber ; C-06 = DEC-1 de Cyber (garder « Édition ⇒ MFA » dès l'alpha) ; C-13 = PLAN-3 de Cyber et A-16 de l'Architecte.
 
 ## 4. Questions pour l'orchestrateur
 
 1. C-01 : « Voir en tant que… » au MVP ou après l'alpha ? (décision du propriétaire, contraire au cahier §3.6 si reporté)
 2. C-04 : quelle cadence de réessai fait foi ?
 3. C-05 : définition du « total du rayon ».
-4. C-06 : MFA des comptes de test avec Édition pendant l'alpha.
+4. C-06 : MFA des comptes de test avec Édition pendant l'alpha (QA et Cyber recommandent : obligatoire, comme le contrat).
 5. Q16 : la fusion vaut-elle pour toute jonction entre deux journées, ou seulement à 00:00 ?

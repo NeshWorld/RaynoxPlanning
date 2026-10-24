@@ -112,3 +112,15 @@ Le tableau des 19 tables (§3.1) est déjà à jour. La **procédure SQL de cré
 - **Avec le Backend** : `notes_snapshot jsonb` (contrats) contre `day_note_published` (L03 v2/v3). Je maintiens la table (contraintes, purge, même modèle que les créneaux). Il faut aligner les contrats (2-01).
 - **Avec la Cybersécurité** : la RLS reste un désaccord ouvert (L03 §5.3, L11 §C). Ma revue n'y ajoute rien.
 - Aucun autre désaccord. Le retrait d'`audience` (B-02) est un **arbitrage BDD** demandé par QA ; il s'appuie sur L04 N-02 et ne contredit aucune décision du propriétaire.
+
+---
+
+## 10. Complément (après les revues Cyber et Architecte) : intégré à L03 v3
+
+| Demande | Source | Suite donnée dans L03 v3 |
+|---|---|---|
+| Déclencheurs d'audit sur les droits | `revues/cybersecurite.md` BDD-1 | **Obligatoires** (§2.16.1) sur `department_permission`, `app_user` (`global_role`, `is_active`) et `department_assignment`. Fonction `SECURITY DEFINER` ; auteur transmis par `set_config('raynox.actor_user_id', …, true)` ; `details` filtré par liste blanche ; une modification faite hors de l'application est visible (`actor_user_id` vide, `db_role` renseigné). Tests à ajouter dans L09 (DB et BK-06). |
+| Table du cache de limitation de débit | `revues/architecte.md` A-04 ; `revues/cybersecurite.md` API-2 | Table `django_cache` (§2.17 ter), créée par `RunSQL` avec `raynox_owner`, DML pour `raynox_app`, exclue de `diag` et de BK-02. Limite **par compte** tant que l'IP n'est pas fiable ; clés de cache en empreinte HMAC, pour qu'elles ne révèlent ni identifiant ni IP (à valider par Backend et Cyber). **20 tables.** |
+| `search_path` | `revues/architecte.md` A-05 | `ALTER ROLE … SET search_path` pour les quatre rôles (§5.2) ; l'API passe par le point d'accès direct de Neon. |
+| Règle de purge unique | `revues/architecte.md` A-06 | Famille A (`api_idempotency`, sessions expirées, cache) purgée par l'API au plus une fois par heure, avec `raynox_app`. Famille B (audit, brouillons, publications, absences, notes, anonymisation) purgée par le job mensuel `raynox_owner`, après sauvegarde (§7.1). `contrats-api.md` §4.3 et `strategie-protection-donnees.md` §8 (ligne `django_session` : « job ») sont à aligner. |
+| Anonymisation : sessions ; `client_ip_prefix` | `revues/cybersecurite.md` BDD-2, BDD-3 | Sessions supprimées avant de rompre le lien compte ↔ salarié (§7.3) ; `client_ip_prefix` reste `NULL` jusqu'au prototype (§2.16). |

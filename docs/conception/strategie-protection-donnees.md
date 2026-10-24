@@ -4,7 +4,7 @@
 |---|---|
 | Responsables | **Agent 5 — Cybersécurité (principal)** + Agent 4 — Base de données |
 | Relecteurs | Architecte (Agent 1), Documentation (Agent 7) |
-| Version | 1.2 — étape 4 (2026-10-23) : rôles recréés avant toute restauration de test (§5.1, §5.4), secret de signature lisible au build et interdiction du retour arrière Render après rotation (§4.3). 1.1 : poste sous Windows 11 Home et clé `age` protégée par une phrase de passe (§3.1, §5.6), numéros des tests d'aperçu. Version 1 : étape 3, complétée pour L03 v2 (19 tables) |
+| Version | 1.3 — étape 4 (2026-10-23) : purges en deux familles alignées sur L03 v3 §7.1, clés de `django_cache` en empreinte validées (§8). 1.2 : rôles recréés avant toute restauration de test (§5.1, §5.4), secret de signature lisible au build et interdiction du retour arrière Render après rotation (§4.3). 1.1 : poste sous Windows 11 Home et clé `age` protégée par une phrase de passe (§3.1, §5.6), numéros des tests d'aperçu. Version 1 : étape 3, complétée pour L03 v2 (19 tables) |
 | Périmètre | **Alpha** à environ 3 utilisateurs, budget **0 €** (D-008), stack validée D-016 / D-017 (Django sur Render Free, Neon Free, Netlify Free, GitHub Actions), **données de planning inventées par le propriétaire** (D-021) |
 | Documents sources | L03 (schéma), L04 (droits), L05 v2 (risques), L01 v2 / L02 v2 (architecture, sauvegardes), `contrats-api.md`, `regles-metier.md`, rapports BDD (étape 2) et Backend (étape 2b) |
 
@@ -90,7 +90,7 @@ Niveaux repris de L05 §1.1 :
 
 | Table (indicative) | Contenu | Niveau | Règle |
 |---|---|---|---|
-| `django_session` | Sessions serveur (identifiant d'utilisateur, état d'aperçu, horodatages) | **S4** | Une session volée = un compte volé. Révocables (stockées en base). Purge des sessions expirées par `clearsessions` (§8). Jamais accessible à `raynox_readonly`. |
+| `django_session` | Sessions serveur (identifiant d'utilisateur, état d'aperçu, horodatages) | **S4** | Une session volée = un compte volé. Révocables (stockées en base). Purge des sessions expirées par l'API, au plus une fois par heure (§8, famille A). Jamais accessible à `raynox_readonly`. |
 | `mfa_authenticator` (allauth) | Secrets TOTP, clés WebAuthn, codes de récupération | **S4** | Jamais exportés, jamais dans `diag`, présents seulement dans les sauvegardes **chiffrées**. |
 | `usersessions_usersession` (allauth.usersessions, L03 v2, nom indicatif) | Une ligne par session : utilisateur, clé de session, **adresse IP**, navigateur, dates | **S3** (IP), S4 pour la clé de session | Index permettant de révoquer **toutes** les sessions d'un compte. Conditions au §11 ter. |
 | `account_emailaddress` (allauth) | E-mails | S2 | **Vide** dans le MVP (D-019, pas d'e-mail) [Recommandation]. |
@@ -376,15 +376,26 @@ Repris de L05 §6.2 :
 | `app_user` (après départ) | Désactivation immédiate + révocation des sessions ; neutralisation (MFA supprimé, identifiant aléatoire) à l'anonymisation | API puis script | L03 §7.2 |
 | `department_permission` | Supprimée dès le départ (un départ retire tous les droits) | API, auditée | [Recommandation] |
 | `day_note` **et** `day_note_published` | 12 mois, purgées **ensemble** | Script | L03 v2 §7.1 [Hypothèse] |
-| `usersessions` (allauth) | Comme la session correspondante | Avec `clearsessions`, si la bibliothèque le fait elle-même **[Hypothèse — Backend à vérifier]** ; sinon, purge dans le même job | §11 ter |
+| `usersessions` (allauth) | Comme la session correspondante | **Famille A** : purge par l'API, au plus une fois par heure, avec les sessions expirées | L03 v3 §7.1, §11 ter |
 | `audit_event` | 12 mois glissants | Job mensuel (§7.4) | L05 §6.3 ; la CNIL recommande 6 mois à 1 an pour les journaux, dans la plupart des cas (L05 §6.3) |
-| `django_session` | À l'expiration de chaque session ; purge des sessions expirées | `clearsessions` chaque jour, dans le job de sauvegarde ou un job dédié | L03 §7.1 |
-| `api_idempotency` | 24 h | Purge par l'API (au plus une fois par heure) ; repli : job GitHub quotidien | L03 v2 §2.17 bis |
+| `django_session` | À l'expiration de chaque session ; purge des sessions expirées | **Famille A** : purge par l'API, au plus une fois par heure | L03 v3 §7.1 |
+| `django_cache` (compteurs de limitation de débit, L03 v3 §2.17 ter) | Expiration de chaque entrée | **Famille A** : purge par l'API, au plus une fois par heure | L03 v3 §7.1 |
+| `api_idempotency` | 24 h | **Famille A** : purge par l'API, au plus une fois par heure | L03 v3 §7.1 |
 | Sauvegardes (artefacts) | 30 jours | Rétention GitHub | §5.1 |
 | Copies hors ligne | 3 derniers mois | Manuel (§5.4, étape 7) | [Recommandation] |
 | Journaux GitHub Actions | 30 jours | Réglage du dépôt | §7.1 |
 
-**Règles communes des purges** (L03 §7.1) :
+**Deux familles de purge (v1.3, alignement sur L03 v3 §7.1)** :
+- **Famille A — données techniques de courte durée** (`api_idempotency` de plus de 24 h, sessions expirées dans `django_session` et `usersessions`, entrées expirées de `django_cache`) : purgées par **l'API elle-même**, dans une fonction unique, au plus une fois par heure, avec des requêtes écrites en dur, sans paramètre venant de l'utilisateur, sous le rôle `raynox_app` (qui a `DELETE` sur ces seules tables techniques).
+- **Famille B — données de longue durée** (brouillons passés, publications, absences, notes, audit, anonymisations) : job **mensuel** avec `raynox_owner`, **après** la sauvegarde du jour, selon les règles ci-dessous.
+
+**Clés de `django_cache` en empreinte (L03 v3 §2.17 ter) : validé.** Une clé contient une empreinte HMAC-SHA-256 de l'identifiant (en minuscules), jamais l'identifiant ni l'IP en clair. Une lecture de la table, d'une sauvegarde ou d'une vue ne révèle donc ni qui a essayé de se connecter, ni d'où. Conditions :
+1. Utiliser la fonction de Django prévue pour cela (`salted_hmac`, avec un **sel propre** à cet usage), plutôt que `DJANGO_SECRET_KEY` brute.
+2. Accepter qu'une rotation de `DJANGO_SECRET_KEY` remette les compteurs à zéro (effet limité et temporaire).
+3. Limite **par compte** tant que l'IP fiable n'est pas connue (L05 T-07). Si l'IP est ajoutée plus tard, elle passe elle aussi en empreinte.
+4. Aucune autre table de « tentatives de connexion ». Les échecs restent tracés dans `audit_event`, sans IP avant le prototype.
+
+**Règles communes des purges de la famille B** (L03 §7.1) :
 - scripts SQL **relus**, testés en préproduction, lancés avec `raynox_owner` **après** une sauvegarde ;
 - enfants avant parents (aucun `CASCADE`) ;
 - un événement d'audit par purge (nombre de lignes, jamais le contenu).

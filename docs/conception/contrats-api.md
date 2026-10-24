@@ -65,7 +65,7 @@ Légende : **[Vérifié]** (source consultée, lien et date) · **[Non vérifié
 | C-13 | Purges techniques courtes (`api_idempotency`, sessions expirées) faites par l'API ; table de cache en base créée par migration | Architecte A-04, A-06 | §4.3, §5.2 bis |
 | C-14 | Réessais : 90 s automatiques, puis toutes les 15 s avec « Réessayer maintenant » | QA C-04 | §4.2 |
 | C-15 | Deux totaux distincts : heures **dans ce rayon** et heures de l'équipe **tous rayons** | QA C-05 | §3.3.2 |
-| C-16 | Mot de passe temporaire : phrase de passe de 5 mots (au moins 64 bits) | QA C-08, L11 Q13 / S4 | §3.9.3 |
+| C-16 | Mot de passe provisoire : 4 mots en minuscules séparés par des tirets, liste d'au moins 7 776 mots, `secrets`, valable 72 h, affiché une fois (règle tranchée par Cyber, L05 §4.8 bis) ; enregistrement des droits **par lot** ; `unpublishedChanges.changedDays` et total publié dans la vue semaine | QA C-08, L11 Q13 / S4, revue UI/UX | §3.3.2, §3.9.3, §3.9.4 |
 | C-17 | Paramètres `breakRule` et `contractToleranceMinutes` ; bornes de `weeklyMinutes` ; `updated_at` fiable pour le verrouillage optimiste | BDD 2-06 à 2-08 | §3.7, §3.9.2, §3.9.6 |
 | C-18 | Si « Voir en tant que… » est reporté après l'alpha (L07), ses routes ne sont **pas montées** en production | Cyber API-6, QA C-01 | §3.10 |
 
@@ -703,6 +703,7 @@ Une absence = `{ id, employeeId, kind: "ABSENT" | "LEAVE", startDate, endDate }`
 #### `PATCH /api/v1/absences/{absenceId}`
 
 - **Droit** : A-03. **Corps** : `{ "kind"?, "startDate"?, "endDate"?, "expectedUpdatedAt" }`. `expectedUpdatedAt` ≠ valeur en base → 409 `VERSION_CONFLICT` (verrouillage optimiste sur l'horodatage, sans nouvelle colonne). Changer de salarié est interdit (supprimer puis recréer).
+- **Condition de fiabilité** (v1.1, revue BDD 2-07) : `updated_at` est **écrit explicitement** par le repository à **chaque** modification, y compris par `QuerySet.update()` (`auto_now` de Django n'agit qu'avec `save()`), et il est renvoyé en JSON **avec ses microsecondes** (`2026-10-23T09:02:00.123456Z`). La comparaison se fait dans la requête : `UPDATE … WHERE id = :id AND updated_at = :expected` ; 0 ligne → 409. Un test vérifie que deux modifications à moins d'une seconde d'intervalle produisent bien deux valeurs différentes. Même règle pour les notes (§3.8b). Repli si le test échoue : une colonne `version` entière, comme `business_setting`.
 - **Réponse 200** : comme `POST`. **Idempotence** : naturelle (rejouer le même `PATCH` donne le même état ; le second reçoit 409 si le premier a réussi, et l'interface relit alors l'absence).
 
 #### `DELETE /api/v1/absences/{absenceId}`
@@ -719,32 +720,30 @@ Une absence = `{ id, employeeId, kind: "ABSENT" | "LEAVE", startDate, endDate }`
 
 ### 3.8b Notes de journée
 
-**Modèle (v1.1, aligné sur L03 v2 §2.9, §2.13, §2.13.1, §6.2)** :
-- **Notes d'un rayon** : écrites dans la table de travail `day_note`, lues par les éditeurs. **Versionnées comme les horaires** (recommandation L11 Q14) : chaque création, modification ou suppression augmente `planning_week.notes_version` de la semaine qui contient la date (ligne `planning_week` créée au besoin), sous verrou de cette ligne. À la publication, les notes `audience = 'ALL'` sont copiées dans **`day_note_published`**, que lisent les lecteurs. Le compteur est **séparé** de `draftVersion` : ajouter une note ne provoque pas de 409 sur la grille d'un autre éditeur.
-- **Notes du magasin** : SUPER_ADMIN seul ; **non versionnées** (L03 v2 §2.13, [Décision à prendre par le propriétaire], L03 §10.1 q. 11) : une note `ALL` est visible tout de suite de tous ceux qui ont accès à un rayon.
+**Modèle (v1.1, aligné sur L03 v3 §2.9, §2.13, §2.13.1, §6.2)** :
+- **Toutes les notes sont versionnées comme les horaires** (recommandation L11 Q14, L03 v3 B-03). Elles sont écrites dans la table de travail `day_note`, que lisent les éditeurs et le SA. À chaque publication d'un rayon R, les notes **de R et du magasin** de la semaine sont copiées dans **`day_note_published`** (`department_id` `NULL` = note du magasin), que lisent les lecteurs (L04 N-02).
+- **Note d'un rayon** : chaque création, modification ou suppression augmente `planning_week.notes_version` de la semaine qui contient la date (ligne `planning_week` créée au besoin), sous verrou de cette ligne.
+- **Note du magasin** (SA seul) : chaque écriture augmente `notes_version` de **toutes** les lignes `planning_week` existantes de la semaine, verrouillées dans l'ordre de leurs identifiants (même règle anti-interblocage que le transfert). Chaque rayon la montre telle qu'elle était à **sa** dernière publication (conséquence de D-014).
+- Le compteur `notes_version` est **séparé** de `draftVersion` : ajouter une note ne provoque pas de 409 sur la grille d'un autre éditeur.
+- **Plus de champ `audience`** : la colonne est retirée du MVP (L03 v3 B-02, réponse à DQ-6). Un champ `audience` envoyé est refusé (422 `VALIDATION_ERROR`, `extra="forbid"`). Toute note publiée est visible des personnes qui ont Lecture sur le rayon. Une note réservée aux éditeurs reviendra seulement sur décision du propriétaire (L08 q. 18), avec `db_default='ALL'`.
 
 | Méthode et chemin | Droit | Corps / réponse |
 |---|---|---|
-| `POST /api/v1/departments/{departmentId}/notes` | N-01 : SA, Éd(R) | `{ "date", "body", "audience"? }` (texte brut, 1 à 280 caractères, L03 §2.13) → 201 `{ "note": {…}, "notesVersion": 3 }`. Clé d'idempotence exigée. Date hors de toute semaine valide → 422. |
-| `PATCH /api/v1/notes/{noteId}` | N-01 (rayon de la note, lu en base) | `{ "body"?, "audience"?, "expectedUpdatedAt" }` → 200 `{ "note", "notesVersion" }` ; 409 si la note a changé |
+| `POST /api/v1/departments/{departmentId}/notes` | N-01 : SA, Éd(R) ; sans droit → 403 `FORBIDDEN_DEPARTMENT` ; Lecture → 403 `FORBIDDEN` (§1.6 bis) | `{ "date", "body" }` (texte brut, 1 à 280 caractères, L03 §2.13) → 201 `{ "note": {…}, "notesVersion": 3 }`. Clé d'idempotence exigée. |
+| `PATCH /api/v1/notes/{noteId}` | N-01 (rayon de la note, lu en base ; note invisible → 404) | `{ "body", "expectedUpdatedAt" }` → 200 `{ "note", "notesVersion" }` ; 409 si la note a changé |
 | `DELETE /api/v1/notes/{noteId}` | N-01 | 200 `{ "notesVersion" }` ; 404 au second appel |
-| `POST /api/v1/admin/store-notes`, `PATCH`/`DELETE /api/v1/admin/store-notes/{noteId}` | SA seulement | Même corps, sans `notesVersion` |
+| `POST /api/v1/admin/store-notes`, `PATCH`/`DELETE /api/v1/admin/store-notes/{noteId}` | SA seulement | Même corps ; réponse `{ "note", "notesVersions": [ { "departmentId", "notesVersion" } ] }` |
 
-**Valeur d'`audience` (réponse à DQ-6)** :
-- Le champ est **facultatif** dans la requête. **S'il est absent, l'API enregistre `ALL`**, et l'écrit **toujours explicitement** dans l'`INSERT`. Le défaut `'EDITORS'` de la base (L03 v2 §2.13) n'est donc **jamais** utilisé par l'API : c'est un filet de sécurité, le plus restrictif, pour une écriture qui viendrait d'ailleurs (script SQL du propriétaire).
-- `ALL` = visible de toutes les personnes qui ont accès au rayon, **après publication** pour une note de rayon. `EDITORS` = éditeurs et SA seulement, jamais copiée dans `day_note_published`.
-- Le défaut `ALL` est **provisoire** : décision L08 q. 18 (**[Décision à prendre par le propriétaire]**). Si le propriétaire préfère `EDITORS`, seul ce défaut de l'API change, et le test N-02 de QA aussi.
-- Le contenu d'une note n'est jamais copié dans l'audit (L03 §2.13).
+Le contenu d'une note n'est jamais copié dans l'audit (L03 §2.13).
 
-### 3.8c `GET /api/v1/employees/{employeeId}/contract` — lire un contrat (réponse à DQ-2)
+### 3.8c Lecture d'un contrat : pas de route dédiée (réponse à DQ-2)
 
-L04 AA-06 à AA-08 supposent cette route. Elle est **ajoutée**, parce qu'elle donne un comportement simple à tester (200 ou 404) et qu'elle sert au salarié pour son propre contrat (AA-07), sans passer par l'administration.
+**Décision (L04 v1.2 AA-06 à AA-08, Cyber)** : il n'existe **pas** de route « contrat » hors administration. Le volume contractuel n'est lisible que :
+- dans la vue semaine (`weeklyContractMinutes`), pour SA et Éd(R) sur les salariés rattachés à R, **jamais** pour un renfort entrant (E-06) ni pour un lecteur sur un collègue (C2) ;
+- dans « Mon planning », pour **soi-même** (AA-07) ;
+- par `GET /api/v1/admin/employees/{id}/contracts` (SA seulement ; les autres reçoivent 403).
 
-- **Droit** : E-05 : SA ; Éd(R) pour un salarié **rattaché** à R (rayon effectif du jour, L04 §1.5) ; le salarié concerné pour **sa** fiche. **Jamais** pour un renfort entrant (E-06, AA-08), ni pour Lec(R) sur un collègue (AA-06). Aperçu : comme la cible.
-- **Réponse 200** : `{ "employeeId", "current": { "weeklyMinutes", "validFrom", "validTo" } | null, "upcoming": [ … ] }`. L'historique complet reste réservé à `/admin/employees/{id}/contracts`.
-- **Erreurs** : **404 `NOT_FOUND`** pour tout salarié dont le contrat n'est pas visible, **même si le salarié lui-même est visible** dans la grille (AA-06). Le corps est identique à celui d'un identifiant inexistant.
-- **Idempotence** : lecture.
-- La vue semaine continue d'inclure `weeklyContractMinutes` selon les mêmes règles (§3.3.2) : la route ne donne **rien de plus** que ce que l'écran montre déjà.
+Une route `GET /employees/{id}/contract` a été envisagée pendant la révision v1.1, puis **écartée** : elle ajoutait une surface d'attaque sans rien montrer de plus que les écrans. Les tests AA-06 et AA-08 vérifient donc l'**absence des champs contractuels** dans les réponses et le 403 de la route d'administration.
 
 ### 3.9 Administration (SUPER_ADMIN)
 
@@ -766,7 +765,7 @@ Toutes ces routes sont sous `/api/v1/admin/` et exigent **SA** (hors aperçu). U
 | Méthode et chemin | L04 | Corps → réponse |
 |---|---|---|
 | `GET /admin/employees/{id}/contracts` | E-05 | → historique des contrats |
-| `POST /admin/employees/{id}/contracts` | E-07, réauth | `{ "weeklyMinutes", "validFrom", "validTo"? }` → 201 ; 422 `CONTRACT_OVERLAP`. Pour changer de volume : clore l'ancien (`PATCH`), puis créer le nouveau ; ou, en une requête, `{ ..., "closePreviousOn": "YYYY-MM-DD" }` dans une transaction [Recommandation]. |
+| `POST /admin/employees/{id}/contracts` | E-07, réauth | `{ "weeklyMinutes", "validFrom", "validTo"? }` → 201 ; `weeklyMinutes` entre **60 et 2 880** (bornes du `CHECK` de L03 §2.7, vérifiées par le schéma avant la base → 422 `VALIDATION_ERROR`) ; 422 `CONTRACT_OVERLAP`. Pour changer de volume : clore l'ancien (`PATCH`), puis créer le nouveau ; ou, en une requête, `{ ..., "closePreviousOn": "YYYY-MM-DD" }` dans une transaction [Recommandation]. |
 | `PATCH /admin/contracts/{contractId}` | E-07, réauth | `{ "validTo", "expectedUpdatedAt" }` → 200. On **ne modifie pas** `weeklyMinutes` d'un contrat passé : on en crée un nouveau. |
 | `GET /admin/employees/{id}/assignments` | E-04 | → rattachements datés (D-011) |
 | `POST /admin/employees/{id}/assignments` | E-04 (SA seul dans le MVP, Q-01 de L04) | `{ "departmentId", "startDate", "endDate" }` → 201 ; 422 `ASSIGNMENT_OVERLAP`, `ASSIGNMENT_SAME_AS_HOME` |
@@ -777,16 +776,16 @@ Toutes ces routes sont sous `/api/v1/admin/` et exigent **SA** (hors aperçu). U
 | Méthode et chemin | L04 | Corps → réponse |
 |---|---|---|
 | `GET /admin/users` | U-05 | → `{ "users": [ { "id", "username", "displayName", "employeeId", "globalRole", "isActive", "mfaEnrolled", "lastLogin", "mustChangePassword" } ] }`. Jamais d'empreinte, de secret MFA ni d'e-mail. |
-| `POST /admin/users` | U-01, réauth [Recommandation : la réponse contient un mot de passe] | `{ "username", "displayName"?, "employeeId"?, "permissions"?: [ { "departmentId", "level" } ] }` → 201 `{ "user": {…}, "temporaryPassword": "…" }`. Le mot de passe temporaire est généré par le serveur (au moins 16 caractères aléatoires), **affiché une seule fois**, jamais journalisé (L05 §4.10). `globalRole` n'est **pas** accepté (U-04). |
+| `POST /admin/users` | U-01, réauth [Recommandation : la réponse contient un mot de passe] | `{ "username", "displayName"?, "employeeId"?, "permissions"?: [ { "departmentId", "level" } ] }` → 201 `{ "user": {…}, "temporaryPassword": "…" }`. Le mot de passe provisoire suit la règle de Cyber (L05 §4.8 bis, v1.1) : **4 mots en minuscules séparés par des tirets**, tirés par le serveur avec le module `secrets` de Python dans une liste d'**au moins 7 776 mots** (liste EFF), soit environ 51,7 bits ; **valable 72 h** ; **affiché une seule fois** ; changement obligatoire à la première connexion (`must_change_password`) ; jamais journalisé (L05 §4.10). La limitation des tentatives **par compte** s'applique (§5.2 bis). `globalRole` n'est **pas** accepté (U-04). |
 | `PATCH /admin/users/{id}` | U-01 | `{ "displayName"?, "employeeId"? }` → 200 ; 422 `EMPLOYEE_ALREADY_LINKED` |
 | `POST /admin/users/{id}/deactivate` | U-02 (C11) | → 200 ; révoque **toutes** ses sessions. Sur soi-même → 403 `SELF_ACTION_FORBIDDEN`. |
 | `POST /admin/users/{id}/reactivate` | U-02 | → 200 |
-| `POST /admin/users/{id}/password-reset` | U-06, réauth (D-019) | `{}` → 200 `{ "temporaryPassword": "…" }` ; `mustChangePassword = true` ; sessions révoquées. **Pas** de clé d'idempotence : le serveur ne garde jamais le mot de passe pour le renvoyer. Si la réponse se perd (coupure), le SUPER_ADMIN relance : un nouveau mot de passe remplace le précédent, sans danger. Le MFA de l'utilisateur n'est **pas** contourné (L05 §4.8). Sur soi-même → 403 (break-glass seulement). |
+| `POST /admin/users/{id}/password-reset` | U-06, réauth (D-019) | `{}` → 200 `{ "temporaryPassword": "…", "expiresAt": "…" }` (même règle de génération et même validité de 72 h qu'à la création) ; `mustChangePassword = true` ; sessions révoquées. Mot de passe provisoire expiré → la connexion échoue avec le message générique, et le SA doit en générer un nouveau. **Pas** de clé d'idempotence : le serveur ne garde jamais le mot de passe pour le renvoyer. Si la réponse se perd (coupure), le SUPER_ADMIN relance : un nouveau mot de passe remplace le précédent, sans danger. Le MFA de l'utilisateur n'est **pas** contourné (L05 §4.8). Sur soi-même → 403 (break-glass seulement). |
 | `POST /admin/users/{id}/mfa-reset` | U-07, réauth (C11) | → 200 ; supprime ses facteurs MFA, sessions révoquées. Sur soi-même → 403 `SELF_ACTION_FORBIDDEN`. |
 | `DELETE /admin/users/{id}/sessions` | U-10 | → 204 |
 | — | U-04 | **Aucune** route n'attribue SUPER_ADMIN (L04 AD-04). |
 
-Nouveau besoin pour L03 : colonne `app_user.must_change_password boolean NOT NULL DEFAULT false` (§7).
+Colonne `app_user.must_change_password` : présente dans L03 v2. **Nouveau besoin pour L03 (v1.1)** : la validité de **72 h** du mot de passe provisoire demande une date d'expiration, par exemple `app_user.temporary_password_expires_at timestamptz NULL` (remise à `NULL` au changement de mot de passe), sauf si la BDD préfère une autre forme (§7.1).
 
 #### 3.9.4 Droits par rayon (D-015, U-03, U-05)
 
@@ -795,6 +794,7 @@ Nouveau besoin pour L03 : colonne `app_user.must_change_password boolean NOT NUL
 | `GET /admin/permissions` | → tableau **personnes × rayons** (L05 T-27) : `{ "users": [ { "id", "displayName" } ], "departments": [ … ], "grants": [ { "userId", "departmentId", "level", "grantedAt" } ] }` |
 | `PUT /admin/users/{userId}/permissions/{departmentId}` (réauth) | `{ "level": "READ" \| "EDIT" }` → 200. Idempotent par nature (même corps, même état). Effet **immédiat** : les droits sont relus à chaque requête (C12). Audit `PERMISSION.GRANT` avec l'ancien et le nouveau niveau. |
 | `DELETE /admin/users/{userId}/permissions/{departmentId}` (réauth) | → 204 (niveau « Aucun » = absence de ligne, L03 §2.6). 204 aussi si la ligne n'existait pas (idempotent). |
+| `PUT /admin/users/{userId}/permissions` (réauth) — **enregistrement par lot** (v1.1, revue UI/UX) | Corps : `{ "expectedGrants": [ { "departmentId", "level" } ], "grants": [ { "departmentId", "level": "READ" \| "EDIT" \| "NONE" } ] }` : **l'état complet voulu** pour cette personne, rayon par rayon (`NONE` = supprimer la ligne ; un rayon absent de `grants` n'est pas modifié). Une seule transaction : tout passe ou rien. `expectedGrants` = les droits que l'écran avait chargés ; s'ils ne correspondent plus à la base → 409 `VERSION_CONFLICT` avec `details.currentGrants` (un autre onglet a changé les droits entre-temps). Réponse 200 `{ "grants": [ … ] }`. Idempotent par nature (même corps, même état final). Audit : **une** entrée `PERMISSION.GRANT` ou `PERMISSION.REVOKE` **par rayon modifié**, avec l'ancien et le nouveau niveau (L04 C12). Rayon inexistant ou inactif → 422. Sur un compte SUPER_ADMIN → 422 (il n'a pas de lignes, L03 §2.6). |
 
 Attribuer Édition rend le MFA obligatoire pour cette personne (L05 §4.3) : à sa prochaine requête, elle reçoit `MFA_ENROLLMENT_REQUIRED` si elle n'a pas de facteur.
 
@@ -809,8 +809,8 @@ Attribuer Édition rend le MFA obligatoire pour cette personne (L05 §4.3) : à 
 
 #### 3.9.6 Paramètres métier (C-01, C-02)
 
-- `GET /api/v1/settings` (C-01, tout utilisateur connecté) → `{ "breakMinutesPerHour", "breakRule", "minDailyRestMinutes", "snapMinutes", "rulesVersion", "version" }`. Ils sont aussi inclus dans la vue semaine.
-- `PATCH /api/v1/admin/settings` (C-02, réauth) → `{ "expectedVersion": 4, "breakMinutesPerHour"?: 3, "minDailyRestMinutes"?: 660, "snapMinutes"?: 15 }` → 200 ; 409 `VERSION_CONFLICT` (colonne `version`, L03 §2.14). Les publications passées ne changent pas (`rules_snapshot`).
+- `GET /api/v1/settings` (C-01, tout utilisateur connecté) → `{ "breakMinutesPerHour", "breakRule", "minDailyRestMinutes", "snapMinutes", "contractToleranceMinutes", "rulesVersion", "version" }`. Ils sont aussi inclus dans la vue semaine.
+- `PATCH /api/v1/admin/settings` (C-02, réauth) → `{ "expectedVersion": 4, "breakMinutesPerHour"?: 3, "minDailyRestMinutes"?: 660, "snapMinutes"?: 15, "breakRule"?: "PER_DAY_FLOOR", "contractToleranceMinutes"?: 0 }` → 200. Valeurs autorisées = `CHECK` de L03 §2.14 : `breakRule` ∈ {`PER_DAY_FLOOR`, `PER_SHIFT_FLOOR`, `PER_DAY_ROUND`, `PER_FULL_HOUR`} (options A à D de `regles-metier.md` R-3.2) ; tolérance bornée comme dans L03 ; sinon 422 `VALIDATION_ERROR` ; 409 `VERSION_CONFLICT` (colonne `version`, L03 §2.14). Les publications passées ne changent pas (`rules_snapshot`).
 
 #### 3.9.7 Jours fériés (C-04)
 
@@ -843,6 +843,8 @@ Trois mécanismes étaient possibles :
 | Lien partageable ou historique du navigateur | L'identifiant de la cible reste dans l'historique | Non | Non |
 
 **[Recommandation] Mécanisme (c).** Il respecte les exigences de L05 T-05 : la session **reste celle du SUPER_ADMIN** ; aucun cookie ni jeton au nom de la cible n'est émis (AV-07) ; l'identifiant de la cible est une donnée de lecture traitée par le serveur. Il est plus sûr que le paramètre que L05 évoque au point 1, car c'est le serveur, et non chaque requête, qui porte l'état (précision signalée au §7).
+
+**Calendrier (v1.1, Cyber API-6, QA C-01)** : L07 reporte cette fonction **après l'alpha**, ce qui contredit le cahier §3.6 ([Décision à prendre par le propriétaire], présentée par l'orchestrateur). Tant que la fonction n'est pas **entièrement** développée et testée (AV-01 à AV-15), **aucune** de ses routes n'est montée en production : `POST /admin/preview` répond 404 comme une route inconnue, et QA teste cette absence. Le middleware de refus des écritures et la lecture de `session["preview"]` ne sont activés qu'avec les routes. Le contrat ci-dessous reste la référence pour le jour où elle sera développée.
 
 #### 3.10.2 Endpoints
 
@@ -882,7 +884,7 @@ Trois mécanismes étaient possibles :
 
 1. **Préchauffage** : au chargement de l'application, et quand l'onglet revient au premier plan après plus de 10 minutes, l'interface appelle `GET /api/v1/health` puis `GET /api/v1/health/db` **avant** les autres requêtes.
 2. **Écran d'attente** : si une requête n'a pas répondu au bout de 3 s, ou si elle échoue en « indisponible » (erreur réseau, 502, 503, 504, ou corps non JSON), l'interface affiche « Démarrage du serveur, cela peut prendre jusqu'à une minute… » (L01 §8.3) avec une barre d'attente, **sans** effacer les données déjà à l'écran.
-3. **Lectures** (`GET`) : réessai automatique avec temporisation croissante (1 s, 2 s, 4 s, 8 s, puis toutes les 10 s), pendant **90 s** au total. Au-delà : « Le serveur ne répond pas » + [Réessayer].
+3. **Lectures** (`GET`) : réessai automatique avec temporisation croissante : attentes de **1 s, 2 s, 4 s, 8 s**, puis **toutes les 10 s**, et **arrêt à 90 s** depuis le premier échec (soit environ 11 essais). Au-delà : message « Le serveur ne répond pas » + bouton [Réessayer], qui relance un nouveau cycle de 90 s ; aucun réessai automatique sans fin. **Cette section fait foi** (confirmation v1.1, QA C-04) : la maquette `demarrage-connexion.html` (toutes les 5 s puis toutes les 15 s sans fin) est à aligner. La durée de 90 s couvre le réveil de Render (environ 1 min, D-018) plus celui de Neon ; elle sera **revue après la mesure du prototype** (L09 P-04), sans changer la forme de la règle.
 4. **Écritures** : réessai automatique **seulement** si l'erreur est « indisponible » (réseau, 502, 503, 504) **et** si la requête porte une clé d'idempotence (ou si elle est idempotente par nature : `PUT`, `DELETE`). Le réessai renvoie **exactement** le même corps et la **même** clé. Jamais de réessai automatique sur 4xx : 409, 422, 403 vont à l'utilisateur.
 5. **429 et 503** : respecter `Retry-After`.
 6. **Pendant l'attente**, les modifications restent à l'écran et dans la copie locale de secours (L05 T-30). « Sauvegarder » et « Publier » affichent « En attente du serveur… ».
@@ -961,19 +963,45 @@ Organisation des fichiers : `backend/<app>/routes.py`, `services.py`, `policies.
 
 | Contrôle | Où | Remarque |
 |---|---|---|
-| Signature `x-nf-sign` (HS256, `exp`, `deploy_context` attendu) | Middleware **n° 0**, avant toute lecture d'en-tête `X-Forwarded-*` | 403 générique ; refus du mauvais contexte (L01 §9, RB-08, RB-18) |
+| Signature `x-nf-sign` (HS256, `exp`, `deploy_context` attendu, secret **propre au contexte**) | Middleware **n° 0**, avant toute lecture d'en-tête `X-Forwarded-*` | 403 générique ; refus du mauvais contexte (L01 §9, RB-08, RB-18). **Une seule exemption** : `GET /healthz` (chemin exact, §3.1, Architecte A-02), testée pour qu'aucun autre chemin n'y échappe. |
 | En-têtes de sécurité (CSP `frame-ancestors 'none'`, HSTS, `nosniff`) | Middleware de sécurité Django + Netlify | L05 T-25 |
 | Taille et type du corps | Django (`DATA_UPLOAD_MAX_MEMORY_SIZE`), middleware | 413 / 415 |
 | Session, délais d'inactivité et absolu par profil | Session Django + `ActorContext` | 401 `UNAUTHENTICATED` |
 | CSRF + `Origin` | `CsrfViewMiddleware` (+ automatisme de Ninja) | 403 `CSRF_FAILED` |
 | Compte actif, MFA, mot de passe temporaire, aperçu | `ActorContext`, relu **en base** à chaque requête | §2.6, §3.10 |
 | Refus des écritures en aperçu | Middleware dédié, **avant** les routes | Couvre aussi allauth |
-| Limitation de débit | allauth (connexion) ; décorateur sur les écritures | Compteurs dans un cache **en base** partagé par les 2 processus Gunicorn [Hypothèse : allauth s'appuie sur le cache Django ; à configurer en `DatabaseCache`] ; IP fiable lue seulement après la signature [Non vérifié : nom de l'en-tête Netlify, prototype] |
+| Limitation de débit | allauth (connexion) ; décorateur sur les écritures | Détail au **§5.2 bis** (v1.1) : par **compte**, plus un plafond **global** ; pas de limite par IP tant que l'IP fiable n'est pas prouvée |
 | Schéma (types, formats, champs inconnus) | Routes (Ninja / Pydantic) | 422 |
 | Droit (visibilité 404, action 403, projection) | **policies**, appelées par le service | Un test vérifie que chaque route a une règle (L04 AD-08) |
 | Version (verrouillage optimiste), idempotence | services | 409 / rejeu |
 | Règles métier (ordre des heures, changement d'heure, chevauchement, salarié actif) | services → rules | 422 |
 | Intégrité finale | Contraintes PostgreSQL (`CHECK`, exclusion, FK) | Filet : si elles se déclenchent, c'est un **bogue** d'une couche supérieure, journalisé |
+
+### 5.2 bis Limitation de débit, IP du client, purges techniques (v1.1)
+
+**Le problème (Cyber API-2).** Derrière le proxy, l'adresse vue par Django (`REMOTE_ADDR`) est celle d'un serveur de Netlify ou de Render, **la même pour tout le monde**. Une limite « par IP » bloquerait alors **tous** les utilisateurs dès qu'un attaquant (ou un seul onglet en boucle) l'atteindrait.
+
+**Règles [Recommandation, conforme à Cyber API-2 et L05 T-07 v2.2]** :
+
+| Quoi | Limite | Effet au-delà |
+|---|---|---|
+| Connexion (`POST /auth/login`, second facteur, réauthentification) | **Par compte** (identifiant demandé, en minuscules) : ralentissement à partir du 3ᵉ échec, verrouillage temporaire de 15 min après 10 échecs (L05 §4.7). Les comptes inexistants ont leur propre compteur, pour garder le même temps de réponse. | 429 `RATE_LIMITED` (ou la réponse d'allauth), même message que le compte existe ou non |
+| Connexion, tous comptes confondus | **Plafond global** : 300 tentatives par 10 min | 429 ; journal `SECURITY.LOGIN_FLOOD` ; c'est un signal d'attaque, pas une limite de confort |
+| Écritures authentifiées | **Par utilisateur** : 120 par minute | 429 |
+| Lectures authentifiées | **Par utilisateur** : 600 par minute | 429 |
+| `/api/v1/health`, `/health/db` | **Global** seulement, large (600 par minute) | 429 |
+| Par IP | **Désactivée** tant que le prototype (L09 P-08, L01 §17) n'a pas prouvé quel en-tête porte l'IP réelle et qu'il ne peut pas être imposé par le client | — |
+
+Réglage d'allauth : vérifier à l'installation qu'aucune de ses limites ne compte **par IP** (sinon la désactiver ou la mettre très haut) [Non vérifié : allauth propose des limites par IP et par compte ; détail à lire dans sa documentation].
+
+**Ce qu'on peut faire de l'IP transmise par Netlify, une fois `x-nf-sign` vérifié** :
+1. Netlify transmet probablement l'IP du navigateur dans un en-tête dédié (`x-nf-client-connection-ip`) et dans `X-Forwarded-For` [Non vérifié : à mesurer au prototype]. La signature prouve que la requête **vient de Netlify**, mais **pas** que Netlify a **remplacé** une valeur que le navigateur aurait envoyée lui-même. Le prototype doit donc vérifier que l'en-tête est **réécrit** par Netlify (requête de test avec un faux en-tête : la valeur reçue par Django doit être l'IP réelle).
+2. **Si c'est prouvé** : l'IP lue **seulement après** la vérification de la signature, jamais avant (RB-18), sert (a) à une limite **secondaire** par IP pour la connexion, haute (par exemple 50 échecs par 10 min), qui ne remplace pas la limite par compte ; (b) au journal d'audit, **tronquée** (`/24` en IPv4, `/48` en IPv6, L11 S6) ; (c) au diagnostic d'une attaque. Elle n'est **jamais** affichée comme preuve d'identité ni utilisée seule pour bloquer quelqu'un.
+3. **Si ce n'est pas prouvé** : on n'utilise **aucune** IP. L'audit garde `client_ip_prefix = NULL` et `allauth.usersessions` n'en affiche pas (Cyber §11 ter.2).
+
+**Compteurs** : ils doivent être **partagés** par les 2 processus Gunicorn, donc stockés en base (cache Django de type `DatabaseCache`). Cette table de cache **n'existe pas** dans L03 (revue Architecte A-04) : elle est à ajouter par la BDD (par exemple `raynox.django_cache`, `SELECT, INSERT, UPDATE, DELETE` pour `raynox_app`, exclue des vues `diag` et des comptages de sauvegarde), créée par une **migration** relue (`RunSQL`, ou commande `createcachetable` lancée par le job de migration avec `raynox_owner`), **jamais** par l'API au démarrage (pas de DDL pour `raynox_app`). Le verrouillage temporaire des comptes reste, lui, dans les tables d'allauth (L05 §4.7 : compteurs en base).
+
+**Purges techniques courtes** (revue Architecte A-06, L03 v2) : une seule règle. Les purges de courte durée (`api_idempotency` après 24 h, sessions expirées de `django_session` et lignes associées d'`allauth.usersessions`, entrées expirées du cache) sont faites **par l'API**, avec `raynox_app`, au plus une fois par heure, à l'occasion d'une requête, par des requêtes **écrites en dur** sans paramètre venant du client. Cela demande `DELETE` pour `raynox_app` sur `django_session` (à accorder par la BDD). Les purges de rétention longue (audit à 12 mois, brouillons à 8 semaines) restent dans le job mensuel lancé avec `raynox_owner` (L03 §7.1). Aucune purge n'est confiée à GitHub Actions avec `raynox_app` : un secret de moins.
 
 ### 5.3 Transactions
 

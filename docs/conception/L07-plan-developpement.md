@@ -35,7 +35,7 @@ Les phases 3 et 4 peuvent avancer en parallèle (des agents différents, des fic
 | Vérification du rôle utilisé par le SQL Editor de Neon et du comportement de `BEGIN`/`COMMIT` | BDD, Documentation |
 
 **Critères de validation**
-- [ ] **RB-17** : le cookie de session `HttpOnly; Secure; SameSite=Strict` posé par Django traverse le proxy Netlify et revient à chaque requête. **Si ce test échoue, on s'arrête et on revient vers le propriétaire** : il n'existe pas de solution gratuite équivalente, et le contournement par un jeton stocké en JavaScript est refusé.
+- [ ] **RB-17** (définition complète de L05 v2) : le cookie de session `HttpOnly; Secure; SameSite=Strict` posé par Django traverse le proxy Netlify **sans altération, attributs conservés**, revient à chaque requête ; la **protection CSRF de Django fonctionne** à travers le proxy ; et le **CDN ne met pas en cache** les réponses de `/api/*`. **Si ce test échoue, on s'arrête et on revient vers le propriétaire** : il n'existe pas de solution gratuite équivalente, et le contournement par un jeton stocké en JavaScript est refusé.
 - [ ] Une requête sans signature `x-nf-sign` valide reçoit un 403 de l'API.
 - [ ] Comportement mesuré au réveil de Render (durée, code renvoyé par Netlify après 26 s).
 - [ ] `raynox_app` ne peut pas créer de table (DDL refusé).
