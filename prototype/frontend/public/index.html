@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Tests du prototype RaynoxPlanning</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header>
+    <h1>Tests du prototype RaynoxPlanning</h1>
+    <p class="note">Phase 0 — projet <strong>jetable</strong>, données <strong>fictives</strong>. Cette page vérifie que la connexion à l'API Django passe correctement par le proxy signé de Netlify.</p>
+  </header>
+
+  <main>
+    <section aria-labelledby="titre-actions">
+      <h2 id="titre-actions">Lancer les tests</h2>
+      <p>Le premier test peut durer jusqu'à <strong>2 minutes</strong> si le serveur Render était endormi. Ne fermez pas la page.</p>
+      <div class="actions">
+        <button type="button" id="btn-run">Lancer tous les tests</button>
+        <button type="button" id="btn-copy" disabled>Copier le rapport</button>
+      </div>
+      <p id="status" role="status" aria-live="polite">Aucun test lancé.</p>
+    </section>
+
+    <section aria-labelledby="titre-resultats">
+      <h2 id="titre-resultats">Résultats</h2>
+      <div class="table-wrap">
+        <table>
+          <caption>Un test par ligne, dans l'ordre d'exécution</caption>
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">Test</th>
+              <th scope="col">Résultat</th>
+              <th scope="col">Détail</th>
+              <th scope="col">Ce que cela prouve</th>
+            </tr>
+          </thead>
+          <tbody id="results">
+            <tr><td colspan="5">Les résultats apparaîtront ici.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">Le rapport copié ne contient <strong>aucun secret</strong> : ni valeur de cookie, ni jeton CSRF, ni adresse IP, ni signature. Vérifiez-le quand même avant de le transmettre.</p>
+    </section>
+
+    <section aria-labelledby="titre-manuel">
+      <h2 id="titre-manuel">Vérifications à faire vous-même</h2>
+
+      <h3>1. Les attributs du cookie de session (RB-17)</h3>
+      <p>Après avoir lancé les tests :</p>
+      <ol>
+        <li>Ouvrez les outils de développement : touche <kbd>F12</kbd> (ou clic droit → « Inspecter »).</li>
+        <li><strong>Chrome / Edge</strong> : onglet « Application » → « Stockage » → « Cookies » → l'adresse de ce site.<br>
+            <strong>Firefox</strong> : onglet « Stockage » → « Cookies » → l'adresse de ce site.<br>
+            <strong>Safari</strong> : « Développement » → « Afficher l'inspecteur web » → onglet « Stockage » → « Cookies ».</li>
+        <li>Le cookie de <strong>session</strong> (nom attendu : <code>__Host-sessionid</code>) doit avoir : <strong>HttpOnly</strong> coché, <strong>Secure</strong> coché, <strong>SameSite</strong> = <code>Strict</code>, <strong>Path</strong> = <code>/</code>, et <strong>aucun Domain</strong> affiché (ou seulement l'adresse exacte du site).</li>
+        <li>Le cookie <strong>CSRF</strong> (nom attendu : <code>__Host-csrftoken</code>) doit avoir : <strong>Secure</strong>, <strong>SameSite</strong> = <code>Strict</code>, et <strong>pas</strong> HttpOnly (la page doit pouvoir le lire).</li>
+        <li>Onglet « Réseau » (« Network ») : cliquez sur la requête <code>login</code> → « En-têtes de réponse ». Vous devez voir <strong>deux</strong> lignes <code>set-cookie</code> (session et CSRF), avec leurs attributs intacts.</li>
+      </ol>
+      <p class="warning"><strong>Ne copiez jamais la valeur d'un cookie</strong> (la longue suite de caractères). Notez seulement les cases cochées et les noms. Si vous faites une capture d'écran, masquez la colonne « Valeur ».</p>
+
+      <h3>2. L'API refuse les accès directs (signature, P-02)</h3>
+      <p>Dans un nouvel onglet, ouvrez directement l'adresse de l'API Render, sans passer par ce site : <code>https://VOTRE-SERVICE.onrender.com/api/proto/health</code>. Résultat attendu : une erreur <strong>403</strong>. Si vous voyez une réponse « ok », la signature n'est pas vérifiée : arrêtez et signalez-le.</p>
+
+      <h3>3. Une preview ne peut pas joindre l'API de production (P-03 bis)</h3>
+      <p>Suivez la procédure du README (section « Test P-03 bis »). Sur la preview configurée exprès vers l'API de production, le test n°1 doit échouer avec <strong>403</strong>.</p>
+
+      <h3>4. Ce que cette page ne teste pas</h3>
+      <p>La déconnexion (P-01d), l'arrivée depuis un lien externe (P-01e), le téléphone (P-01f : relancez simplement cette page sur votre téléphone), l'écriture au réveil (P-05) et le MFA (P-09) sont traités dans la fiche du plan de tests (L09 §5.3).</p>
+    </section>
+  </main>
+
+  <footer>
+    <p class="note">Prototype jetable de la phase 0. Il sera supprimé, et tous ses secrets régénérés, après les tests.</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

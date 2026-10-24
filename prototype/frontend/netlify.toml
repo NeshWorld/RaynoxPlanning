@@ -1,0 +1,62 @@
+# =====================================================================
+# Prototype RaynoxPlanning — phase 0 — PROJET JETABLE (données fictives)
+# Configuration Netlify de la page de tests du proxy signé.
+# Aucun secret dans ce fichier : seulement des NOMS de variables.
+# Syntaxe vérifiée sur la documentation officielle (voir README.md).
+# =====================================================================
+
+[build]
+  # Dossier publié tel quel : la page n'a pas besoin d'être « construite ».
+  publish = "public"
+  # Le script remplace le marqueur de la règle /api/proto/* (le mot
+  # API_ORIGIN entouré de deux tirets bas de chaque côté) par la valeur
+  # de la variable d'environnement API_ORIGIN du contexte (production ou
+  # deploy preview), puis vérifie qu'il ne reste aucun marqueur.
+  # Il échoue si API_ORIGIN est vide ou mal formée. Voir README.md.
+  command = "sh ./build.sh"
+
+# ---------------------------------------------------------------------
+# Proxy SIGNÉ vers l'API Django hébergée sur Render.
+# - status = 200 : réécriture (proxy). Le navigateur reste sur l'adresse
+#   du site Netlify : même origine, cookies de premier niveau, pas de CORS.
+# - force = true : la règle s'applique même si un fichier existait au
+#   même chemin.
+# - signed : NOM de la variable d'environnement Netlify qui contient le
+#   secret de signature. Netlify ajoute alors à chaque requête l'en-tête
+#   x-nf-sign (jeton signé HS256 contenant notamment deploy_context).
+#   Côté Render, le même secret est lu dans NETLIFY_PROXY_SIGNING_SECRET.
+# - La cible n'est PAS écrite en dur : le marqueur est remplacé au
+#   build (les redirections de netlify.toml sont communes à tous les
+#   contextes ; la documentation Netlify propose cette substitution).
+# Cette règle doit rester la PREMIÈRE règle de redirection du fichier :
+# Netlify applique la première règle qui correspond.
+# ---------------------------------------------------------------------
+[[redirects]]
+  from = "/api/proto/*"
+  to = "__API_ORIGIN__/api/proto/:splat"
+  status = 200
+  force = true
+  signed = "API_PROXY_SIGNING_SECRET"
+
+# ---------------------------------------------------------------------
+# En-têtes de sécurité de la PAGE (fichiers servis par Netlify).
+# Attention : Netlify n'applique PAS ces en-têtes aux réponses proxyfiées.
+# Les réponses de /api/proto/* doivent porter leurs propres en-têtes
+# (Cache-Control: private, no-store, etc.), envoyés par Django.
+# ---------------------------------------------------------------------
+[[headers]]
+  for = "/*"
+  [headers.values]
+    # Politique de sécurité du contenu stricte : uniquement nos propres
+    # fichiers, aucun script ni style en ligne, aucune ressource externe.
+    Content-Security-Policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    # Le navigateur utilise toujours HTTPS pour ce site (1 an).
+    Strict-Transport-Security = "max-age=31536000"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"
+    # Doublon de frame-ancestors pour les navigateurs anciens.
+    X-Frame-Options = "DENY"
+    Cross-Origin-Opener-Policy = "same-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+    # La page de test ne doit pas être gardée en cache.
+    Cache-Control = "no-store"

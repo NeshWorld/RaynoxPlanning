@@ -1,0 +1,34 @@
+# Prototype de la phase 0 (JETABLE) — service web Render Free, région Francfort.
+# Champs d'après la documentation Render « Blueprint YAML Reference », consultée le 2026-10-24.
+# Les secrets ne sont JAMAIS écrits ici :
+#   - sync: false   → Render demande la valeur dans son interface à la création du Blueprint ;
+#   - generateValue → Render génère lui-même une valeur aléatoire (personne ne la voit).
+# Si le fichier n'est pas à la racine du dépôt, indiquer rootDir (voir README).
+services:
+  - type: web
+    name: raynox-proto-api
+    runtime: python
+    plan: free
+    region: frankfurt
+    rootDir: prototype/backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn proto_project.wsgi:application --workers 2 --timeout 30 --access-logfile -
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    envVars:
+      - key: APP_ENV
+        value: prototype
+      - key: EXPECTED_DEPLOY_CONTEXT
+        value: production
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: NETLIFY_PROXY_SIGNING_SECRET
+        sync: false
+      - key: ALLOWED_HOSTS
+        sync: false
+      - key: CSRF_TRUSTED_ORIGINS
+        sync: false
+      - key: EXPECTED_SITE_URL
+        sync: false
+      - key: DATABASE_URL
+        sync: false
