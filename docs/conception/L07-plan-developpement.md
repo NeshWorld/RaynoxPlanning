@@ -40,8 +40,8 @@ Les phases 3 et 4 peuvent avancer en parallèle (des agents différents, des fic
 - [ ] Comportement mesuré au réveil de Render (durée, code renvoyé par Netlify après 26 s).
 - [ ] `raynox_app` ne peut pas créer de table (DDL refusé).
 - [ ] Le proxy signé est déclaré dans `netlify.toml` (et non `_redirects`) et le chemin `/healthz` des sondes Render est exempté de signature sans exposer de donnée (revue Architecte A-01, A-02).
-- [ ] Tous les contrôles de la fiche prototype de L09 sont passés.
-- [ ] Le prototype est **jeté** ensuite : il ne devient pas la base du code, et **tous ses secrets sont supprimés ou régénérés** (revue Cyber).
+- [ ] Tous les contrôles de la fiche prototype de L09 sont passés, **hors P-05 et P-09** (impossibles avec ce prototype, reportés en phase 1) ; P-08 (IP du client) est noté « non concluant » et revérifié en phase 1. Résultats consignés dans la grille de `revues/prototype-qa.md`, avec la règle de décision « levé / échec / non concluant » de son §3.
+- [ ] Le prototype est **jeté** ensuite : il ne devient pas la base du code, et **tous ses secrets sont supprimés ou régénérés** (revue Cyber). Le dossier `prototype/` est supprimé du dépôt au début de la phase 1 ; il reste consultable dans l'historique Git.
 
 **Ce que tu fais toi-même** : créer les comptes (procédure E-00 de L10), activer le MFA partout, n'enregistrer aucune carte bancaire, saisir les secrets dans les interfaces des hébergeurs (jamais dans une conversation), et constater le résultat du test des cookies.
 

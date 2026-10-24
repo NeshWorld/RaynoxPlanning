@@ -51,10 +51,11 @@ Prérequis : comptes Netlify, Render, Neon et GitHub créés par toi, **MFA acti
 | 3 | Connexion factice | `POST /api/proto/login` avec `X-CSRFToken` | 2xx ; cookie de session **non** lisible par la page | Cookie de session posé, `HttpOnly` (P-01a, P-01b partiel) |
 | 4 | Session renvoyée | `GET /api/proto/me` | 2xx, `sessionValid = true` | **RB-17** : le cookie revient à l'API (P-01c) |
 | 5 | Écriture avec CSRF | `POST /api/proto/write` avec `X-CSRFToken` | 2xx | CSRF : cas légitime accepté (P-07) |
-| 6 | Écriture sans CSRF | `POST /api/proto/write` sans en-tête | **403** | CSRF : cas frauduleux refusé (P-07) |
+| 6 | Écriture sans CSRF | `POST /api/proto/write` sans en-tête | **403 avec le code `CSRF_FAILED`**. `SIGNATURE_INVALID` = échec « le proxy ne signe pas » ; 403 sans code = « à vérifier » | CSRF : cas frauduleux refusé (P-07) |
 | 7 | En-têtes vus par Django | `GET /api/proto/request-info` | `xNfSignValid = true` | Signature vérifiée, contexte, en-têtes reçus (P-08) ; valeurs sensibles et IP **masquées** par la page |
 | 8 | Droits de la base | `GET /api/proto/db-check` | `createTable = REFUSED_AS_EXPECTED` | **RB-10** : `raynox_app` ne peut pas créer de table |
-| 9 | Pas de cache | Analyse de toutes les réponses | `Cache-Control` contient `no-store` ; ni `Age` ≠ 0, ni `Cache-Status` « hit » | RB-12 / P-06 (le test à deux comptes reste manuel) |
+| 9 | Déconnexion | `POST /api/proto/logout` avec `X-CSRFToken`, puis `GET /api/proto/me` | 2xx, puis `sessionValid = false` | P-01d (grille 6-18) |
+| 10 | Pas de cache | Analyse de toutes les réponses | `Cache-Control` contient `no-store` ; ni `Age` ≠ 0, ni `Cache-Status` « hit » | RB-12 / P-06 (le test à deux comptes reste manuel) |
 
 Si le test 2, 3 ou 4 échoue (cookies), **RB-17 n'est pas levé** : on s'arrête et on revient vers toi (L07, L09 §5.3). Le contournement par un jeton stocké en JavaScript est refusé.
 
@@ -81,9 +82,9 @@ La page a été alignée sur les réponses réelles du prototype Django (`proto/
 | `POST /api/proto/write` | 200 avec `X-CSRFToken` valide ; **403** sans (contrôle CSRF de Django) | 2xx puis 403 |
 | `GET /api/proto/request-info` | 200 : noms des en-têtes reçus, quelques valeurs en liste blanche, `xNfSignPresent`, `xNfSignValid`, `clientIpFromNetlify`, `remoteAddr`, `cookieNames` | `xNfSignValid = true` ; **les adresses IP sont masquées par la page** avant affichage et rapport |
 | `GET /api/proto/db-check` | Exige la session factice ; 200 `{"connected", "currentUser", "searchPath", "btreeGistInstalled", "createTable": "REFUSED_AS_EXPECTED", …}` | `createTable = REFUSED_AS_EXPECTED` |
-| Toutes les réponses | `Cache-Control: private, no-store` (y compris les 403 de signature) | Test n° 9 |
+| Toutes les réponses | `Cache-Control: private, no-store` (y compris les 403 de signature) | Test n° 10 |
 
-`POST /api/proto/logout` existe aussi côté Backend (P-01d) ; la page ne l'appelle pas, la déconnexion se teste à la main (L09 §5.3). Si un champ attendu manque, la page affiche « ? À vérifier » au lieu d'inventer un résultat.
+`POST /api/proto/logout` (avec CSRF) est appelé par le test n° 9. Le refus d'une écriture sans jeton doit porter le code `CSRF_FAILED`, et un défaut de signature le code `SIGNATURE_INVALID` (ajouts du Backend demandés par la QA, `revues/prototype-qa.md`). Les vérifications manuelles 6-16 à 6-19 de la grille QA sont rappelées sur la page. Si un champ attendu manque, la page affiche « ? À vérifier » au lieu d'inventer un résultat.
 
 ## 7. Vérifications faites sur la documentation officielle (2026-10-24)
 

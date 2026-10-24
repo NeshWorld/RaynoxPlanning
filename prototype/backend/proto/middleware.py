@@ -37,7 +37,8 @@ MIN_SECRET_LENGTH = 32
 def forbidden_response() -> JsonResponse:
     """Corps unique pour tous les refus de signature (SG-12 : aucun indice sur la cause)."""
     return JsonResponse(
-        {"error": {"code": "FORBIDDEN", "message": "Accès refusé.", "details": {}}},
+        # Un seul code, quel que soit le motif (absente, expirée, mauvais émetteur...).
+        {"error": {"code": "SIGNATURE_INVALID", "message": "Accès refusé.", "details": {}}},
         status=403,
     )
 

@@ -45,7 +45,10 @@ class SignatureTests(SimpleTestCase):
         return self.client.get(path, **headers)
 
     def test_sg01_absent(self):
-        self.assertEqual(self.get("/api/proto/health").status_code, 403)
+        response = self.get("/api/proto/health")
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()["error"]["code"], "SIGNATURE_INVALID")
+        self.assertEqual(response["Cache-Control"], "private, no-store")
 
     def test_sg02_valid(self):
         response = self.get("/api/proto/health", make_token())
@@ -121,3 +124,13 @@ class CsrfTests(SimpleTestCase):
         client = Client(enforce_csrf_checks=True)
         response = client.post("/api/proto/write", HTTP_X_NF_SIGN=make_token())
         self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()["error"]["code"], "CSRF_FAILED")
+        self.assertEqual(response["Cache-Control"], "private, no-store")
+
+    def test_logout_invalidates_session(self):
+        client = Client()  # sans contrôle CSRF : on teste ici seulement la session
+        sign = {"HTTP_X_NF_SIGN": make_token()}
+        client.post("/api/proto/login", **sign)
+        self.assertTrue(client.get("/api/proto/me", **sign).json()["sessionValid"])
+        client.post("/api/proto/logout", **sign)
+        self.assertFalse(client.get("/api/proto/me", **sign).json()["sessionValid"])

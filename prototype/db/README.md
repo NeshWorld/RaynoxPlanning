@@ -72,14 +72,18 @@ Recopie ce tableau dans ton carnet, ou dans `docs/conception/rapports/` si l'orc
 | 02 : `CREATE EXTENSION btree_gist` par `raynox_owner` | oui | | |
 | 02 : tables et vue créées | oui | | |
 | V-01 : rôle du SQL Editor | nom noté, membre `neon_superuser` | | |
-| V-02 : droits exacts (2 lignes) | oui | | |
+| V-02 : droits exacts (2 lignes, après `SET ROLE raynox_app`) | oui | | |
+| V-02 bis : grille `has_table_privilege` conforme | oui | | |
+| V-04 : création dans `public` refusée | oui | | si acceptée : noter (QA PQ-17), non bloquant |
 | V-03 / V-04 / V-05 : trois refus | oui | | |
 | V-06 : `INSERT` accepté, `UPDATE` et `DELETE` refusés | oui | | |
 | V-07 a à e : exclusion | comme indiqué | | |
 | V-08 : `rolconfig` | oui | | |
 | V-09 : limites 10 / 2 / 3 / 3 | oui | | |
 | V-10 / V-11 : lecture seule et sauvegarde | oui | | |
-| V-12 : transaction respectée (0 et 0) | oui | | |
+| V-12 étape 1 : « INSERT 0 1 », puis comptage 1 dans la transaction | oui | | sinon : **non concluant** |
+| V-12 étape 2 : comptage 0 par `raynox_backup` | oui | | 1 = transaction non respectée |
+| V-12 étape 3 : « INSERT 0 1 » visible, puis comptage 0 | oui | | sinon : non concluant, ou « tout ou rien » non respecté |
 | Partie B (facultative) : **Reset password** disponible pour un rôle SQL | ? | | |
 | 04 : contrôle final 0 et 0 | oui | | |
 

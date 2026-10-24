@@ -4,6 +4,7 @@ Auteur : Agent 6 (QA / Tests). Date : 2026-10-24.
 
 Fichiers relus : `prototype/frontend/` (`netlify.toml`, `build.sh`, `public/index.html`, `public/app.js`, README), `prototype/backend/` (`proto/views.py`, `proto/middleware.py`, `proto/tests.py`, `proto_project/settings.py`, `proto_project/urls.py`, `render.yaml`, `requirements.txt`, `.env.example`, README), `prototype/db/` (scripts 01 à 04, README).
 Références : L07 v1.1 (phase 0), L09 v1.1 §5.3 et §5.4, L05 RB-17.
+Mise à jour : la grille du §4 suit l'ordre des étapes de `prototype/GUIDE-PHASE0.md` (lu le 2026-10-24), qui y renverra.
 
 > Rien n'a été exécuté par QA : ni la page, ni Django, ni les scripts SQL. Cette revue lit le code et vérifie sa logique. Les résultats réels viendront de la **grille du §4**, que tu remplis et renvoies à l'orchestrateur, **sans aucun secret**.
 
@@ -43,12 +44,12 @@ Gravité : **Majeur** (le test peut donner une conclusion fausse, ou un critère
 |---|---|---|---|---|
 | PQ-04 | `public/app.js`, `index.html` §4 | **P-01d (déconnexion) n'est pas testable** : la page n'appelle pas `POST /api/proto/logout`, et le faire à la main exige d'envoyer le jeton CSRF (console du navigateur), ce qu'on ne demande pas à un débutant. | Ajouter un test 10 « Déconnexion » : `POST /logout` avec `X-CSRFToken`, puis `GET /me` → `sessionCookieReceived: false` et `sessionValid: false`. | Architecte |
 | PQ-05 | `README` backend, étape 5 ; `app.js` (`sanitizeValue`) | Le README demande de « noter le nom de l'en-tête qui porte l'IP réelle » (P-08), mais la page **masque toutes les adresses IP** (à juste titre). On ne peut donc pas savoir lequel de `x-nf-client-connection-ip`, `x-forwarded-for` ou `REMOTE_ADDR` porte l'adresse du navigateur. | Le Backend renvoie des **booléens de comparaison** au lieu de valeurs : « `x-nf-client-connection-ip` présent », « égal à la première valeur de `x-forwarded-for` », « égal à `REMOTE_ADDR` », « tous les appels de la session donnent la même valeur ». Aucune adresse ne quitte le serveur. | Backend |
-| PQ-06 | Test 8 (`/db-check`) vs `db/README` partie B | Le test 8 exige un `DATABASE_URL` du rôle `raynox_app`, donc un **mot de passe**, alors que les scripts créent les rôles **sans mot de passe** et que la partie B est « facultative ». Sans elle, le test 8 affichera « ? À vérifier » (`DATABASE_URL_NOT_SET` ou `CONNECTION_FAILED`). Le script 04 supprime ensuite le rôle, ce qui casse le `DATABASE_URL` de Render. | Écrire noir sur blanc : le critère « DDL refusé » est prouvé par **V-03 à V-05** ; le test 8 est un **bonus** (il prouve que `search_path` et `statement_timeout` s'appliquent à une vraie connexion). S'il est fait : retirer `DATABASE_URL` de Render au nettoyage. | Backend, BDD |
-| PQ-07 | `app.js`, `testWriteWithoutCsrf` | Le test 6 accepte **n'importe quel** 403. Un 403 de la signature (corps JSON `FORBIDDEN`) serait compté comme une réussite du CSRF. Peu probable après le test 1, mais la preuve doit être sans ambiguïté. | Exiger que le 403 **ne soit pas** le JSON de signature (la page de refus CSRF de Django est en HTML). En attendant : contrôle manuel de la grille (C-07). | Architecte |
-| PQ-08 | `settings.py` (`EXPECTED_SITE_URL` facultatif) | Si la variable est vide, le contrôle de `site_url` (SG-08) est **désactivé** sans que personne le voie. | En mode `prototype`, refuser de démarrer si `EXPECTED_SITE_URL` est vide (comme pour le secret). En attendant : ligne A-06 de la grille. | Backend |
+| PQ-06 | Test 8 (`/db-check`) vs `db/README` partie B | Le test 8 exige un `DATABASE_URL` du rôle `raynox_app`, donc un **mot de passe**, alors que les scripts créent les rôles **sans mot de passe** et que la partie B est « facultative ». Sans elle, le test 8 affichera « ? À vérifier » (`DATABASE_URL_NOT_SET` ou `CONNECTION_FAILED`). Le script 04 supprime ensuite le rôle, ce qui casse le `DATABASE_URL` de Render. | Écrire noir sur blanc : le critère « DDL refusé » est prouvé par **V-03 à V-05** ; le test 8 est un **bonus** (il prouve que `search_path` et `statement_timeout` s'appliquent à une vraie connexion). S'il est fait : retirer `DATABASE_URL` de Render au nettoyage. **Le guide (étape 3, point 7) va déjà dans ce sens** : test 8 facultatif. | Backend, BDD |
+| PQ-07 | `app.js`, `testWriteWithoutCsrf` | Le test 6 accepte **n'importe quel** 403. Un 403 de la signature (corps JSON `FORBIDDEN`) serait compté comme une réussite du CSRF. Peu probable après le test 1, mais la preuve doit être sans ambiguïté. | Exiger que le 403 **ne soit pas** le JSON de signature (la page de refus CSRF de Django est en HTML). En attendant : contrôle manuel de la grille (6-14). | Architecte |
+| PQ-08 | `settings.py` (`EXPECTED_SITE_URL` facultatif) | Si la variable est vide, le contrôle de `site_url` (SG-08) est **désactivé** sans que personne le voie. | En mode `prototype`, refuser de démarrer si `EXPECTED_SITE_URL` est vide (comme pour le secret). En attendant : ligne 5-03 de la grille. | Backend |
 | PQ-09 | Interprétation du test 3 | Si `CSRF_TRUSTED_ORIGINS` ne contient pas **exactement** l'origine du site, la connexion factice échoue en 403 (« Origin checking failed ») : la page affichera un échec au test 3, et on risque de conclure à tort que **RB-17 a échoué**, alors que c'est un réglage. | Règle de lecture (§3) : un 403 au test 3 avec une réponse **HTML** = problème de configuration CSRF, à corriger puis relancer ; ce n'est **pas** un échec de RB-17. Seuls un cookie absent (test 2), un cookie de session lisible (test 3) ou `sessionValid: false` (test 4) sont des échecs de RB-17. | Propriétaire, Backend |
-| PQ-10 | `proto/tests.py` | Les tests de signature **n'ont jamais été exécutés** (Python absent du poste). SG-11 (`X-Forwarded-*` jamais lu avant la signature), SG-13 (refus de `DEBUG` hors local) et SG-17 (liste blanche d'une seule entrée) n'ont pas de test. Le seul contrôle réel de la signature sera P-02 et P-03 bis. | Ajouter SG-11, SG-13, SG-17 ; exécuter la suite **une fois** (installation locale, ou une seule exécution GitHub Actions d'environ 2 min) et noter le résultat dans la grille (ligne B-11). | Backend |
-| PQ-11 | `middleware.py` (`/healthz` en `GET` seulement) | Si les sondes de Render utilisent `HEAD` [Hypothèse : non vérifié], elles recevraient 403 et le déploiement échouerait. | Le résultat réel (déploiement Render « Live » avec la sonde `/healthz`) tranche : ligne A-04. Si échec, autoriser aussi `HEAD` pour ce seul chemin. | Backend |
+| PQ-10 | `proto/tests.py` | Les tests de signature **n'ont jamais été exécutés** (Python absent du poste). SG-11 (`X-Forwarded-*` jamais lu avant la signature), SG-13 (refus de `DEBUG` hors local) et SG-17 (liste blanche d'une seule entrée) n'ont pas de test. Le seul contrôle réel de la signature sera P-02 et P-03 bis. | Ajouter SG-11, SG-13, SG-17 ; exécuter la suite **une fois** (installation locale, ou une seule exécution GitHub Actions d'environ 2 min) et noter le résultat dans la grille (ligne 6-24). | Backend |
+| PQ-11 | `middleware.py` (`/healthz` en `GET` seulement) | Si les sondes de Render utilisent `HEAD` [Hypothèse : non vérifié], elles recevraient 403 et le déploiement échouerait. | Le résultat réel (déploiement Render « Live » avec la sonde `/healthz`) tranche : ligne 4-02. Si échec, autoriser aussi `HEAD` pour ce seul chemin. | Backend |
 
 ### 2.3 Mineurs
 
@@ -85,11 +86,11 @@ RB-17 est **levé** si et seulement si **toutes** les conditions suivantes sont 
 
 1. Tests 2, 3, 4, 5, 6 et 9 de la page « ✔ Réussi » sur **un navigateur d'ordinateur** (Chrome ou Edge) **et** sur **un téléphone** (Safari sur iPhone **ou**, à défaut, Chrome sur Android ; idéalement les deux).
 2. `/me` indique `sessionCookieReceived = true`, `sessionValid = true` et `requestSecure = true` (visible dans le détail du test 4).
-3. Contrôles manuels C-01 à C-05 : **deux** `Set-Cookie` sur la réponse de `login` ; attributs du cookie de session (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`, aucun `Domain`) ; attributs du cookie CSRF (`Secure`, `SameSite=Strict`, non `HttpOnly`) ; noms `__Host-…` intacts.
-4. Déconnexion (C-06) : après `logout`, le cookie de session a disparu et `/me` dit `sessionValid = false` (dès que PQ-04 est corrigé).
-5. Le 403 du test 6 est une réponse **HTML** de Django, pas le JSON de signature (C-07).
-6. Cache : test à deux navigateurs réussi (C-09).
-7. SameSite=Strict (C-08) : un lien depuis un autre site vers `/api/proto/me` donne `sessionCookieReceived = false`, et l'adresse tapée directement donne `true`.
+3. Contrôles manuels 6-11 à 6-13 : **deux** `Set-Cookie` sur la réponse de `login` ; attributs du cookie de session (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`, `Domain` = l'adresse exacte du site, sans point devant) ; attributs du cookie CSRF (`Secure`, `SameSite=Strict`, non `HttpOnly`) ; noms `__Host-…` intacts.
+4. Déconnexion (6-18) : après `logout`, le cookie de session a disparu et `/me` dit `sessionValid = false` (dès que PQ-04 est corrigé).
+5. Le 403 du test 6 est une réponse **HTML** de Django, pas le JSON de signature (6-14).
+6. Cache : test à deux navigateurs réussi (6-17).
+7. SameSite=Strict (6-16) : un lien depuis un autre site vers `/api/proto/me` donne `sessionCookieReceived = false`, et l'adresse tapée directement donne `true`.
 
 **Échec de RB-17** (arrêt et retour vers toi, L07) : cookie CSRF absent au test 2, cookie de session **lisible** au test 3, `sessionValid = false` au test 4, un attribut perdu ou modifié, un seul `Set-Cookie` sur la connexion, ou le test 6 qui **accepte** l'écriture sans jeton.
 **Non concluant** (on corrige un réglage et on relance, ce n'est pas un échec) : 403 HTML au test 3 (`CSRF_TRUSTED_ORIGINS`, PQ-09), 403 JSON au test 1 (secret ou contexte), 404 au test 1 (`API_ORIGIN`), session expirée (PQ-15).
@@ -98,65 +99,38 @@ RB-17 est **levé** si et seulement si **toutes** les conditions suivantes sont 
 
 ## 4. Grille de résultats à remplir par le propriétaire
 
-**Règles** : réponds par **oui / non / ?** ; dans « Remarque », seulement un code (`403`, `504`…), une durée, un nom de cookie ou d'en-tête, ou la ligne `ERROR: …` d'un message SQL. **Jamais** : une valeur de cookie, un jeton, un mot de passe, une chaîne de connexion, une adresse IP, l'adresse complète du point d'accès Neon. Tu peux donner les adresses `…netlify.app` et `…onrender.com` du prototype : elles ne sont pas secrètes, mais rien ne t'y oblige.
+Elle suit **l'ordre des étapes de `prototype/GUIDE-PHASE0.md`** : chaque section porte le numéro de l'étape du guide. Remplis-la au fur et à mesure, puis envoie-la à l'orchestrateur avec le rapport copié de la page (étape 6, point E).
+
+**Règles** : réponds par **oui / non / ?** ; dans « Remarque », seulement un code (`403`, `504`…), une durée, un nom de cookie ou d'en-tête, ou la ligne `ERROR: …` d'un message SQL. **Jamais** : une valeur de cookie, un jeton, un mot de passe, une chaîne de connexion, une adresse IP, l'hôte Neon (`….neon.tech`). Les adresses `…netlify.app` et `…onrender.com` du prototype ne sont pas secrètes, mais rien ne t'oblige à les écrire.
 
 Date des tests : ………… Navigateur d'ordinateur (nom et version) : ………… Téléphone(s) : …………
 
-### A. Mise en place
+### Étape 1 du guide — Comptes
 
 | # | Vérification | Attendu | Obtenu | Remarque |
 |---|---|---|---|---|
-| A-01 | MFA activé sur Netlify, Render, Neon, GitHub ; aucune carte bancaire nulle part | oui | | |
-| A-02 | Service Render créé en offre **Free**, région **Frankfurt** | oui | | |
-| A-03 | Journal de build Netlify : ligne « Prototype : proxy /api/proto/* -> … (contexte : production) » | oui | | |
-| A-04 | Déploiement Render « Live » avec la sonde `/healthz` | oui | | |
-| A-05 | `API_PROXY_SIGNING_SECRET` défini avec **deux valeurs différentes** (Production, Deploy Previews), cases « secret » cochées | oui | | (ne jamais écrire les valeurs) |
-| A-06 | Sur Render : `EXPECTED_SITE_URL` et `CSRF_TRUSTED_ORIGINS` = l'origine exacte du site ; `DJANGO_DEBUG` **absent** | oui | | |
+| 1-01 | Comptes GitHub, Neon, Render, Netlify créés, offre gratuite | oui | | |
+| 1-02 | MFA activé sur les quatre (le second facteur est demandé à la reconnexion) et sur la messagerie de récupération | oui | | |
+| 1-03 | Aucune carte bancaire saisie nulle part | oui | | |
 
-### B. Page de tests (bouton « Lancer tous les tests » ; joindre le rapport copié)
-
-| # | Test | Attendu | Ordinateur | Téléphone | Remarque |
-|---|---|---|---|---|---|
-| B-01 | 1. Réveil (après **20 min** sans visite) | ✔ ; durée et codes intermédiaires notés | | — | durée : … s ; codes : … ; `coldStartLikely` : … |
-| B-02 | 2. Cookie CSRF | ✔ | | | |
-| B-03 | 3. Connexion factice | ✔ | | | |
-| B-04 | 4. Session renvoyée | ✔ ; `sessionCookieReceived`, `sessionValid`, `requestSecure` = true | | | |
-| B-05 | 5. Écriture avec jeton | ✔ | | | |
-| B-06 | 6. Écriture sans jeton | ✔ (403) | | | |
-| B-07 | 7. En-têtes vus par Django | ✔ (`xNfSignValid` = true) | | — | noms d'en-têtes surprenants : … |
-| B-08 | 8. Droits de la base | ✔ **ou** « ? » si la partie B n'est pas faite (PQ-06) | | — | |
-| B-09 | 9. Pas de cache | ✔ | | | |
-| B-10 | Bilan affiché par la page | 0 échec | | | |
-| B-11 | Tests automatiques `tests.py` exécutés une fois (PQ-10) | tous verts | | — | où et quand : … |
-
-### C. Contrôles manuels (relancer les tests juste avant, PQ-15)
+### Étape 2 du guide — Code sur GitHub
 
 | # | Vérification | Attendu | Obtenu | Remarque |
 |---|---|---|---|---|
-| C-01 | Onglet Réseau, requête `login`, en-têtes de réponse : nombre de lignes `set-cookie` | **2** | | |
-| C-02 | Cookie `__Host-sessionid` : HttpOnly / Secure / SameSite / Path / Domain | coché / coché / `Strict` / `/` / vide | | |
-| C-03 | Cookie `__Host-csrftoken` : Secure / SameSite / HttpOnly | coché / `Strict` / **non** coché | | |
-| C-04 | Les deux noms commencent bien par `__Host-` | oui | | |
-| C-05 | Aucune autre valeur de cookie inattendue (noms seulement) | oui | | noms vus : … |
-| C-06 | Déconnexion (quand le test 10 existera, PQ-04) : cookie de session supprimé, `sessionValid` = false | oui | | |
-| C-07 | Onglet Réseau, requête `write` refusée (test 6) : type de contenu de la réponse | `text/html` (page CSRF de Django), **pas** `application/json` | | |
-| C-08 | Depuis un **autre site** (par exemple un e-mail envoyé à toi-même), cliquer un lien vers `https://<site>/api/proto/me` ; puis taper la même adresse dans la barre d'adresse | 1er : `sessionCookieReceived` false ; 2e : true | | |
-| C-09 | Deux navigateurs : A après « Lancer tous les tests », B jamais connecté (fenêtre privée) ; ouvrir `https://<site>/api/proto/me` dans A puis B, à moins de 10 s d'intervalle | A : `sessionValid` true ; B : false | | |
-| C-10 | Accès **direct** à `https://<service>.onrender.com/api/proto/health` | **403** | | |
-| C-11 | Accès direct à `https://<service>.onrender.com/healthz` | `ok`, rien d'autre | | |
-| C-12 | Accès direct à `…/healthz/` (barre finale) et à `…/api/proto/me` | **403** et **403** | | |
-| C-13 | P-03 bis : preview volontairement dirigée vers l'API de production (README frontend §5), test 1 | **403** | | Si 200 : le signaler, RB-08 est touché |
+| 2-01 | Dépôt `RaynoxPlanning` **privé** | oui | | |
+| 2-02 | Aucun fichier `.env` ni secret poussé | oui | | |
 
-### D. Scripts SQL (projet Neon jetable ; un bloc à la fois)
+### Étape 3 du guide — Neon (scripts 01 à 03 ; un bloc V-xx à la fois)
 
 | # | Vérification | Attendu (avec les corrections PQ-01, PQ-02) | Obtenu | Remarque (`ERROR: …` seulement) |
 |---|---|---|---|---|
-| D-00 | 01 bloc 0 : version | `version_num` ≥ 160000 | | |
-| D-01 | 01 blocs 1 à 5 | 4 rôles ; tous `false` sauf `peut_se_connecter` ; limites 3, 10, 3, 2 | | si `PASSWORD NULL` refusé : message |
-| D-02 | 01 bloc 3 `GRANT … WITH INHERIT FALSE, SET TRUE` | accepté | | |
-| D-03 | 02 en entier (`btree_gist` par `raynox_owner`, tables, vue) | aucune erreur | | rôle qui a installé `btree_gist` : … |
+| 3-01 | Projet `raynox-proto` en région **Frankfurt** | oui | | |
+| 3-02 | 01 bloc 0 : version | `version_num` ≥ 160000 | | |
+| 3-03 | 01 blocs 1 à 5 | 4 rôles ; tous `false` sauf `peut_se_connecter` ; limites 3, 10, 3, 2 | | si `PASSWORD NULL` refusé : message |
+| 3-04 | 01 bloc 3 `GRANT … WITH INHERIT FALSE, SET TRUE` | accepté | | |
+| 3-05 | 02 en entier (`btree_gist` par `raynox_owner`, tables, vue) | aucune erreur | | rôle qui a installé `btree_gist` : … |
 | V-01 | Rôle du SQL Editor | nom noté ; `membre_neon_superuser` = true ; `vrai_superutilisateur` = false | | nom : … |
-| V-02 | Droits de `raynox_app` (**après** `SET ROLE raynox_app;`) | exactement 2 lignes : `proto_audit` INSERT, SELECT ; `proto_shift` DELETE, INSERT, SELECT, UPDATE | | Sans `SET ROLE` : 0 ligne probable, ce n'est **pas** un échec (PQ-01) |
+| V-02 | Droits de `raynox_app` : ajouter `SET ROLE raynox_app;` **avant** la requête, `RESET ROLE;` après | exactement 2 lignes : `proto_audit` INSERT, SELECT ; `proto_shift` DELETE, INSERT, SELECT, UPDATE | | Sans `SET ROLE` : 0 ligne probable, ce n'est **pas** un échec (PQ-01) |
 | V-03 | `CREATE TABLE raynox_proto.interdit` par `raynox_app` | `ERROR: permission denied for schema raynox_proto` | | |
 | V-04 | `CREATE TABLE public.interdit` par `raynox_app` | `ERROR: permission denied for schema public` | | si accepté : noter (PQ-17) |
 | V-05 | `CREATE SCHEMA interdit` par `raynox_app` | `ERROR: permission denied for database …` | | |
@@ -166,25 +140,102 @@ Date des tests : ………… Navigateur d'ordinateur (nom et version) : ……�
 | V-09 | `rolconnlimit` | app 10 ; backup 2 ; owner 3 ; readonly 3 | | |
 | V-10 | `raynox_readonly` : vue lisible ; table refusée | oui / `ERROR: permission denied for table proto_shift` | | |
 | V-11 | `raynox_backup` : lecture acceptée ; `INSERT` refusé | oui / `ERROR: permission denied for table proto_audit` | | |
-| V-12 | Transaction du SQL Editor : étape 1, comptage **dans** la transaction ; étape 2 (en `raynox_backup`) ; étape 3 | 1 ; puis 0 ; puis 0 avec « INSERT 0 1 » visible sur le premier `INSERT` | | sinon : « non concluant » (PQ-02) |
-| D-04 | Partie B facultative : **Reset password** proposé pour un rôle créé en SQL ; `SHOW search_path` ; `SHOW statement_timeout` ; `CREATE TABLE` | ? ; `raynox_proto` ; `10s` ; refus | | |
+| V-12 | Transaction du SQL Editor. Étape 1 : ajouter un comptage des lignes `PROTO.ROLLBACK_TEST` **avant** `ROLLBACK`. Étape 2 : faire le comptage après `SET ROLE raynox_backup;`. Étape 3 : regarder l'onglet du premier `INSERT` | 1 ; puis 0 ; puis 0 avec « INSERT 0 1 » visible | | sinon : « non concluant » (PQ-02) |
+| 3-06 | Point 7 du guide (facultatif) : **Reset password** proposé pour `raynox_app` | ? | | si non : test n° 8 sauté, ou solution `psql` |
 
-### E. Clôture du prototype
+### Étape 4 du guide — Render
+
+| # | Vérification | Attendu | Obtenu | Remarque |
+|---|---|---|---|---|
+| 4-01 | Service créé en offre **Free**, région **Frankfurt** | oui | | |
+| 4-02 | Déploiement « Live » avec la sonde `/healthz` (PQ-11) | oui | | si échec : premières lignes d'erreur des Logs, sans secret |
+| 4-03 | Point 7 : `https://<service>.onrender.com/healthz` | `ok`, rien d'autre | | |
+| 4-04 | Point 7 : `https://<service>.onrender.com/api/proto/health` (P-02) | **403** | | |
+| 4-05 | `…/healthz/` (barre finale) et `…/api/proto/me`, en direct | **403** et **403** | | |
+| 4-06 | `DJANGO_DEBUG` **absent** des variables | oui | | |
+
+### Étape 5 du guide — Netlify
+
+| # | Vérification | Attendu | Obtenu | Remarque |
+|---|---|---|---|---|
+| 5-01 | Point 4 : ligne « Prototype : proxy /api/proto/* -> … (contexte : production) » dans le journal de build | oui | | |
+| 5-02 | `API_PROXY_SIGNING_SECRET` (Production) avec « Contains secret values » coché | oui | | ne jamais écrire la valeur |
+| 5-03 | Point 7 : sur Render, `CSRF_TRUSTED_ORIGINS` et `EXPECTED_SITE_URL` = l'adresse **exacte** du site, puis redéploiement (PQ-08, PQ-09) | oui | | |
+
+### Étape 6 du guide — Tests
+
+**6.A — Page de tests** (sur l'ordinateur, puis sur le téléphone pour les tests 2 à 6 et 9)
+
+| # | Test | Attendu | Ordinateur | Téléphone | Remarque |
+|---|---|---|---|---|---|
+| 6-01 | 1. Réveil | ✔ | | — | voir aussi 6-20 |
+| 6-02 | 2. Cookie CSRF | ✔ | | | |
+| 6-03 | 3. Connexion factice | ✔ | | | si 403 : voir PQ-09, pas forcément un échec de RB-17 |
+| 6-04 | 4. Session renvoyée | ✔ ; dans le détail : `sessionCookieReceived`, `sessionValid`, `requestSecure` = true | | | |
+| 6-05 | 5. Écriture avec jeton | ✔ | | | |
+| 6-06 | 6. Écriture sans jeton | ✔ (403) | | | |
+| 6-07 | 7. En-têtes vus par Django | ✔ (`xNfSignValid` = true) | | — | noms d'en-têtes surprenants : … |
+| 6-08 | 8. Droits de la base | ✔, **ou** « ? » si le point 7 de l'étape 3 a été sauté (PQ-06) | | — | |
+| 6-09 | 9. Pas de cache | ✔ | | | |
+| 6-10 | Bilan affiché par la page | 0 échec | | | |
+
+**6.B — Cookies dans le navigateur** (relancer les tests juste avant : la session dure 30 min, PQ-15)
+
+| # | Vérification | Attendu | Obtenu | Remarque |
+|---|---|---|---|---|
+| 6-11 | Point 5 : `__Host-sessionid` : HttpOnly / Secure / SameSite / Path / Domain | ✓ / ✓ / `Strict` / `/` / l'adresse du site **sans point devant** | | |
+| 6-12 | Point 5 : `__Host-csrftoken` : HttpOnly / Secure / SameSite / Path | **vide** / ✓ / `Strict` / `/` | | |
+| 6-13 | Point 6 : nombre de lignes `set-cookie` sur la réponse de `login` | **2** | | |
+| 6-14 | Onglet Network, requête `write` refusée (test 6) → Response Headers → `content-type` (PQ-07) | `text/html…` (page CSRF de Django), **pas** `application/json` | | |
+| 6-15 | Point 7 : appel direct à Render | **403** (déjà vu en 4-04) | | |
+
+**Contrôles ajoutés par QA** (non décrits dans le guide ; environ 5 minutes)
+
+| # | Vérification | Attendu | Obtenu | Remarque |
+|---|---|---|---|---|
+| 6-16 | **SameSite=Strict (P-01e)** : envoie-toi un e-mail contenant le lien `https://<site>/api/proto/me`, clique dessus depuis ta messagerie (dans le **même** navigateur, juste après les tests) ; puis tape la même adresse dans la barre d'adresse | 1er : `sessionCookieReceived` false ; 2e : true | | |
+| 6-17 | **Cache entre deux personnes (P-06)** : navigateur A juste après « Lancer tous les tests », navigateur B en fenêtre privée jamais connecté ; ouvre `https://<site>/api/proto/me` dans A puis dans B, à moins de 10 s d'intervalle | A : `sessionValid` true ; B : false | | |
+| 6-18 | **Déconnexion (P-01d)**, quand la page aura un test 10 (PQ-04) | cookie de session supprimé ; `sessionValid` false | | |
+| 6-19 | **Téléphone (P-01f)** : colonne « Téléphone » de 6.A remplie | tests 2 à 6 et 9 ✔ | | Safari iPhone, Chrome Android, ou les deux : … |
+
+**6.C — Réveil (P-04)**
+
+| # | Vérification | Attendu | Obtenu | Remarque |
+|---|---|---|---|---|
+| 6-20 | Après **20 min** sans visite : durée du test 1, codes intermédiaires, `coldStartLikely` | test ✔ ; durée et codes notés | | durée : … s ; codes : … ; `coldStartLikely` : … |
+
+**6.D — P-03 bis** (facultatif selon le guide ; **recommandé** par QA, car il prouve qu'une preview ne joint pas la production, RB-08)
+
+| # | Vérification | Attendu | Obtenu | Remarque |
+|---|---|---|---|---|
+| 6-21 | Secret de signature **différent** pour Deploy Previews | oui | | |
+| 6-22 | Preview dirigée vers l'API de production : test 1 | **403** | | si 200 : le signaler (RB-08 touché) |
+
+**6.E — Rapport**
 
 | # | Vérification | Attendu | Obtenu |
 |---|---|---|---|
-| E-01 | `04-nettoyage.sql` : contrôle final | 0 et 0 | |
-| E-02 | Site Netlify du prototype supprimé | oui | |
-| E-03 | Service Render du prototype supprimé (ou `DATABASE_URL` et secret de signature supprimés) | oui | |
-| E-04 | Secrets de signature (deux contextes) et éventuel mot de passe de la partie B supprimés du gestionnaire et des hébergeurs ; **nouveaux** secrets pour la phase 1 | oui | |
-| E-05 | Le rapport et cette grille, relus : **aucun** secret ni adresse IP | oui | |
+| 6-23 | Rapport relu ligne par ligne : aucun cookie, jeton, IP, `postgresql://`, hôte Neon | oui | |
+| 6-24 | Tests automatiques `proto/tests.py` exécutés une fois (PQ-10) | tous verts, ou « non fait » | |
+
+### Étape 8 du guide — Tout jeter
+
+| # | Vérification | Attendu | Obtenu |
+|---|---|---|---|
+| 8-01 | Point 1 : `04-nettoyage.sql`, contrôle final, puis projet Neon supprimé | 0 et 0 ; supprimé | |
+| 8-02 | Point 2 : service Render supprimé | oui | |
+| 8-03 | Point 3 : site Netlify supprimé ; aucune variable du prototype au niveau de l'équipe | oui | |
+| 8-04 | Point 4 : entrées du gestionnaire supprimées (secrets de signature, mot de passe de `raynox_app`, secret de preview) | oui | |
+| 8-05 | Point 5 : accès de Netlify et Render à GitHub revus (révoqués si la phase 1 ne commence pas tout de suite) | oui | |
+| 8-06 | Fait dans la journée qui suit les tests | oui | |
 
 ---
 
 ## 5. Questions pour l'orchestrateur
 
 1. PQ-01, PQ-02 : corrections des scripts SQL par la BDD **avant** l'exécution par le propriétaire (sinon V-02 et V-12 risquent de mal conclure).
-2. PQ-04, PQ-07 : ajout du test de déconnexion et vérification du type de 403 par l'Architecte avant l'exécution (sinon C-06 reste vide et RB-17 ne peut pas être déclaré levé selon le §3, point 4).
+2. PQ-04, PQ-07 : ajout du test de déconnexion et vérification du type de 403 par l'Architecte avant l'exécution (sinon 6-18 reste vide et RB-17 ne peut pas être déclaré levé selon le §3, point 4).
 3. PQ-05 : comparaisons d'en-têtes d'IP côté Backend, ou report de P-08 en phase 1.
 4. L07 : écrire « fiche L09 §5.3, hors P-05 et P-09 », et adopter la règle de décision du §3.
-5. Le dossier `prototype/` reste-t-il dans le dépôt après la phase 0 (archivé, non utilisé) ou est-il supprimé ? « Jeté » (L07) ne le précise pas.
+5. `GUIDE-PHASE0.md` : à l'étape 6, renvoyer à la grille du §4 et ajouter les contrôles 6-14 et 6-16 à 6-19 (ou renvoyer à la grille pour ces cinq lignes) ; à l'étape 3, signaler les deux corrections de V-02 et V-12 tant que la BDD ne les a pas intégrées aux scripts.
+6. Le dossier `prototype/` reste-t-il dans le dépôt après la phase 0 (archivé, non utilisé) ou est-il supprimé ? « Jeté » (L07) ne le précise pas ; le guide (étape 8, point 6) propose une pull request de retrait.

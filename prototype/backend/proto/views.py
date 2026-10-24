@@ -53,6 +53,16 @@ def _session_valid(request: HttpRequest) -> bool:
     return request.session.get(PROTO_SESSION_KEY) == PROTO_FAKE_USER
 
 
+def csrf_failure(request: HttpRequest, reason: str = "") -> JsonResponse:
+    """Vue d'échec CSRF (réglage CSRF_FAILURE_VIEW) : 403 JSON, sans le motif détaillé
+    de Django ni aucune valeur de cookie ou de jeton. no-store est ajouté par NoStoreMiddleware."""
+    logger.info("Refus CSRF (%s %s).", request.method, request.path)
+    return JsonResponse(
+        {"error": {"code": "CSRF_FAILED", "message": "Vérification CSRF échouée.", "details": {}}},
+        status=403,
+    )
+
+
 @require_GET
 def healthz(request: HttpRequest) -> HttpResponse:
     """Sonde de Render, sans signature (seule exemption). Ne lit rien, ne renvoie que « ok »."""
@@ -102,7 +112,9 @@ def login(request: HttpRequest) -> JsonResponse:
 
 @require_POST
 def logout(request: HttpRequest) -> JsonResponse:
-    """Déconnexion (P-01d) : vide la session ; Django supprime le cookie de session."""
+    """Déconnexion (P-01d), CSRF exigé : vide la session ; Django supprime le cookie de session.
+    Un GET /me suivant renvoie sessionValid=false (et sessionCookieReceived=false si le
+    navigateur a bien appliqué la suppression du cookie)."""
     request.session.flush()
     return JsonResponse({"loggedIn": False})
 

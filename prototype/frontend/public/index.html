@@ -20,6 +20,7 @@
       <div class="actions">
         <button type="button" id="btn-run">Lancer tous les tests</button>
         <button type="button" id="btn-copy" disabled>Copier le rapport</button>
+        <button type="button" id="btn-login">Se reconnecter (pour 6-16 et 6-17)</button>
       </div>
       <p id="status" role="status" aria-live="polite">Aucun test lancé.</p>
     </section>
@@ -68,8 +69,17 @@
       <h3>3. Une preview ne peut pas joindre l'API de production (P-03 bis)</h3>
       <p>Suivez la procédure du README (section « Test P-03 bis »). Sur la preview configurée exprès vers l'API de production, le test n°1 doit échouer avec <strong>403</strong>.</p>
 
-      <h3>4. Ce que cette page ne teste pas</h3>
-      <p>La déconnexion (P-01d), l'arrivée depuis un lien externe (P-01e), le téléphone (P-01f : relancez simplement cette page sur votre téléphone), l'écriture au réveil (P-05) et le MFA (P-09) sont traités dans la fiche du plan de tests (L09 §5.3).</p>
+      <h3>4. Vérifications manuelles demandées par la QA (grille, lignes 6-16 à 6-19)</h3>
+      <ul>
+        <li><strong>6-16 — Lien externe et SameSite=Strict (P-01e)</strong> : cliquez d'abord sur « Se reconnecter (pour 6-16 et 6-17) ». Puis, dans le <strong>même</strong> navigateur, envoyez-vous un e-mail contenant le lien <code>https://ADRESSE-DU-SITE/api/proto/me</code> et cliquez dessus depuis votre messagerie. Attendu : <code>sessionCookieReceived</code> = <code>false</code>. Tapez ensuite la même adresse dans la barre d'adresse. Attendu : <code>true</code>.</li>
+        <li><strong>6-17 — Cache entre deux personnes (P-06)</strong> : navigateur A connecté, navigateur B en fenêtre privée jamais connecté. Ouvrez <code>https://ADRESSE-DU-SITE/api/proto/me</code> dans A puis dans B, à moins de 10 s d'intervalle. Attendu : A <code>sessionValid</code> = <code>true</code> ; B = <code>false</code>.</li>
+        <li><strong>6-18 — Déconnexion (P-01d)</strong> : vérifiée par le test n° 9 de cette page. Confirmez aussi dans les outils du navigateur que le cookie de session a disparu.</li>
+        <li><strong>6-19 — Téléphone (P-01f)</strong> : ouvrez cette page sur Safari (iPhone) et/ou Chrome (Android), lancez les tests et notez les résultats dans la colonne « Téléphone » de la grille.</li>
+      </ul>
+      <p class="note">Le test n° 9 vous déconnecte à la fin de la séquence. Pour 6-16 et 6-17, il faut une session active : cliquez d'abord sur « Se reconnecter (pour 6-16 et 6-17) ».</p>
+
+      <h3>5. Ce que cette page ne teste pas</h3>
+      <p>L'écriture au réveil (P-05) et le MFA (P-09) sont traités dans la fiche du plan de tests (L09 §5.3).</p>
     </section>
   </main>
 

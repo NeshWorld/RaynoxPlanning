@@ -112,6 +112,7 @@ SESSION_COOKIE_SAMESITE = "Strict"
 CSRF_COOKIE_SAMESITE = "Strict"
 CSRF_COOKIE_HTTPONLY = False  # le JavaScript doit lire le jeton (doc Django, AJAX)
 CSRF_HEADER_NAME = "HTTP_X_CSRFTOKEN"
+CSRF_FAILURE_VIEW = "proto.views.csrf_failure"  # 403 JSON {"error":{"code":"CSRF_FAILED"}}
 
 if IS_LOCAL:
     # En http://localhost, un cookie « Secure » et le préfixe __Host- ne sont pas

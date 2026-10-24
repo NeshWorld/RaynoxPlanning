@@ -281,15 +281,53 @@
     return is2xx(r);
   }
 
+  function errorCode(r) {
+    return r && r.json && r.json.error && typeof r.json.error.code === 'string' ? r.json.error.code : null;
+  }
+
   async function testWriteWithoutCsrf() {
     var name = 'Écriture SANS jeton CSRF (doit échouer)';
-    var proves = 'La protection CSRF fonctionne à travers le proxy : une écriture sans jeton est refusée (P-07, RB-17).';
+    var proves = 'La protection CSRF fonctionne à travers le proxy : une écriture sans jeton est refusée avec le code CSRF_FAILED (P-07, RB-17).';
     var r = await call('/write', { method: 'POST', body: { note: 'essai sans jeton' }, csrf: false });
-    if (r.status === 403) {
-      record(name, 'ok', describe(r) + ' : refus attendu.', proves);
+    var code = errorCode(r);
+    if (r.status === 403 && code === 'CSRF_FAILED') {
+      record(name, 'ok', describe(r) + ', code CSRF_FAILED : refus attendu.', proves);
       return true;
     }
-    record(name, 'ko', describe(r) + (is2xx(r) ? ' : écriture ACCEPTÉE sans jeton, la protection CSRF ne fonctionne pas.' : ' : code inattendu (403 attendu).'), proves);
+    if (code === 'SIGNATURE_INVALID') {
+      record(name, 'ko', describe(r) + ', code SIGNATURE_INVALID sur une requête passée par le proxy : le proxy ne signe pas (ou le secret diffère). Le refus ne prouve donc rien sur le CSRF.', proves);
+      return false;
+    }
+    if (is2xx(r)) {
+      record(name, 'ko', describe(r) + ' : écriture ACCEPTÉE sans jeton, la protection CSRF ne fonctionne pas.', proves);
+      return false;
+    }
+    if (r.status === 403) {
+      record(name, 'check', describe(r) + ', code ' + (code || 'absent') + ' : refus reçu, mais le code CSRF_FAILED attendu n’apparaît pas. Impossible de savoir si c’est le CSRF qui a refusé.', proves);
+      return false;
+    }
+    record(name, 'ko', describe(r) + ' : code inattendu (403 CSRF_FAILED attendu).', proves);
+    return false;
+  }
+
+  async function testLogout() {
+    var name = 'Déconnexion (POST /logout, puis /me)';
+    var proves = 'P-01d : la déconnexion à travers le proxy supprime la session ; /me ne la reconnaît plus.';
+    var r = await call('/logout', { method: 'POST', body: {}, csrf: true });
+    if (!is2xx(r)) {
+      var code = errorCode(r);
+      record(name, 'ko', 'Déconnexion : ' + describe(r) + (code ? ', code ' + code : '') + '.', proves);
+      return false;
+    }
+    var me = await call('/me');
+    var valid = pick(me.json, ['sessionValid', 'session_valid']);
+    var received = pick(me.json, ['sessionCookieReceived']);
+    var detail = 'Déconnexion : ' + describe(r) + ' ; puis /me : ' + describe(me) + ' ; ' + summarize(me.json);
+    if (is2xx(me) && valid === false) {
+      record(name, 'ok', detail + (received === true ? ' (un cookie de session est encore envoyé mais n’est plus valide : vérifier qu’il a disparu dans les outils du navigateur)' : ''), proves);
+      return true;
+    }
+    record(name, valid === true ? 'ko' : 'check', detail + (valid === true ? ' : la session est toujours valide après la déconnexion.' : ''), proves);
     return false;
   }
 
@@ -385,6 +423,7 @@
       await testWriteWithoutCsrf();
       await testRequestInfo();
       await testDbCheck();
+      await testLogout();
     } else {
       record('Tests suivants', 'ko', 'Non exécutés : le serveur n\'a pas répondu correctement au réveil.', '—');
     }
@@ -414,6 +453,20 @@
     }
   }
 
+  var btnLogin = document.getElementById('btn-login');
+
+  // Reconnexion seule, pour les vérifications manuelles 6-16 et 6-17
+  // (le test n° 9 a fermé la session). N'ajoute rien au rapport.
+  async function loginOnly() {
+    btnLogin.disabled = true;
+    setStatus('Reconnexion…');
+    var c = await call('/csrf');
+    var l = is2xx(c) ? await call('/login', { method: 'POST', body: { username: 'testeur-proto' }, csrf: true }) : c;
+    setStatus(is2xx(l) ? 'Reconnecté : vous pouvez faire les vérifications 6-16 et 6-17.' : 'Reconnexion impossible : ' + describe(l) + '. Lancez d’abord tous les tests (le serveur dort peut-être).');
+    btnLogin.disabled = false;
+  }
+
   btnRun.addEventListener('click', runAll);
+  btnLogin.addEventListener('click', loginOnly);
   btnCopy.addEventListener('click', copyReport);
 })();

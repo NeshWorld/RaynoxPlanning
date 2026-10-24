@@ -30,6 +30,11 @@ SELECT current_user                                        AS role_courant,
 
 
 -- ===== V-02 : droits réels de raynox_app (catalogue standard) ================
+-- Correction QA (PQ-01) : la vue information_schema.role_table_grants ne montre que les droits
+-- des rôles « actuellement activés ». Le rôle du SQL Editor a reçu nos rôles SANS héritage
+-- (script 01, bloc 3) : sans SET ROLE, la requête renverrait 0 ligne alors que tout va bien.
+-- On endosse donc raynox_app d'abord. V-02 bis ci-dessous donne la même preuve autrement.
+SET ROLE raynox_app;                                -- raynox_app devient le rôle courant (activé)
 SELECT table_name, string_agg(privilege_type, ', ' ORDER BY privilege_type) AS droits
 FROM information_schema.role_table_grants          -- liste officielle des droits sur les tables
 WHERE grantee = 'raynox_app'                        -- pour le rôle de l'API
@@ -41,6 +46,25 @@ ORDER BY table_name;
 --   proto_audit | INSERT, SELECT
 --   proto_shift | DELETE, INSERT, SELECT, UPDATE
 -- Un droit en trop ou en moins = test échoué (L09 DB-05).
+RESET ROLE;                                         -- retour au rôle du SQL Editor
+
+
+-- ===== V-02 bis : même contrôle, indépendant du rôle courant ===============
+-- has_table_privilege('rôle', 'table', 'droit') répond vrai ou faux pour le rôle NOMMÉ,
+-- quel que soit le rôle qui pose la question : pas besoin de SET ROLE.
+SELECT t.table_name,
+       has_table_privilege('raynox_app', 'raynox_proto.' || t.table_name, 'SELECT')   AS select_ok,
+       has_table_privilege('raynox_app', 'raynox_proto.' || t.table_name, 'INSERT')   AS insert_ok,
+       has_table_privilege('raynox_app', 'raynox_proto.' || t.table_name, 'UPDATE')   AS update_ok,
+       has_table_privilege('raynox_app', 'raynox_proto.' || t.table_name, 'DELETE')   AS delete_ok,
+       has_table_privilege('raynox_app', 'raynox_proto.' || t.table_name, 'TRUNCATE') AS truncate_ok
+FROM (VALUES ('proto_shift'), ('proto_audit'), ('v_proto_counts')) AS t(table_name);
+-- (VALUES …) AS t(table_name) : un petit tableau de trois noms, écrit dans la requête.
+-- Attendu :
+--   proto_shift    | true  | true  | true  | true  | false
+--   proto_audit    | true  | true  | false | false | false
+--   v_proto_counts | false | false | false | false | false
+-- Si V-02 et V-02 bis ne disent pas la même chose : note les deux résultats.
 
 
 -- ===== V-03 : CREATE TABLE refusé pour raynox_app (L09 DB-01) ================
@@ -55,6 +79,9 @@ SET ROLE raynox_app;
 CREATE TABLE public.interdit (i int);
 -- Attendu : ERREUR « permission denied for schema public ».
 -- Depuis PostgreSQL 15, plus personne n'a le droit de créer dans « public » par défaut.
+-- Si la création est ACCEPTÉE : note-le (Neon aurait changé ce réglage, QA PQ-17). Ce n'est pas
+-- bloquant pour le prototype ; la phase 1 devra faire « REVOKE CREATE ON SCHEMA public FROM PUBLIC ».
+-- Supprime alors la table, toujours en raynox_app (qui en est propriétaire) : DROP TABLE public.interdit;
 -- Ensuite :  RESET ROLE;
 
 
@@ -158,25 +185,52 @@ SELECT count(*) FROM raynox_proto.proto_shift;
 -- ===== V-12 : BEGIN / COMMIT dans le SQL Editor =============================
 -- Question : quand on envoie « BEGIN; … ROLLBACK; » en un seul « Run », l'éditeur
 -- respecte-t-il la transaction ? (La documentation Neon ne le dit pas, L10 §3.2.)
--- Étape 1 : exécute ces quatre lignes ENSEMBLE, en un seul « Run » :
-BEGIN;
-SET LOCAL ROLE raynox_app;                          -- « LOCAL » : seulement pour cette transaction
+--
+-- Correction QA (PQ-02) : le test doit pouvoir ÉCHOUER de façon visible. Un « 0 » à la fin
+-- ne prouve rien si l'insertion n'a jamais eu lieu (refusée, ou faite par un autre rôle).
+-- D'où trois garde-fous :
+--   - « SET ROLE » ordinaire AVANT « BEGIN » (et non « SET LOCAL ROLE » à l'intérieur) :
+--     l'insertion est faite par raynox_app, que la transaction soit respectée ou non ;
+--   - un comptage DANS la transaction, avant ROLLBACK, qui doit valoir 1 (preuve que
+--     l'insertion a bien eu lieu) ;
+--   - le comptage final fait par raynox_backup (qui a le droit de lire), pour qu'un refus de
+--     lecture ne soit pas pris pour un « 0 ».
+--
+-- Étape 1 : exécute ces lignes ENSEMBLE, en un seul « Run » :
+SET ROLE raynox_app;                                -- l'API fait l'insertion
+BEGIN;                                              -- début de la transaction
 INSERT INTO raynox_proto.proto_audit (event_type) VALUES ('PROTO.ROLLBACK_TEST');
+SELECT count(*) AS dans_la_transaction              -- attendu : 1 (l'insertion a bien eu lieu)
+FROM raynox_proto.proto_audit WHERE event_type = 'PROTO.ROLLBACK_TEST';
 ROLLBACK;                                           -- annule tout depuis BEGIN
+RESET ROLE;
+-- Regarde chaque onglet de résultat : l'INSERT doit afficher « INSERT 0 1 », le comptage 1.
+-- Si ROLLBACK affiche un avertissement « there is no transaction in progress », c'est le
+-- signe que l'éditeur n'a PAS gardé la transaction : note-le.
 
 -- Étape 2 : dans une NOUVELLE requête :
+--   SET ROLE raynox_backup;
 --   SELECT count(*) FROM raynox_proto.proto_audit WHERE event_type = 'PROTO.ROLLBACK_TEST';
---   → Attendu : 0. La transaction est respectée.
---   → Si le résultat est 1 : l'éditeur valide chaque instruction séparément.
---     Dans ce cas, NE JAMAIS compter sur BEGIN/ROLLBACK dans le SQL Editor ;
---     utiliser psql sur ton PC pour les scripts en plusieurs étapes (L10 C-01).
+--   RESET ROLE;
+--   → Attendu : 0, ET l'étape 1 a montré « INSERT 0 1 » puis 1 → la transaction est respectée.
+--   → Si le résultat est 1 : l'éditeur valide chaque instruction séparément. Dans ce cas,
+--     NE JAMAIS compter sur BEGIN/ROLLBACK dans le SQL Editor ; utiliser psql sur ton PC
+--     pour les scripts en plusieurs étapes (L10 C-01).
+--   → Si l'étape 1 n'a pas montré « INSERT 0 1 » et 1 : test NON CONCLUANT (ni réussi ni
+--     échoué). Note les messages affichés.
 
 -- Étape 3 (erreur au milieu) : en un seul « Run » :
+--   SET ROLE raynox_app;
 --   BEGIN;
---   SET LOCAL ROLE raynox_app;
---   INSERT INTO raynox_proto.proto_audit (event_type) VALUES ('PROTO.ATOMIC_TEST');
---   INSERT INTO raynox_proto.proto_audit (event_type) VALUES ('minuscules interdites');  -- viole le CHECK
+--   INSERT INTO raynox_proto.proto_audit (event_type) VALUES ('PROTO.ATOMIC_TEST');      -- doit afficher « INSERT 0 1 »
+--   INSERT INTO raynox_proto.proto_audit (event_type) VALUES ('minuscules interdites');  -- viole le CHECK : erreur
 --   COMMIT;
+--   RESET ROLE;
 -- puis, dans une NOUVELLE requête :
+--   SET ROLE raynox_backup;
 --   SELECT count(*) FROM raynox_proto.proto_audit WHERE event_type = 'PROTO.ATOMIC_TEST';
---   → Attendu : 0 (l'erreur a annulé toute la transaction : « tout ou rien »).
+--   RESET ROLE;
+--   → Attendu : 0, avec « INSERT 0 1 » visible à l'étape 3 pour la première insertion :
+--     l'erreur a annulé toute la transaction (« tout ou rien »).
+--   → Si la première insertion n'affiche pas « INSERT 0 1 » : NON CONCLUANT.
+--   → Si le comptage vaut 1 : l'éditeur n'applique pas le « tout ou rien ».
