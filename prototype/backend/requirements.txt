@@ -1,8 +1,0 @@
-# Prototype de la phase 0 — JETABLE. Ne sert pas de base au vrai code.
-# Versions exactes, vérifiées sur PyPI le 2026-10-24 (dates de publication entre parenthèses).
-# Aucune n'a été publiée dans les 7 derniers jours.
-Django==5.2.18          # LTS 5.2, correctif du 2026-10-06
-gunicorn==26.2.0        # 2026-08-24
-psycopg==3.3.6          # 2026-09-18 (pilote PostgreSQL, utilisé seulement par /api/proto/db-check)
-psycopg-binary==3.3.6   # 2026-09-18 (binaires précompilés, même version que psycopg)
-PyJWT==2.15.1           # 2026-09-28 (vérification de la signature x-nf-sign, HS256)
