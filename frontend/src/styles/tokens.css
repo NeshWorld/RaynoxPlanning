@@ -1,0 +1,50 @@
+/* Jetons de couleur repris de la maquette planning-semaine-v2.html (contrastes vérifiés, L08 §13).
+   Les rayons utilisent une PALETTE FERMÉE (L08 §7) : chaque identifiant a son filet, son fond
+   et son encre, en clair et en sombre. Ambre/orange et rouge sont réservés aux alertes. */
+
+:root {
+  --bg: #f4f5f7; --surface: #ffffff; --surface-2: #eef0f3; --border: #d3d8df; --border-strong: #7b8491;
+  --text: #191c21; --muted: #525a66; --focus: #1d4ed8;
+  --primary-bg: #1f2937; --primary-ink: #ffffff;
+  --warn-bg: #fff3d1; --warn-ink: #7a4100; --warn-line: #c27400;
+  --ok-ink: #24613b; --info-ink: #3d4652;
+  --error-bg: #fbe9e7; --error-ink: #8a1c12;
+  --hatch: rgba(80, 90, 105, .13);
+  --draft-ink: #4b3a00; --draft-bg: #fbf6e3;
+  --pub-ink: #24613b; --pub-bg: #e6f4ea;
+  --banner-bg: #2b2f36; --banner-ink: #f1f3f5;
+
+  --blue: #1f5fa8;  --blue-tint: #e4edf9;  --blue-ink: #123f73;
+  --green: #1b5e20; --green-tint: #e5f3e6; --green-ink: #14451a;
+  --plum: #8e3a8a;  --plum-tint: #f5e8f4;  --plum-ink: #5e1f5b;
+  --neutral: #7b8491; --neutral-tint: #eef0f3; --neutral-ink: #3d4652;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111317; --surface: #1a1d23; --surface-2: #232730; --border: #363c47; --border-strong: #6c7686;
+    --text: #e9ebef; --muted: #a7afbb; --focus: #8ab4ff;
+    --primary-bg: #e9ebef; --primary-ink: #111317;
+    --warn-bg: #3b2a05; --warn-ink: #ffd37a; --warn-line: #e3a21a;
+    --ok-ink: #8fd6a6; --info-ink: #c3cad4;
+    --error-bg: #3a1512; --error-ink: #ffb4a9;
+    --hatch: rgba(200, 210, 225, .10);
+    --draft-ink: #f3dc8f; --draft-bg: #33290c;
+    --pub-ink: #8fd6a6; --pub-bg: #16301f;
+    --banner-bg: #e9ebef; --banner-ink: #111317;
+
+    --blue: #6ea8ee;  --blue-tint: #1b2b42;  --blue-ink: #cfe1f9;
+    --green: #6cc070; --green-tint: #1a3320; --green-ink: #cdeccf;
+    --plum: #d487cf;  --plum-tint: #36203a;  --plum-ink: #f1d3ee;
+    --neutral: #6c7686; --neutral-tint: #232730; --neutral-ink: #c3cad4;
+
+    color-scheme: dark;
+  }
+}
+
+.palette-blue    { --dept: var(--blue);    --dept-tint: var(--blue-tint);    --dept-ink: var(--blue-ink); }
+.palette-green   { --dept: var(--green);   --dept-tint: var(--green-tint);   --dept-ink: var(--green-ink); }
+.palette-plum    { --dept: var(--plum);    --dept-tint: var(--plum-tint);    --dept-ink: var(--plum-ink); }
+.palette-neutral { --dept: var(--neutral); --dept-tint: var(--neutral-tint); --dept-ink: var(--neutral-ink); }
