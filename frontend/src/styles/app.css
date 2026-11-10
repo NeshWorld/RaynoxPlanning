@@ -44,6 +44,19 @@ code { font-size: .92em; }
   border-radius: 12px; padding: 1.5rem; display: grid; gap: .75rem; text-align: center;
 }
 .wake-card.login { text-align: left; }
+/* Défilement des icônes de rayons sur la page de connexion. */
+.icon-carousel { display: grid; place-items: center; height: 140px; margin-bottom: .25rem; }
+.icon-carousel-item {
+  display: grid; place-items: center; width: 132px; height: 132px; border-radius: 50%;
+  color: var(--dept); background: var(--dept-tint); border: 3px solid var(--dept);
+  animation: carousel-in 2.2s ease-in-out both;
+}
+.icon-carousel-item .dept-icon { stroke-width: 1.4; }
+@keyframes carousel-in {
+  0% { opacity: 0; transform: scale(.7) rotate(-8deg); }
+  18%, 82% { opacity: 1; transform: scale(1) rotate(0); }
+  100% { opacity: 0; transform: scale(.85); }
+}
 .brand { font-weight: 700; letter-spacing: .01em; margin: 0; }
 .progress { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; position: relative; }
 .progress::after {
@@ -351,6 +364,6 @@ kbd { font: 12px/1 ui-monospace, monospace; padding: 2px 4px; border: 1px solid 
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .progress::after, .skeleton, .edit-help-icon { animation: none; }
+  .progress::after, .skeleton, .edit-help-icon, .icon-carousel-item { animation: none; }
   .theme-toggle * { transition: none !important; }
 }

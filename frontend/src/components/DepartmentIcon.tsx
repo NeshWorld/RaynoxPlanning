@@ -68,6 +68,14 @@ const DRAWINGS: Record<DepartmentIconName, ReactElement> = {
   ),
 };
 
+/** Toutes les icônes avec leur couleur habituelle, pour la page de connexion (aucun nom de rayon : rien n'est révélé avant connexion). */
+export const ICON_SHOWCASE: readonly { icon: DepartmentIconName; palette: string }[] = [
+  { icon: 'coins', palette: 'blue' }, { icon: 'banana', palette: 'green' }, { icon: 'cow', palette: 'plum' },
+  { icon: 'cheese', palette: 'olive' }, { icon: 'shrimp', palette: 'teal' }, { icon: 'croissant', palette: 'brown' },
+  { icon: 'coffee', palette: 'violet' }, { icon: 'bottle', palette: 'indigo' }, { icon: 'book', palette: 'rose' },
+  { icon: 'tissues', palette: 'slate' },
+];
+
 export function DepartmentIcon({ name, size = 20 }: { name?: DepartmentIconName; size?: number }) {
   if (!name) return <span className="dot" aria-hidden="true" />; // rayon sans icône : la pastille de couleur
   return (

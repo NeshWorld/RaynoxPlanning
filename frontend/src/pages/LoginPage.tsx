@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { ApiError, isSimulation } from '../api';
 import { useSession } from '../app/session';
+import { IconCarousel } from '../components/IconCarousel';
 
 export function LoginPage() {
   const { login } = useSession();
@@ -27,6 +28,7 @@ export function LoginPage() {
   return (
     <main className="wake-screen">
       <form className="wake-card login" onSubmit={submit}>
+        <IconCarousel />
         <p className="brand">RaynoxPlanning</p>
         <h1>Connexion</h1>
         <label>
