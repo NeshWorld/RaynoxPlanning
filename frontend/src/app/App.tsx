@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, MemoryRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from '../components/AppShell';
 import { ErrorState } from '../components/common';
 import { WakeGate } from '../components/WakeGate';
@@ -31,14 +31,18 @@ function Routed() {
   );
 }
 
+// Aperçu publié dans une page hébergée (artefact) : l'adresse de la page n'est pas la nôtre,
+// donc la navigation reste en mémoire (VITE_ROUTER=memory). Partout ailleurs : vraies adresses.
+const Router = import.meta.env.VITE_ROUTER === 'memory' ? MemoryRouter : BrowserRouter;
+
 export function App() {
   return (
-    <BrowserRouter>
+    <Router>
       <WakeGate>
         <SessionProvider>
           <Routed />
         </SessionProvider>
       </WakeGate>
-    </BrowserRouter>
+    </Router>
   );
 }
