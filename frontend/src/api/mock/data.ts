@@ -2,6 +2,18 @@
 // Les horaires sont des « modèles » hebdomadaires, rejoués pour chaque semaine.
 
 import type { AbsenceKind, DepartmentIconName, GlobalRole, Level } from '../types';
+import { addDays, daysBetween, isoWeekOf, shiftIsoWeek, todayInParis, weekStart } from '../../lib/dates';
+
+// Les exemples ont été écrits pour la semaine 2026-W44. Ils sont DÉCALÉS pour tomber toujours
+// sur la semaine en cours : pas besoin de remonter le calendrier pour voir les données.
+const WRITTEN_FOR = '2026-W44';
+/** La semaine en cours : c'est elle qui porte les exemples (brouillon modifié, publication…). */
+export const BASE_WEEK = isoWeekOf(todayInParis());
+const offsetDays = daysBetween(weekStart(WRITTEN_FOR), weekStart(BASE_WEEK));
+/** Une date des exemples d'origine, ramenée dans la semaine en cours (ou ses voisines). */
+const at = (writtenDate: string) => addDays(writtenDate, offsetDays);
+/** La semaine en cours (0), la suivante (1)… */
+const week = (n: number) => shiftIsoWeek(BASE_WEEK, n);
 
 export interface MockDepartment {
   id: string;
@@ -130,38 +142,40 @@ export const templates: Record<string, Record<string, WeekTemplate>> = {
  */
 export const draftOverrides: Record<string, Record<string, Record<string, DayTemplate>>> = {
   'd-cai': {
-    '2026-W44': {
-      'e-noe|2026-10-31': d('06:00-13:00'), // repos de 9 h après vendredi 21:00
-      'e-yas|2026-10-28': d('10:00-18:00'), // +1 h au-dessus du contrat
+    [week(0)]: {
+      [`e-noe|${at('2026-10-31')}`]: d('06:00-13:00'), // samedi : repos de 9 h après vendredi 21:00
+      [`e-yas|${at('2026-10-28')}`]: d('10:00-18:00'), // mercredi : +1 h au-dessus du contrat
     },
   },
 };
 
 /** Dernière semaine publiée par rayon (les semaines suivantes ne sont pas publiées). */
 export const lastPublishedWeek: Record<string, string> = {
-  'd-cai': '2026-W44',
-  'd-fl': '2026-W44',
-  'd-bou': '2026-W44',
-  ...Object.fromEntries(['d-cou', 'd-poi', 'd-bla', 'd-epi', 'd-liq', 'd-baz', 'd-dph'].map((id) => [id, '2026-W46'])),
+  'd-cai': week(0),
+  'd-fl': week(0),
+  'd-bou': week(0),
+  ...Object.fromEntries(['d-cou', 'd-poi', 'd-bla', 'd-epi', 'd-liq', 'd-baz', 'd-dph'].map((id) => [id, week(0)])),
 };
-/** Dernière semaine qui a un brouillon sauvegardé (au-delà : NEVER_SAVED). */
+/** Dernière semaine qui a un brouillon sauvegardé (au-delà : NEVER_SAVED). La Boucherie n'a rien préparé. */
 export const lastSavedWeek: Record<string, string> = {
-  'd-cai': '2026-W45',
-  'd-fl': '2026-W45',
-  'd-bou': '2026-W44',
-  ...Object.fromEntries(['d-cou', 'd-poi', 'd-bla', 'd-epi', 'd-liq', 'd-baz', 'd-dph'].map((id) => [id, '2026-W47'])),
+  'd-cai': week(1),
+  'd-fl': week(1),
+  'd-bou': week(0),
+  ...Object.fromEntries(['d-cou', 'd-poi', 'd-bla', 'd-epi', 'd-liq', 'd-baz', 'd-dph'].map((id) => [id, week(1)])),
 };
 
 export const absences: { id: string; employeeId: string; kind: AbsenceKind; startDate: string; endDate: string }[] = [
-  { id: 'a-1', employeeId: 'e-ines', kind: 'LEAVE', startDate: '2026-10-26', endDate: '2026-10-31' },
-  { id: 'a-2', employeeId: 'e-karim', kind: 'ABSENT', startDate: '2026-10-27', endDate: '2026-10-27' },
-  { id: 'a-3', employeeId: 'e-theo', kind: 'ABSENT', startDate: '2026-11-03', endDate: '2026-11-04' },
+  { id: 'a-1', employeeId: 'e-ines', kind: 'LEAVE', startDate: at('2026-10-26'), endDate: at('2026-10-31') },
+  { id: 'a-2', employeeId: 'e-karim', kind: 'ABSENT', startDate: at('2026-10-27'), endDate: at('2026-10-27') },
+  { id: 'a-3', employeeId: 'e-theo', kind: 'ABSENT', startDate: at('2026-11-03'), endDate: at('2026-11-04') },
 ];
 
 export const notes: { id: string; date: string; departmentId: string | null; body: string }[] = [
-  { id: 'n-1', date: '2026-10-29', departmentId: 'd-cai', body: 'Livraison exceptionnelle à 6 h' },
-  { id: 'n-2', date: '2026-10-31', departmentId: null, body: 'Inventaire après la fermeture' },
+  { id: 'n-1', date: at('2026-10-29'), departmentId: 'd-cai', body: 'Livraison exceptionnelle à 6 h' },
+  { id: 'n-2', date: at('2026-10-31'), departmentId: null, body: 'Inventaire après la fermeture' },
 ];
+
+// Les jours fériés, eux, sont de vraies dates du calendrier : ils ne sont pas décalés.
 
 export const holidays: Record<string, string> = {
   '2026-11-01': 'Toussaint',

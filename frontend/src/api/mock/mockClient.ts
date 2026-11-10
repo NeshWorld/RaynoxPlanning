@@ -18,7 +18,7 @@ import { addDays, daysBetween, isValidIsoWeek, todayInParis, weekDates, weekStar
 import { shiftMinutes } from '../../lib/durations';
 import { contractAlert, restAlerts as sharedRestAlerts, type TimedEntry } from '../../lib/rules';
 import {
-  SETTINGS, absences as allAbsences, departments, draftOverrides, employees, holidays,
+  BASE_WEEK, SETTINGS, absences as allAbsences, departments, draftOverrides, employees, holidays,
   lastPublishedWeek, lastSavedWeek, notes as allNotes, templates, users,
   type MockEmployee, type MockUser,
 } from './data';
@@ -402,7 +402,7 @@ function buildWeek(user: MockUser, departmentId: string, isoWeek: string, reques
 
   const publication = info.published
     ? {
-        number: departmentId === 'd-cai' && isoWeek === '2026-W44' ? 2 : 1,
+        number: departmentId === 'd-cai' && isoWeek === BASE_WEEK ? 2 : 1,
         publishedAt: fakePublishedAt(isoWeek),
         publishedBy: { displayName: 'Claire Montel' },
       }
