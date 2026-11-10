@@ -29,7 +29,6 @@ export function LoginPage() {
     <main className="wake-screen">
       <form className="wake-card login" onSubmit={submit}>
         <IconCarousel />
-        <p className="brand">RaynoxPlanning</p>
         <h1>Connexion</h1>
         <label>
           Identifiant
