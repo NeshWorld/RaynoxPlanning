@@ -66,3 +66,33 @@ Chaque question a une recommandation. Répondre « d'accord » valide la recomma
 
 - Les maquettes v2 ont été vérifiées sur un serveur local (vues ordinateur et téléphone, aucune erreur hormis l'icône d'onglet absente).
 - Écarts entre livrables en cours de correction : L03 v2 (table d'idempotence, colonnes manquantes) à la suite des contrats d'API.
+
+## F. Idées à étudier (propriétaire, 2026-11-10)
+
+Notées pendant une discussion, **pas encore décidées**. À trancher avant ou pendant la phase 3.
+
+- **F-1 — Ouverture rapide à toute heure (exigence, voir D-026).** L'ancien fichier Excel mettait 20 à 30 s à s'ouvrir : l'application ne doit pas reproduire ce défaut. Il n'y a pas d'heure fixe de consultation (un salarié peut regarder à 23 h 30). Pistes, combinables :
+  - **Afficher tout de suite le dernier planning publié connu** (gardé sur l'appareil), avec sa date (« mis à jour il y a 2 h »), puis rafraîchir en arrière-plan (*stale-while-revalidate*). Points à étudier : effacer ces données à la déconnexion, appareil partagé (Cyber) ; rendre **très visible** un changement arrivé au rafraîchissement, pour qu'un salarié ne garde pas l'ancien horaire en tête (lien avec D-022).
+  - Garder l'API éveillée pendant les heures de travail : appel planifié de `/health` (**sans** la base : `/health/db` garderait Neon éveillé et dépasserait son quota de calcul). Planificateur proposé : une fonction planifiée **Netlify**, **pas** GitHub Actions, qui dépasserait le quota gratuit du dépôt privé et bloquerait aussi les sauvegardes. Doute à lever avant la mise en ligne : Render autorise-t-il cet usage ?
+  - Changer d'hébergeur pour l'API : étudié le 2026-11-10 (`rapports/etude-hebergement-api.md`). Aucune alternative ne respecte à la fois 0 €, aucune carte bancaire, l'UE et Django + Neon ; **recommandation : rester sur Render Free** et combiner les deux pistes ci-dessus.
+- **F-2 — Bouton « Notifications » dans l'application** (pas des notifications *push*, qui restent différées, cahier des charges §4). Une liste des dernières modifications du planning **qui concernent le salarié connecté** (« ton créneau du mercredi 12 est passé à 14:00–21:00 »).
+  - Question du propriétaire : pour quelqu'un qui saisit **ses propres horaires**, cela servirait-il d'auto-validation (« c'est bon, mes horaires ont bien été enregistrés ») ? Pertinence réelle à évaluer.
+  - Remarque de l'orchestrateur : l'enregistrement affiche déjà une confirmation ; l'intérêt principal semble être pour les salariés qui **subissent** un changement fait par quelqu'un d'autre. Piste liée : un **« J'ai vu »** (accusé de lecture) sur un changement à court terme, utile en cas de désaccord. Sa valeur juridique est à vérifier [Non vérifié].
+- **F-3 — Rester connecté si on vient souvent, se reconnecter après une longue absence.** Comme une appli d'achat en ligne : utilisée tous les jours ou tous les deux jours, on reste connecté ; pas ouverte depuis X jours, on redonne son identifiant et son mot de passe.
+  - **Déjà prévu dans la conception** : L05 §4.5 propose deux minuteurs, tous contrôlés par le serveur. Le délai d'**inactivité** repart de zéro à chaque visite ; la durée **absolue** oblige à se reconnecter même si on vient tous les jours. Valeurs proposées : salarié 7 jours d'inactivité avec « rester connecté » (30 jours absolus) ; manager 30 min (12 h) ; SUPER_ADMIN 15 min (8 h).
+  - **Reste à décider (propriétaire)** : les valeurs exactes, encore au statut « décision à prendre ». Point à rediscuter : 30 min d'inactivité pour un manager qui saisit le planning par petites touches au cours de la journée est peut-être trop court en pratique ; à mettre en balance avec le risque d'un compte qui a le droit d'édition laissé ouvert.
+- **F-4 — Connecteur pour assistants IA (idée lointaine, après l'adoption par le magasin).** Permettre à un salarié de demander à son assistant IA (Claude, ChatGPT, Gemini, Cohere, Kimi…) « à quelle heure je travaille demain ? ». L'assistant pourrait aussi en tenir compte de lui-même (« tu es d'après-midi demain, je te propose le rendez-vous le matin »).
+  - Piste technique : un serveur **MCP** (Model Context Protocol), standard ouvert de connecteurs pour assistants IA. Sa prise en charge par chaque assistant est à vérifier le moment venu [Non vérifié].
+  - Questions de sécurité à traiter **avant** tout développement (Cyber + juriste) :
+    - **lecture seule** ;
+    - **uniquement le planning de la personne connectée**, jamais celui des collègues ;
+    - connexion par autorisation révocable (OAuth), jamais par mot de passe donné à l'IA ;
+    - les données partent chez un **fournisseur d'IA tiers** (RGPD : information des salariés, consentement individuel, pays de traitement) ;
+    - risque d'**injection de consignes** (*prompt injection*) via le texte des notes du jour ;
+    - journal d'audit des accès ;
+    - **ne jamais compter sur le bon comportement de l'IA** : un agent IA peut chercher à atteindre son but par un chemin imprévu. L'IA est un client comme un autre, donc non fiable. Les limites doivent être imposées par le serveur : jeton limité à la lecture, aucune route d'écriture exposée au connecteur, limitation de débit, rôle PostgreSQL restreint, et révocation immédiate en cas d'abus.
+  - Contexte : l'informatique du magasin est peu avancée ; ce connecteur n'a de sens qu'une fois l'application adoptée.
+- **F-5 — Statistiques d'utilisation pour le SUPER_ADMIN.** Une page réservée au propriétaire, avec des chiffres **agrégés** : utilisateurs actifs par jour, connexions par jour, répartition par heure, nombre de réveils du serveur et attente réellement subie.
+  - But : dimensionner une éventuelle offre payante **sur des mesures réelles** le jour où le groupe voudra l'adopter (inutile de payer pour 500 connexions par jour si l'usage réel est de 50) ; choisir aussi la plage horaire du réveil automatique (F-1).
+  - Sources possibles : le journal d'audit (connexions, conservé 12 mois) et un compteur technique des démarrages à froid.
+  - RGPD : des **totaux**, jamais un suivi individuel (« qui s'est connecté à quelle heure ») présenté comme statistique ; information des salariés.
