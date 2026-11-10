@@ -20,13 +20,25 @@ export function WeekNavigator({ isoWeek, hrefFor }: { isoWeek: string; hrefFor: 
 
   return (
     <div className="week-nav">
-      <Link className="btn btn-icon" to={hrefFor(shiftIsoWeek(isoWeek, -1))} aria-label="Semaine précédente" title="Semaine précédente (Alt+←)">‹</Link>
+      <Link className="btn btn-icon" to={hrefFor(shiftIsoWeek(isoWeek, -1))} aria-label="Semaine précédente" title="Semaine précédente (Alt+←)"><Chevron direction="left" /></Link>
       <div className="week-title">
         <strong>{formatWeekTitle(isoWeek)}</strong>
         <span className="small muted">{formatDayMonth(start)} → {formatDayMonth(addDays(start, 6))}</span>
       </div>
-      <Link className="btn btn-icon" to={hrefFor(shiftIsoWeek(isoWeek, 1))} aria-label="Semaine suivante" title="Semaine suivante (Alt+→)">›</Link>
+      <Link className="btn btn-icon" to={hrefFor(shiftIsoWeek(isoWeek, 1))} aria-label="Semaine suivante" title="Semaine suivante (Alt+→)"><Chevron direction="right" /></Link>
       {isoWeek !== current && <Link className="btn" to={hrefFor(current)}>Cette semaine</Link>}
     </div>
+  );
+}
+
+/** Chevron dessiné : contrairement aux caractères ‹ ›, il reste centré quelle que soit la police. */
+function Chevron({ direction }: { direction: 'left' | 'right' }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <path
+        d={direction === 'left' ? 'M10 3 5 8l5 5' : 'M6 3l5 5-5 5'}
+        fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+      />
+    </svg>
   );
 }

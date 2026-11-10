@@ -59,6 +59,48 @@ export function alertLong(alert: Alert, employeeName: string): string {
   }
 }
 
+/**
+ * Détail affiché quand on clique sur une alerte : pourquoi elle apparaît, et quoi faire.
+ * Toujours rappeler qu'elle n'empêche rien (D-022 : avertir, jamais bloquer).
+ */
+export function alertExplain(alert: Alert): { why: string; todo: string } {
+  const d = alert.details;
+  switch (alert.code) {
+    case 'DAILY_REST_SHORT':
+      return {
+        why: `Il faut au moins ${formatDuration(num(d.thresholdMinutes))} de repos d’affilée entre la fin d’une journée et le début de la suivante. Ici, il n’y en a que ${formatDuration(num(d.restMinutes))}.`,
+        todo: 'Finir plus tôt la veille, ou commencer plus tard ce jour-là.',
+      };
+    case 'SHORT_NOTICE_CHANGE':
+      return num(d.daysAhead) < 0
+        ? {
+            why: 'Ce jour est déjà passé : la modification change ce qui a réellement été prévu.',
+            todo: 'À faire seulement pour corriger le planning après coup (heures réellement faites).',
+          }
+        : {
+            why: `Ce jour arrive dans moins de ${num(d.shortNoticeDays)} jours : le salarié risque de ne pas être prévenu à temps.`,
+            todo: 'Prévenir la personne directement, en plus de la publication.',
+          };
+    case 'SHIFT_DURING_ABSENCE':
+      return {
+        why: 'Le salarié est déclaré absent ou en congés ce jour-là : le créneau reste affiché mais n’est pas compté.',
+        todo: 'Supprimer le créneau, ou corriger l’absence si elle est fausse.',
+      };
+    case 'HOLIDAY_WORKED':
+      return {
+        why: 'Ce jour est férié.',
+        todo: 'Vérifier que le travail ce jour-là est bien prévu (règles du magasin).',
+      };
+    case 'SHIFT_OVERLAP_OTHER_DEPARTMENT':
+      return {
+        why: 'Le salarié est aussi planifié dans un autre rayon à la même heure.',
+        todo: 'Se mettre d’accord avec le responsable de l’autre rayon.',
+      };
+    default:
+      return { why: alertShort(alert), todo: 'À vérifier.' };
+  }
+}
+
 /** Les alertes « de cellule » (un jour précis), par opposition à celles de la ligne salarié. */
 export const isCellAlert = (a: Alert) =>
   !['CONTRACT_OVER', 'CONTRACT_UNDER', 'ABSENCE_IN_WEEK', 'HOLIDAY_IN_WEEK', 'EMPLOYEE_INACTIVE_SHIFT'].includes(a.code);

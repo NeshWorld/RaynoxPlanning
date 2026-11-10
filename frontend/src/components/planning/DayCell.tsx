@@ -1,5 +1,6 @@
-import type { WeekView } from '../../api';
-import { alertLong, alertShort, isCellAlert } from '../../lib/alertText';
+import type { DragEvent } from 'react';
+import type { Shift, WeekView } from '../../api';
+import { alertExplain, alertLong, alertShort, isCellAlert } from '../../lib/alertText';
 import { formatDayLong } from '../../lib/dates';
 import { formatDuration, timeToMinutes } from '../../lib/durations';
 import { Duration } from '../common';
@@ -11,10 +12,12 @@ interface Props {
   employeeId: string;
   homeDepartmentId: string;
   date: string;
+  /** En édition : les créneaux du rayon se prennent à la souris pour les glisser (L08 §4). */
+  onShiftDragStart?: (e: DragEvent, shift: Shift) => void;
 }
 
 /** Cellule jour (L08 §2.4) : alertes, créneaux, coupure, renforts, pied « 7 h · pause 21 min ». */
-export function DayCell({ week, index, employeeId, homeDepartmentId, date }: Props) {
+export function DayCell({ week, index, employeeId, homeDepartmentId, date, onShiftDragStart }: Props) {
   const absence = index.absenceOn(employeeId, date);
   const shifts = index.shiftsOn(employeeId, date);
   const external = index.externalOn(employeeId, date);
@@ -35,12 +38,24 @@ export function DayCell({ week, index, employeeId, homeDepartmentId, date }: Pro
           {absence.kind === 'LEAVE' ? 'Congés' : 'Absent'}
         </span>
       )}
-      {alerts.map((a, i) => (
-        <span key={i} className={`alert-badge ${a.severity === 'INFO' ? 'info' : ''} ${a.code === 'SHORT_NOTICE_CHANGE' ? 'clock' : ''}`} title={alertLong(a, name)}>
-          <span aria-hidden="true">{a.code === 'SHORT_NOTICE_CHANGE' ? '◷' : a.severity === 'INFO' ? 'ⓘ' : '⚠'}</span> {alertShort(a)}
-          <span className="sr-only">. {alertLong(a, name)}</span>
-        </span>
-      ))}
+      {alerts.map((a, i) => {
+        const explain = alertExplain(a);
+        return (
+          // Clic sur l'alerte → détail. Le clic et les touches ne remontent pas à la case
+          // (sinon ils ouvriraient aussi le panneau ou la saisie rapide).
+          <details key={i} className="alert-pop" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+            <summary className={`alert-badge ${a.severity === 'INFO' ? 'info' : ''} ${a.code === 'SHORT_NOTICE_CHANGE' ? 'clock' : ''}`}>
+              <span aria-hidden="true">{a.code === 'SHORT_NOTICE_CHANGE' ? '◷' : a.severity === 'INFO' ? 'ⓘ' : '⚠'}</span> {alertShort(a)}
+            </summary>
+            <div className="alert-pop-body" role="note">
+              <p><strong>{alertLong(a, name)}</strong></p>
+              <p>{explain.why}</p>
+              <p><span className="muted">Que faire ?</span> {explain.todo}</p>
+              <p className="small muted">Alerte non bloquante : vous pouvez sauvegarder et publier quand même.</p>
+            </div>
+          </details>
+        );
+      })}
       {shifts.map((s, i) => {
         const previous = shifts[i - 1];
         const gap = previous ? timeToMinutes(s.start) - timeToMinutes(previous.end) : 0;
@@ -48,7 +63,12 @@ export function DayCell({ week, index, employeeId, homeDepartmentId, date }: Pro
         return (
           <div key={s.id}>
             {gap > 0 && <span className="split">✂ coupure {formatDuration(gap)}</span>}
-            <div className={`shift palette-${planningDept.paletteColor} ${reinforcement ? 'reinforcement' : ''} ${s.neutralized ? 'neutralized' : ''}`}>
+            <div
+              className={`shift palette-${planningDept.paletteColor} ${reinforcement ? 'reinforcement' : ''} ${s.neutralized ? 'neutralized' : ''}`}
+              draggable={onShiftDragStart ? true : undefined}
+              onDragStart={onShiftDragStart && ((e) => onShiftDragStart(e, s))}
+              title={onShiftDragStart ? 'Glisser vers un autre jour ou un autre salarié (Ctrl : copier)' : undefined}
+            >
               <span className="time">{s.start}–{s.end}</span>
               {reinforcement && <span className="shift-tag">Renfort</span>}
               {s.neutralized && <span className="shift-tag">non compté</span>}

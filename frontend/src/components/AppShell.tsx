@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { isSimulation } from '../api';
 import { useMe, useSession } from '../app/session';
+import { ThemeToggle } from './ThemeToggle';
 import { ServerBanner } from './WakeGate';
 
 /** Cadre : en-tête, navigation (onglets en bas sur téléphone), bandeaux (L08 §14 AppShell). */
@@ -33,6 +34,7 @@ export function AppShell() {
           ))}
         </nav>
         <div className="user">
+          <ThemeToggle />
           <span className="avatar" aria-hidden="true">{initials}</span>
           <span className="user-text">
             <strong>{me.user.displayName}</strong>

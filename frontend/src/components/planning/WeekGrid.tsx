@@ -2,11 +2,15 @@ import type { WeekView } from '../../api';
 import { formatDayShort, formatWeekTitle } from '../../lib/dates';
 import { Duration } from '../common';
 import { DayCell } from './DayCell';
+import { EditableCell, type CellEditor } from './EditableCell';
 import { EmployeeHeader } from './EmployeeHeader';
 import type { WeekIndex } from './weekIndex';
 
-/** Grille salariés × jours, ordinateur (L08 §2). Un vrai <table> pour les lecteurs d'écran (§13). */
-export function WeekGrid({ week, index }: { week: WeekView; index: WeekIndex }) {
+/**
+ * Grille salariés × jours, ordinateur (L08 §2). Un vrai <table> pour les lecteurs d'écran (§13).
+ * Avec `editor`, les cases deviennent modifiables (L08 §4).
+ */
+export function WeekGrid({ week, index, editor }: { week: WeekView; index: WeekIndex; editor?: CellEditor }) {
   const days = week.week.days;
   if (week.employees.length === 0) {
     return <div className="empty-state"><p>Aucun salarié rattaché à ce rayon.</p></div>;
@@ -41,8 +45,10 @@ export function WeekGrid({ week, index }: { week: WeekView; index: WeekIndex }) 
                 <EmployeeHeader employee={e} index={index} />
               </th>
               {days.map((d) => (
-                <td key={d.date} className={d.holiday ? 'holiday' : undefined}>
-                  <DayCell week={week} index={index} employeeId={e.id} homeDepartmentId={e.homeDepartmentId} date={d.date} />
+                <td key={d.date} className={[d.holiday && 'holiday', editor && 'editable'].filter(Boolean).join(' ') || undefined}>
+                  {editor
+                    ? <EditableCell week={week} index={index} employeeId={e.id} homeDepartmentId={e.homeDepartmentId} date={d.date} editor={editor} />
+                    : <DayCell week={week} index={index} employeeId={e.id} homeDepartmentId={e.homeDepartmentId} date={d.date} />}
                 </td>
               ))}
             </tr>

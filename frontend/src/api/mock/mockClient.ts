@@ -11,11 +11,12 @@
 import type { ApiClient } from '../client';
 import { ApiError, ServerUnavailableError } from '../errors';
 import type {
-  Absence, Alert, DayNote, ExternalShift, Level, Me, MySchedule, MyScheduleWeek,
-  Shift, WeekDay, WeekEmployee, WeekMode, WeekView,
+  Absence, Alert, DayNote, DraftSaveRequest, DraftSaveResponse, ExternalShift, Level, Me, MySchedule,
+  MyScheduleWeek, Shift, ShiftInput, WeekDay, WeekEmployee, WeekMode, WeekView,
 } from '../types';
 import { addDays, daysBetween, isValidIsoWeek, todayInParis, weekDates, weekStart } from '../../lib/dates';
-import { shiftMinutes, timeToMinutes } from '../../lib/durations';
+import { shiftMinutes } from '../../lib/durations';
+import { contractAlert, restAlerts as sharedRestAlerts, type TimedEntry } from '../../lib/rules';
 import {
   SETTINGS, absences as allAbsences, departments, draftOverrides, employees, holidays,
   lastPublishedWeek, lastSavedWeek, notes as allNotes, templates, users,
@@ -98,6 +99,11 @@ export class MockApiClient implements ApiClient {
     await this.network();
     return buildMySchedule(this.currentUser(), isoWeek);
   }
+
+  async saveDraft(departmentId: string, isoWeek: string, body: DraftSaveRequest, idempotencyKey: string): Promise<DraftSaveResponse> {
+    await this.network();
+    return saveDraft(this.currentUser(), departmentId, isoWeek, body, idempotencyKey);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -148,17 +154,51 @@ function buildMe(user: MockUser): Me {
 // Créneaux simulés
 // ---------------------------------------------------------------------------
 
+/**
+ * Brouillons sauvegardés pendant la visite (§3.4), en mémoire seulement : un rechargement
+ * de la page revient aux données de départ. Clé « rayon|semaine ».
+ */
+interface SavedDraft {
+  shifts: Shift[];
+  version: number;
+  lastSaveKey: string;
+  updatedAt: string;
+  updatedBy: string;
+}
+const savedDrafts = new Map<string, SavedDraft>();
+const draftKey = (departmentId: string, isoWeek: string) => `${departmentId}|${isoWeek}`;
+let createdCount = 0;
+
 function weekInfo(departmentId: string, isoWeek: string) {
   // Les semaines « YYYY-Www » se comparent correctement comme des chaînes.
   return {
     published: isoWeek <= (lastPublishedWeek[departmentId] ?? ''),
-    saved: isoWeek <= (lastSavedWeek[departmentId] ?? ''),
+    saved: isoWeek <= (lastSavedWeek[departmentId] ?? '') || savedDrafts.has(draftKey(departmentId, isoWeek)),
   };
 }
 
 function planningShifts(departmentId: string, isoWeek: string, version: WeekMode): Shift[] {
-  const info = weekInfo(departmentId, isoWeek);
-  if (version === 'published' ? !info.published : !info.saved) return [];
+  const saved = version === 'draft' ? savedDrafts.get(draftKey(departmentId, isoWeek)) : undefined;
+  if (saved) return saved.shifts.map((s) => ({ ...s }));
+  return templateShifts(departmentId, isoWeek, version);
+}
+
+/** Version du brouillon : celle de la dernière sauvegarde, sinon une valeur fictive stable. */
+function currentDraftVersion(departmentId: string, isoWeek: string): number {
+  const saved = savedDrafts.get(draftKey(departmentId, isoWeek));
+  if (saved) return saved.version;
+  if (isoWeek > (lastSavedWeek[departmentId] ?? '')) return 0;
+  const draft = dayKeys(templateShifts(departmentId, isoWeek, 'draft'));
+  const published = dayKeys(templateShifts(departmentId, isoWeek, 'published'));
+  const differs = [...new Set([...draft.keys(), ...published.keys()])].some((k) => draft.get(k) !== published.get(k));
+  return differs ? 7 : 5;
+}
+
+/** Créneaux tirés des modèles de semaine (data.ts), avant toute sauvegarde. */
+function templateShifts(departmentId: string, isoWeek: string, version: WeekMode): Shift[] {
+  const published = isoWeek <= (lastPublishedWeek[departmentId] ?? '');
+  const saved = isoWeek <= (lastSavedWeek[departmentId] ?? '');
+  if (version === 'published' ? !published : !saved) return [];
   const overrides = version === 'draft' ? (draftOverrides[departmentId]?.[isoWeek] ?? {}) : {};
   const dates = weekDates(isoWeek);
   const result: Shift[] = [];
@@ -197,7 +237,6 @@ function dayKeys(shifts: Shift[]): Map<string, string> {
   return map;
 }
 
-interface TimedEntry { date: string; start: string; end: string; counted: boolean }
 
 /** Pause PER_DAY_FLOOR (simplifiée) : 3 min par heure entière travaillée dans la journée. */
 const breakFor = (workedMinutes: number) => Math.floor(workedMinutes / 60) * SETTINGS.breakMinutesPerHour;
@@ -211,37 +250,8 @@ function perDay(entries: TimedEntry[], dates: string[]) {
   });
 }
 
-/** Repos quotidien entre deux jours consécutifs travaillés (simplifié : semaine seule). */
-function restAlerts(employeeId: string, entries: TimedEntry[], dates: string[]): Alert[] {
-  const alerts: Alert[] = [];
-  const bounds = dates.map((date) => {
-    const day = entries.filter((e) => e.date === date);
-    if (day.length === 0) return null;
-    return {
-      first: Math.min(...day.map((e) => timeToMinutes(e.start))),
-      last: Math.max(...day.map((e) => timeToMinutes(e.end))),
-      firstStart: day.reduce((a, b) => (a.start <= b.start ? a : b)).start,
-      lastEnd: day.reduce((a, b) => (a.end >= b.end ? a : b)).end,
-    };
-  });
-  for (let i = 1; i < dates.length; i++) {
-    const prev = bounds[i - 1];
-    const next = bounds[i];
-    if (!prev || !next) continue;
-    const rest = next.first + 1440 - prev.last;
-    if (rest < SETTINGS.minDailyRestMinutes) {
-      alerts.push({
-        code: 'DAILY_REST_SHORT', severity: 'WARNING', employeeId, date: dates[i]!,
-        details: {
-          restMinutes: rest, thresholdMinutes: SETTINGS.minDailyRestMinutes,
-          fromShift: { workDate: dates[i - 1], end: prev.lastEnd },
-          toShift: { workDate: dates[i], start: next.firstStart },
-        },
-      });
-    }
-  }
-  return alerts;
-}
+const restAlerts = (employeeId: string, entries: TimedEntry[], dates: string[]) =>
+  sharedRestAlerts(employeeId, entries, dates, SETTINGS.minDailyRestMinutes);
 
 function weekDays(dates: string[]): WeekDay[] {
   return dates.map((date, i) => ({
@@ -335,11 +345,9 @@ function buildWeek(user: MockUser, departmentId: string, isoWeek: string, reques
     if (membership === 'MEMBER') {
       if (hasAbsence) {
         alerts.push({ code: 'ABSENCE_IN_WEEK', severity: 'INFO', employeeId: e.id, date: startDate, details: {} });
-      } else if (delta !== 0) {
-        alerts.push({
-          code: delta > 0 ? 'CONTRACT_OVER' : 'CONTRACT_UNDER', severity: delta > 0 ? 'WARNING' : 'INFO',
-          employeeId: e.id, date: startDate, details: { deltaMinutes: delta, contractMinutes: e.weeklyContractMinutes },
-        });
+      } else {
+        const alert = contractAlert(e.id, startDate, delta, e.weeklyContractMinutes);
+        if (alert) alerts.push(alert);
       }
     }
 
@@ -400,7 +408,8 @@ function buildWeek(user: MockUser, departmentId: string, isoWeek: string, reques
       }
     : undefined;
   const hasChanges = changedDays.length > 0;
-  const draftVersion = info.saved ? (hasChanges ? 7 : 5) : 0;
+  const draftVersion = currentDraftVersion(departmentId, isoWeek);
+  const saved = savedDrafts.get(draftKey(departmentId, isoWeek));
 
   const view: WeekView = {
     mode: mode === 'draft' ? 'DRAFT' : 'PUBLISHED',
@@ -433,7 +442,10 @@ function buildWeek(user: MockUser, departmentId: string, isoWeek: string, reques
   if (isEditor) {
     Object.assign(view.planning, {
       draftVersion, notesVersion: 1,
-      ...(info.saved && { draftUpdatedAt: `${addDays(today, -1)}T08:51:00Z`, draftUpdatedBy: { displayName: 'Claire Montel' } }),
+      ...(info.saved && {
+        draftUpdatedAt: saved?.updatedAt ?? `${addDays(today, -1)}T08:51:00Z`,
+        draftUpdatedBy: { displayName: saved?.updatedBy ?? 'Claire Montel' },
+      }),
     });
     if (publication) {
       view.planning.lastPublication = { ...publication, sourceDraftVersion: 5, sourceNotesVersion: 1 };
@@ -452,6 +464,103 @@ function buildWeek(user: MockUser, departmentId: string, isoWeek: string, reques
     delete view.departmentTotals.teamWorkedMinutesAllDepartments;
   }
   return view;
+}
+
+// ---------------------------------------------------------------------------
+// §3.4 Sauvegarde par lot du brouillon (contrôles simplifiés, dans l'ordre du contrat)
+// ---------------------------------------------------------------------------
+
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function saveDraft(
+  user: MockUser, departmentId: string, isoWeek: string, body: DraftSaveRequest, idempotencyKey: string,
+): DraftSaveResponse {
+  if (!departments.some((d) => d.id === departmentId) || !isValidIsoWeek(isoWeek)) {
+    throw new ApiError(404, 'NOT_FOUND', "Cette semaine ou ce rayon n'existe pas.");
+  }
+  if (levelOn(user, departmentId) !== 'EDIT') {
+    throw new ApiError(403, 'FORBIDDEN', 'Action réservée aux personnes qui ont l’Édition.', { requiredLevel: 'EDIT' });
+  }
+  const key = draftKey(departmentId, isoWeek);
+  const saved = savedDrafts.get(key);
+  const current = currentDraftVersion(departmentId, isoWeek);
+  const answer = (replayed: boolean, createdIds: Record<string, string> = {}): DraftSaveResponse => ({
+    draftVersion: currentDraftVersion(departmentId, isoWeek), replayed, createdIds,
+    week: buildWeek(user, departmentId, isoWeek, 'draft'),
+  });
+
+  // Étape 3 : même clé, et la version a déjà avancé d'un cran → c'est un réessai, on ne refait rien.
+  if (saved && saved.lastSaveKey === idempotencyKey && saved.version === body.expectedDraftVersion + 1) {
+    return answer(true);
+  }
+  const { create, update, delete: remove } = body.changes;
+  if (create.length + update.length + remove.length === 0) return answer(false);
+  if (body.expectedDraftVersion !== current) {
+    throw new ApiError(409, 'VERSION_CONFLICT', "Ce planning a été modifié par quelqu'un d'autre. Vos modifications n'ont pas été enregistrées.", {
+      expectedDraftVersion: body.expectedDraftVersion, currentDraftVersion: current,
+    });
+  }
+
+  const byId = new Map(planningShifts(departmentId, isoWeek, 'draft').map((s) => [s.id, s]));
+  if ([...update.map((u) => u.id), ...remove].some((id) => !byId.has(id))) {
+    throw new ApiError(404, 'NOT_FOUND', "Un des créneaux n'existe plus dans ce brouillon.");
+  }
+  const dates = weekDates(isoWeek);
+  for (const input of [...create, ...update]) checkShiftInput(input, dates);
+
+  remove.forEach((id) => byId.delete(id));
+  update.forEach((u) => byId.set(u.id, toShift(u.id, u)));
+  const createdIds: Record<string, string> = {};
+  create.forEach((c) => {
+    const id = `s-new-${++createdCount}`;
+    createdIds[c.ref] = id;
+    byId.set(id, toShift(id, c));
+  });
+
+  const result = [...byId.values()];
+  const conflicts = overlaps(result);
+  if (conflicts.length) {
+    throw new ApiError(422, 'SHIFT_OVERLAP', 'Deux créneaux du même salarié se chevauchent.', { conflicts });
+  }
+  savedDrafts.set(key, {
+    shifts: result, version: current + 1, lastSaveKey: idempotencyKey,
+    updatedAt: new Date().toISOString(), updatedBy: user.displayName,
+  });
+  return answer(false, createdIds);
+}
+
+function checkShiftInput(input: ShiftInput, dates: string[]) {
+  if (!employees.some((e) => e.id === input.employeeId)) {
+    throw new ApiError(422, 'EMPLOYEE_INACTIVE', 'Ce salarié n’existe pas ou n’est plus actif.');
+  }
+  if (!dates.includes(input.workDate)) {
+    throw new ApiError(422, 'SHIFT_OUTSIDE_WEEK', 'Un créneau est en dehors de la semaine.');
+  }
+  // Simulation : les créneaux de nuit (endsNextDay) ne sont pas gérés.
+  if (!TIME.test(input.start) || !TIME.test(input.end) || input.endsNextDay || input.end <= input.start) {
+    throw new ApiError(422, 'SHIFT_INVALID_TIMES', 'Horaires invalides : la fin doit être après le début.', {
+      employeeId: input.employeeId, workDate: input.workDate,
+    });
+  }
+}
+
+const toShift = (id: string, input: ShiftInput): Shift => ({
+  id, employeeId: input.employeeId, workDate: input.workDate, start: input.start, end: input.end,
+  endsNextDay: false, workedMinutes: shiftMinutes(input.start, input.end, false), neutralized: false,
+});
+
+/** R-8 simplifié : chevauchements d'un même salarié le même jour, tous d'un coup. */
+function overlaps(shifts: Shift[]) {
+  const conflicts: { employeeId: string; workDate: string; shiftIds: string[] }[] = [];
+  const sorted = [...shifts].sort((a, b) =>
+    `${a.employeeId}|${a.workDate}|${a.start}`.localeCompare(`${b.employeeId}|${b.workDate}|${b.start}`));
+  for (let i = 1; i < sorted.length; i++) {
+    const [a, b] = [sorted[i - 1]!, sorted[i]!];
+    if (a.employeeId === b.employeeId && a.workDate === b.workDate && b.start < a.end) {
+      conflicts.push({ employeeId: a.employeeId, workDate: a.workDate, shiftIds: [a.id, b.id] });
+    }
+  }
+  return conflicts;
 }
 
 // ---------------------------------------------------------------------------

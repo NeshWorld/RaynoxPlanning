@@ -3,8 +3,10 @@
    et son encre, en clair et en sombre. Ambre/orange et rouge sont réservés aux alertes. */
 
 :root {
-  --bg: #f4f5f7; --surface: #ffffff; --surface-2: #eef0f3; --border: #d3d8df; --border-strong: #7b8491;
-  --text: #191c21; --muted: #525a66; --focus: #1d4ed8;
+  /* Clair renforcé (2026-11-10) : fond plus soutenu pour détacher les cartes blanches,
+     bordures et texte secondaire plus foncés. */
+  --bg: #e3e7ec; --surface: #ffffff; --surface-2: #e8ecf1; --border: #b4bcc7; --border-strong: #5f6976;
+  --text: #0f1216; --muted: #414955; --focus: #1d4ed8;
   --primary-bg: #1f2937; --primary-ink: #ffffff;
   --warn-bg: #fff3d1; --warn-ink: #7a4100; --warn-line: #c27400;
   --ok-ink: #24613b; --info-ink: #3d4652;
@@ -18,12 +20,24 @@
   --green: #1b5e20; --green-tint: #e5f3e6; --green-ink: #14451a;
   --plum: #8e3a8a;  --plum-tint: #f5e8f4;  --plum-ink: #5e1f5b;
   --neutral: #7b8491; --neutral-tint: #eef0f3; --neutral-ink: #3d4652;
+  /* Sept couleurs ajoutées (2026-11-10) pour 10 rayons. PROVISOIRES : contrastes à vérifier (L08 §13).
+     Toujours ni ambre ni orange ni rouge, réservés aux alertes. */
+  --olive: #556510;  --olive-tint: #eef2dc;  --olive-ink: #3a4509;
+  --teal: #0e6e78;   --teal-tint: #dff1f3;   --teal-ink: #0a4a51;
+  --brown: #6b4a2e;  --brown-tint: #f1e8df;  --brown-ink: #4a3220;
+  --violet: #6b4fa0; --violet-tint: #efeaf8; --violet-ink: #4a3573;
+  --indigo: #3f4fb3; --indigo-tint: #e6e9f8; --indigo-ink: #2a3680;
+  --rose: #a12d5a;   --rose-tint: #f8e6ed;   --rose-ink: #6e1d3d;
+  --slate: #4b5d73;  --slate-tint: #e8edf3;  --slate-ink: #2f3c4c;
 
   color-scheme: light;
 }
 
+/* Sombre : suit le réglage du système, sauf choix fait avec le bouton clair/sombre (attribut
+   data-theme posé par lib/theme.ts). Les deux blocs ci-dessous doivent rester IDENTIQUES.
+   (Un script en ligne dans index.html éviterait ce doublon, mais la CSP l'interdit : script-src 'self'.) */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #111317; --surface: #1a1d23; --surface-2: #232730; --border: #363c47; --border-strong: #6c7686;
     --text: #e9ebef; --muted: #a7afbb; --focus: #8ab4ff;
     --primary-bg: #e9ebef; --primary-ink: #111317;
@@ -39,12 +53,52 @@
     --green: #6cc070; --green-tint: #1a3320; --green-ink: #cdeccf;
     --plum: #d487cf;  --plum-tint: #36203a;  --plum-ink: #f1d3ee;
     --neutral: #6c7686; --neutral-tint: #232730; --neutral-ink: #c3cad4;
+    --olive: #b6c95b;  --olive-tint: #2a3014;  --olive-ink: #e6efc4;
+    --teal: #5fc7d1;   --teal-tint: #133238;   --teal-ink: #cbeef1;
+    --brown: #c9a98d;  --brown-tint: #33291f;  --brown-ink: #eadccf;
+    --violet: #b9a2e6; --violet-tint: #2b2340; --violet-ink: #e8dffa;
+    --indigo: #9aa6f0; --indigo-tint: #222944; --indigo-ink: #dde1fb;
+    --rose: #ee8fb3;   --rose-tint: #3a1d29;   --rose-ink: #f9d9e5;
+    --slate: #a3b6cc;  --slate-tint: #242c37;  --slate-ink: #dbe5f0;
 
     color-scheme: dark;
   }
+}
+:root[data-theme="dark"] {
+  --bg: #111317; --surface: #1a1d23; --surface-2: #232730; --border: #363c47; --border-strong: #6c7686;
+  --text: #e9ebef; --muted: #a7afbb; --focus: #8ab4ff;
+  --primary-bg: #e9ebef; --primary-ink: #111317;
+  --warn-bg: #3b2a05; --warn-ink: #ffd37a; --warn-line: #e3a21a;
+  --ok-ink: #8fd6a6; --info-ink: #c3cad4;
+  --error-bg: #3a1512; --error-ink: #ffb4a9;
+  --hatch: rgba(200, 210, 225, .10);
+  --draft-ink: #f3dc8f; --draft-bg: #33290c;
+  --pub-ink: #8fd6a6; --pub-bg: #16301f;
+  --banner-bg: #e9ebef; --banner-ink: #111317;
+
+  --blue: #6ea8ee;  --blue-tint: #1b2b42;  --blue-ink: #cfe1f9;
+  --green: #6cc070; --green-tint: #1a3320; --green-ink: #cdeccf;
+  --plum: #d487cf;  --plum-tint: #36203a;  --plum-ink: #f1d3ee;
+  --neutral: #6c7686; --neutral-tint: #232730; --neutral-ink: #c3cad4;
+  --olive: #b6c95b;  --olive-tint: #2a3014;  --olive-ink: #e6efc4;
+  --teal: #5fc7d1;   --teal-tint: #133238;   --teal-ink: #cbeef1;
+  --brown: #c9a98d;  --brown-tint: #33291f;  --brown-ink: #eadccf;
+  --violet: #b9a2e6; --violet-tint: #2b2340; --violet-ink: #e8dffa;
+  --indigo: #9aa6f0; --indigo-tint: #222944; --indigo-ink: #dde1fb;
+  --rose: #ee8fb3;   --rose-tint: #3a1d29;   --rose-ink: #f9d9e5;
+  --slate: #a3b6cc;  --slate-tint: #242c37;  --slate-ink: #dbe5f0;
+
+  color-scheme: dark;
 }
 
 .palette-blue    { --dept: var(--blue);    --dept-tint: var(--blue-tint);    --dept-ink: var(--blue-ink); }
 .palette-green   { --dept: var(--green);   --dept-tint: var(--green-tint);   --dept-ink: var(--green-ink); }
 .palette-plum    { --dept: var(--plum);    --dept-tint: var(--plum-tint);    --dept-ink: var(--plum-ink); }
 .palette-neutral { --dept: var(--neutral); --dept-tint: var(--neutral-tint); --dept-ink: var(--neutral-ink); }
+.palette-olive   { --dept: var(--olive);   --dept-tint: var(--olive-tint);   --dept-ink: var(--olive-ink); }
+.palette-teal    { --dept: var(--teal);    --dept-tint: var(--teal-tint);    --dept-ink: var(--teal-ink); }
+.palette-brown   { --dept: var(--brown);   --dept-tint: var(--brown-tint);   --dept-ink: var(--brown-ink); }
+.palette-violet  { --dept: var(--violet);  --dept-tint: var(--violet-tint);  --dept-ink: var(--violet-ink); }
+.palette-indigo  { --dept: var(--indigo);  --dept-tint: var(--indigo-tint);  --dept-ink: var(--indigo-ink); }
+.palette-rose    { --dept: var(--rose);    --dept-tint: var(--rose-tint);    --dept-ink: var(--rose-ink); }
+.palette-slate   { --dept: var(--slate);   --dept-tint: var(--slate-tint);   --dept-ink: var(--slate-ink); }

@@ -10,9 +10,10 @@ export function AlertSummary({ week, index }: { week: WeekView; index: WeekIndex
   const others = warnings.filter((a) => a.code !== 'SHORT_NOTICE_CHANGE');
 
   return (
-    <details className="alert-summary" open>
+    <details className="alert-summary">
       <summary>
         <span aria-hidden="true">⚠</span> {warnings.length} alerte{warnings.length > 1 ? 's' : ''} à vérifier (non bloquantes)
+        <span className="toggle-hint" aria-hidden="true" />
       </summary>
       {shortNotice.length > 0 && (
         <>

@@ -96,3 +96,19 @@ Notées pendant une discussion, **pas encore décidées**. À trancher avant ou 
   - But : dimensionner une éventuelle offre payante **sur des mesures réelles** le jour où le groupe voudra l'adopter (inutile de payer pour 500 connexions par jour si l'usage réel est de 50) ; choisir aussi la plage horaire du réveil automatique (F-1).
   - Sources possibles : le journal d'audit (connexions, conservé 12 mois) et un compteur technique des démarrages à froid.
   - RGPD : des **totaux**, jamais un suivi individuel (« qui s'est connecté à quelle heure ») présenté comme statistique ; information des salariés.
+- **F-6 — Icônes des rayons à la place des onglets texte** (le nom apparaît au survol). Le propriétaire choisit les icônes sur Flaticon (une par rayon, 10 rayons) ; maquette de départ dessinée : `maquettes/icones-rayons.html`.
+  - **Obligatoire avant toute mise en ligne** : la licence gratuite de Flaticon exige de **créditer chaque auteur**. Prévoir une page ou une section « Crédits » (par exemple en bas de l'Administration ou dans « À propos »), avec pour chaque icône : nom de l'auteur, « Flaticon », et le lien demandé par la licence.
+  - Prendre les icônes dans un **même style** (même épaisseur de trait) ; format **SVG** (couleur du rayon, thème clair / sombre).
+  - **Tailles et disposition (décidé le 2026-11-10)** : ordinateur, icônes de **32 px** dans des boutons ronds, sur une ligne, **nom au survol** ; téléphone, un **menu déroulant « Rayons »** (icône + nom de chaque rayon), à la place d'une rangée d'icônes. Rappel : chacun ne voit que les rayons auxquels il a accès (souvent un seul).
+  - Plus tard : animations au survol (idées du propriétaire, 2026-11-10) :
+
+    | Rayon | Animation au survol |
+    |---|---|
+    | Caisses, Fruits et légumes, Boucherie, Poissonnerie, Boulangerie, Liquides | à définir |
+    | Coupe | on croque dans le fromage |
+    | Épicerie / sec | le grain de café de derrière passe devant |
+    | Bazar | les pages défilent (5 ou 6) |
+    | DPH | les bulles montent, presque comme des bulles d'alchimie |
+
+    Animer une partie d'une icône (la bouchée, les pages) suppose de **modifier son SVG** : vérifier que la licence Flaticon le permet [Non vérifié], et désactiver les animations si l'utilisateur a choisi « réduire les animations ».
+  - Sélection en cours (liens Flaticon, tous gratuits avec attribution, SVG disponible) : pièce € 1071225, bananes 4953069, tête de vache 15197064, fromage 517510, crevette 1380810, croissant 2490819, café 3738041, bouteille 3865098, livre 864685, bulles 4211128. Bouteille et bulles peu lisibles à 20 px ; styles et épaisseurs de trait mélangés (6 auteurs).

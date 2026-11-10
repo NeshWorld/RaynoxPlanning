@@ -1,12 +1,13 @@
 // DONNÉES FICTIVES de la simulation. Aucune personne réelle (D-021).
 // Les horaires sont des « modèles » hebdomadaires, rejoués pour chaque semaine.
 
-import type { AbsenceKind, GlobalRole, Level } from '../types';
+import type { AbsenceKind, DepartmentIconName, GlobalRole, Level } from '../types';
 
 export interface MockDepartment {
   id: string;
   name: string;
   paletteColor: string;
+  icon: DepartmentIconName;
   sortOrder: number;
 }
 
@@ -33,9 +34,16 @@ type DayTemplate = [string, string][];
 type WeekTemplate = [DayTemplate, DayTemplate, DayTemplate, DayTemplate, DayTemplate, DayTemplate, DayTemplate];
 
 export const departments: MockDepartment[] = [
-  { id: 'd-cai', name: 'Caisses', paletteColor: 'blue', sortOrder: 1 },
-  { id: 'd-fl', name: 'Fruits et légumes', paletteColor: 'green', sortOrder: 2 },
-  { id: 'd-bou', name: 'Boucherie', paletteColor: 'plum', sortOrder: 3 },
+  { id: 'd-cai', name: 'Caisses', paletteColor: 'blue', icon: 'coins', sortOrder: 1 },
+  { id: 'd-fl', name: 'Fruits et légumes', paletteColor: 'green', icon: 'banana', sortOrder: 2 },
+  { id: 'd-bou', name: 'Boucherie', paletteColor: 'plum', icon: 'cow', sortOrder: 3 },
+  { id: 'd-cou', name: 'Coupe (charcuterie, fromage)', paletteColor: 'olive', icon: 'cheese', sortOrder: 4 },
+  { id: 'd-poi', name: 'Poissonnerie', paletteColor: 'teal', icon: 'shrimp', sortOrder: 5 },
+  { id: 'd-bla', name: 'Boulangerie', paletteColor: 'brown', icon: 'croissant', sortOrder: 6 },
+  { id: 'd-epi', name: 'Épicerie / sec', paletteColor: 'violet', icon: 'coffee', sortOrder: 7 },
+  { id: 'd-liq', name: 'Liquides', paletteColor: 'indigo', icon: 'bottle', sortOrder: 8 },
+  { id: 'd-baz', name: 'Bazar', paletteColor: 'rose', icon: 'book', sortOrder: 9 },
+  { id: 'd-dph', name: 'DPH (hygiène)', paletteColor: 'slate', icon: 'tissues', sortOrder: 10 },
 ];
 
 export const employees: MockEmployee[] = [
@@ -48,6 +56,20 @@ export const employees: MockEmployee[] = [
   { id: 'e-lina', firstName: 'Lina', lastName: 'Roussel', homeDepartmentId: 'd-fl', weeklyContractMinutes: 1440 },
   { id: 'e-hugo', firstName: 'Hugo', lastName: 'Perrin', homeDepartmentId: 'd-bou', weeklyContractMinutes: 2100 },
   { id: 'e-manon', firstName: 'Manon', lastName: 'Diallo', homeDepartmentId: 'd-bou', weeklyContractMinutes: 1200 },
+  { id: 'e-louis', firstName: 'Louis', lastName: 'Fabre', homeDepartmentId: 'd-cou', weeklyContractMinutes: 2100 },
+  { id: 'e-amel', firstName: 'Amel', lastName: 'Haddad', homeDepartmentId: 'd-cou', weeklyContractMinutes: 1440 },
+  { id: 'e-yann', firstName: 'Yann', lastName: 'Le Goff', homeDepartmentId: 'd-poi', weeklyContractMinutes: 2100 },
+  { id: 'e-chloe', firstName: 'Chloé', lastName: 'Marchand', homeDepartmentId: 'd-poi', weeklyContractMinutes: 1440 },
+  { id: 'e-paul', firstName: 'Paul', lastName: 'Besnard', homeDepartmentId: 'd-bla', weeklyContractMinutes: 2100 },
+  { id: 'e-lea', firstName: 'Léa', lastName: 'Vasseur', homeDepartmentId: 'd-bla', weeklyContractMinutes: 1440 },
+  { id: 'e-mehdi', firstName: 'Mehdi', lastName: 'Benali', homeDepartmentId: 'd-epi', weeklyContractMinutes: 2100 },
+  { id: 'e-julie', firstName: 'Julie', lastName: 'Carré', homeDepartmentId: 'd-epi', weeklyContractMinutes: 1440 },
+  { id: 'e-tom', firstName: 'Tom', lastName: 'Lefebvre', homeDepartmentId: 'd-liq', weeklyContractMinutes: 2100 },
+  { id: 'e-nora', firstName: 'Nora', lastName: 'Aubert', homeDepartmentId: 'd-liq', weeklyContractMinutes: 1440 },
+  { id: 'e-adam', firstName: 'Adam', lastName: 'Gauthier', homeDepartmentId: 'd-baz', weeklyContractMinutes: 2100 },
+  { id: 'e-emma', firstName: 'Emma', lastName: 'Royer', homeDepartmentId: 'd-baz', weeklyContractMinutes: 1440 },
+  { id: 'e-sami', firstName: 'Sami', lastName: 'Mercier', homeDepartmentId: 'd-dph', weeklyContractMinutes: 2100 },
+  { id: 'e-zoe', firstName: 'Zoé', lastName: 'Henry', homeDepartmentId: 'd-dph', weeklyContractMinutes: 1440 },
 ];
 
 /** Comptes de test de la simulation : n'importe quel mot de passe non vide est accepté. */
@@ -87,6 +109,19 @@ export const templates: Record<string, Record<string, WeekTemplate>> = {
     'e-hugo': [off, d('07:00-14:00'), d('07:00-14:00'), d('07:00-14:00'), d('07:00-14:00'), d('07:00-14:00'), off],
     'e-manon': [off, off, off, d('14:00-19:00'), d('14:00-19:00'), d('09:00-14:00'), d('09:00-14:00')],
   },
+  // Rayons ajoutés pour faire apparaître toutes les icônes : un temps plein (35 h) et un temps partiel (24 h).
+  ...Object.fromEntries(([
+    ['d-cou', 'e-louis', 'e-amel', '08:00-15:00', '14:00-20:00'],
+    ['d-poi', 'e-yann', 'e-chloe', '06:30-13:30', '13:00-19:00'],
+    ['d-bla', 'e-paul', 'e-lea', '05:00-12:00', '07:00-13:00'],
+    ['d-epi', 'e-mehdi', 'e-julie', '06:00-13:00', '14:00-20:00'],
+    ['d-liq', 'e-tom', 'e-nora', '07:00-14:00', '13:00-19:00'],
+    ['d-baz', 'e-adam', 'e-emma', '09:00-16:00', '14:00-20:00'],
+    ['d-dph', 'e-sami', 'e-zoe', '07:00-14:00', '13:00-19:00'],
+  ] as const).map(([dept, full, part, fullDay, partDay]): [string, Record<string, WeekTemplate>] => [dept, {
+    [full]: [d(fullDay), d(fullDay), off, d(fullDay), d(fullDay), d(fullDay), off],
+    [part]: [off, off, d(partDay), d(partDay), off, d(partDay), d(partDay)],
+  }])),
 };
 
 /**
@@ -107,12 +142,14 @@ export const lastPublishedWeek: Record<string, string> = {
   'd-cai': '2026-W44',
   'd-fl': '2026-W44',
   'd-bou': '2026-W44',
+  ...Object.fromEntries(['d-cou', 'd-poi', 'd-bla', 'd-epi', 'd-liq', 'd-baz', 'd-dph'].map((id) => [id, '2026-W46'])),
 };
 /** Dernière semaine qui a un brouillon sauvegardé (au-delà : NEVER_SAVED). */
 export const lastSavedWeek: Record<string, string> = {
   'd-cai': '2026-W45',
   'd-fl': '2026-W45',
   'd-bou': '2026-W44',
+  ...Object.fromEntries(['d-cou', 'd-poi', 'd-bla', 'd-epi', 'd-liq', 'd-baz', 'd-dph'].map((id) => [id, '2026-W47'])),
 };
 
 export const absences: { id: string; employeeId: string; kind: AbsenceKind; startDate: string; endDate: string }[] = [

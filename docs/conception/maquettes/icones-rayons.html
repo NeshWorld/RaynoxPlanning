@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Icônes des rayons</title>
+<style>
+  :root {
+    --bg: #e3e7ec; --surface: #fff; --surface-2: #e8ecf1; --border: #b4bcc7; --text: #0f1216; --muted: #414955; --focus: #1d4ed8;
+    --c1: #1f5fa8; --c2: #1b5e20; --c3: #8e3a8a; --c4: #a3461a; --c5: #0e6e78; --c6: #8a5a00; --c7: #5b4636; --c8: #2b5fb8; --c9: #6b4fa0; --c10: #a12d5a;
+  }
+  .dark {
+    --bg: #111317; --surface: #1a1d23; --surface-2: #232730; --border: #363c47; --text: #e9ebef; --muted: #a7afbb; --focus: #8ab4ff;
+    --c1: #6ea8ee; --c2: #6cc070; --c3: #d487cf; --c4: #f0955e; --c5: #5fc7d1; --c6: #e3b341; --c7: #c9a98d; --c8: #8fb1f0; --c9: #b9a2e6; --c10: #ee8fb3;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, "Segoe UI", sans-serif; background: #c9cfd6; color: #0f1216; }
+  header.page { padding: 1rem 1.25rem .25rem; max-width: 1200px; margin: 0 auto; }
+  header.page h1 { margin: 0 0 .25rem; font-size: 1.3rem; }
+  header.page p { margin: .25rem 0; max-width: 70ch; }
+  .themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(520px, 1fr)); gap: 1rem; padding: 1rem 1.25rem 2rem; max-width: 1200px; margin: 0 auto; }
+  .theme { background: var(--bg); color: var(--text); border-radius: 12px; padding: 1rem; }
+  .theme h2 { margin: 0 0 .75rem; font-size: 1rem; }
+  .theme h3 { margin: 1.1rem 0 .5rem; font-size: .9rem; color: var(--muted); font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: .5rem; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: .6rem .3rem .5rem; text-align: center; display: grid; justify-items: center; gap: .3rem; }
+  .card .num { font-size: 11px; color: var(--muted); }
+  .card .name { font-size: 12px; font-weight: 600; line-height: 1.2; }
+  .ico { width: 44px; height: 44px; }
+  .ico svg { width: 100%; height: 100%; }
+  svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .fill { fill: currentColor; stroke: none; }
+  .small-row { display: flex; gap: .9rem; align-items: center; flex-wrap: wrap; }
+  .small-row svg { width: 20px; height: 20px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: .3rem; }
+  .tab { display: inline-flex; align-items: center; gap: .4rem; min-height: 36px; padding: 0 .7rem; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); color: var(--dept); font-size: 13px; }
+  .tab span { color: var(--text); }
+  .tab svg { width: 20px; height: 20px; }
+  .tab.active { border-color: var(--dept); border-width: 2px; font-weight: 700; }
+  .tab.icon-only { width: 40px; padding: 0; justify-content: center; }
+  .note { font-size: 12px; color: var(--muted); margin-top: .4rem; }
+  .variant { outline: 2px dashed var(--focus); outline-offset: -4px; }
+</style>
+</head>
+<body>
+
+<!-- Les 12 dessins, définis une fois et réutilisés partout (taille 24 × 24, trait de 1,7). -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- 1. Caisses : une pile de pièces et une pièce devant -->
+    <symbol id="i-caisses" viewBox="0 0 24 24">
+      <ellipse cx="8.5" cy="6.5" rx="5.5" ry="2.2"/>
+      <path d="M3 6.5v7c0 1.2 2.5 2.2 5.5 2.2"/>
+      <path d="M3 10c0 1.2 2.5 2.2 5.5 2.2"/>
+      <path d="M14 6.5v3"/>
+      <circle cx="15.5" cy="15.5" r="5.5"/>
+      <circle cx="15.5" cy="15.5" r="2.6"/>
+    </symbol>
+    <!-- 2. Fruits et légumes : une banane -->
+    <symbol id="i-fl" viewBox="0 0 24 24">
+      <path d="M4 10.5c1 8 13 10.5 16-1.5l-.3-2.5C17.5 12.5 12.5 14.5 7.5 12.5 6 12 5 11.3 4 10.5Z"/>
+      <path d="M19.7 6.5l.8-2.7"/>
+      <path d="M8 14.6c3 1.4 7 1.2 10-1.6"/>
+      <path d="M4 10.5l-.8 1"/>
+    </symbol>
+    <!-- 3. Boucherie : une petite tête de vache -->
+    <symbol id="i-boucherie" viewBox="0 0 24 24">
+      <path d="M8 5.5C6.8 4.4 6.6 3 7.2 1.8"/>
+      <path d="M16 5.5c1.2-1.1 1.4-2.5.8-3.7"/>
+      <path d="M6.5 8.3 2.8 7.6l2.3 2.7"/>
+      <path d="M17.5 8.3l3.7-.7-2.3 2.7"/>
+      <path d="M8 5.5h8c1.1 0 2 .9 2 2v4.3L16.3 14.6H7.7L6 11.8V7.5c0-1.1.9-2 2-2Z"/>
+      <ellipse cx="12" cy="17.6" rx="4.6" ry="3.1"/>
+      <circle class="fill" cx="10.2" cy="17.6" r=".7"/>
+      <circle class="fill" cx="13.8" cy="17.6" r=".7"/>
+      <circle class="fill" cx="9.6" cy="9.8" r=".85"/>
+      <circle class="fill" cx="14.4" cy="9.8" r=".85"/>
+    </symbol>
+    <!-- 4. Coupe (charcuterie, fromage) : une meule entamée -->
+    <symbol id="i-coupe" viewBox="0 0 24 24">
+      <path d="M20 8A8 3.5 0 1 0 12 11.5V8h8"/>
+      <path d="M4 8v6c0 1.9 3.6 3.5 8 3.5"/>
+      <path d="M12 8v9.5"/>
+      <path d="M12 14h8V8"/>
+      <circle class="fill" cx="16.2" cy="11" r=".9"/>
+      <circle class="fill" cx="14" cy="12.6" r=".6"/>
+      <circle class="fill" cx="7.5" cy="14" r=".8"/>
+    </symbol>
+    <!-- 5. Poissonnerie : une petite crevette -->
+    <symbol id="i-poisson" viewBox="0 0 24 24">
+      <path d="M16 4.5C9.5 4.5 5 8.5 5 13.5c0 3.2 2.2 5.6 5 6.3"/>
+      <path d="M16 9c-3.5 0-6 2.2-6 5 0 1.5.7 2.6 1.8 3.3"/>
+      <path d="M16 4.5a2.25 2.25 0 0 1 0 4.5"/>
+      <path d="M10 19.8 8 22M10.9 18.6l-.4 3.2M11.8 17.3l1.6 2.9"/>
+      <path d="M8.4 9.2l3.1 2.5M6.2 13l4 .6M7.3 16.8l3.2-1.5"/>
+      <circle class="fill" cx="16.4" cy="6.6" r=".85"/>
+      <path d="M18.2 5.6c1.6-.6 2.6-2 2.6-3.6"/>
+      <path d="M18.2 7.6c1.9.5 3 .1 3.7-.9"/>
+    </symbol>
+    <!-- 6. Boulangerie : un croissant -->
+    <symbol id="i-boulangerie" viewBox="0 0 24 24">
+      <path d="M12 6c-2 0-3.5 1.6-3.5 4.2 0 2.6 1.5 6 3.5 6s3.5-3.4 3.5-6C15.5 7.6 14 6 12 6Z"/>
+      <path d="M8.6 8C6 8.3 4.5 10.1 4 12.6c1 1 2.6 1.8 5.4 2"/>
+      <path d="M15.4 8c2.6.3 4.1 2.1 4.6 4.6-1 1-2.6 1.8-5.4 2"/>
+      <path d="M4 12.6c-.8 1-.9 2.5-.3 3.5 1.2 0 2.6-.5 3.6-1.6"/>
+      <path d="M20 12.6c.8 1 .9 2.5.3 3.5-1.2 0-2.6-.5-3.6-1.6"/>
+    </symbol>
+    <!-- 7. Épicerie / sec : un grain de café -->
+    <symbol id="i-epicerie" viewBox="0 0 24 24">
+      <g transform="rotate(35 12 12)">
+        <ellipse cx="12" cy="12" rx="6" ry="8.5"/>
+        <path d="M12 3.5c-2 3 2 5.5 0 8.5s2 5.5 0 8.5"/>
+      </g>
+    </symbol>
+    <!-- 8. Liquides : une bouteille d'eau -->
+    <symbol id="i-liquides" viewBox="0 0 24 24">
+      <rect x="10" y="2.2" width="4" height="2.8" rx=".6"/>
+      <path d="M10 5l-.6 2C8 8 7.5 9.4 7.5 11v9c0 .9.7 1.6 1.6 1.6h5.8c.9 0 1.6-.7 1.6-1.6v-9c0-1.6-.5-3-1.9-4L14 5"/>
+      <path d="M7.5 13.2h9M7.5 17.5h9"/>
+      <path d="M11.2 14.8c.5.5 1.1.5 1.6 0"/>
+    </symbol>
+    <!-- 9. Bazar : un livre ouvert -->
+    <symbol id="i-bazar" viewBox="0 0 24 24">
+      <path d="M3 5.5c3-1 6-1 9 1 3-2 6-2 9-1v13c-3-1-6-1-9 1-3-2-6-2-9-1Z"/>
+      <path d="M12 6.5v13"/>
+      <path d="M5.5 9c1.7-.3 3.2-.1 4.5.5M5.5 12c1.7-.3 3.2-.1 4.5.5M14 9.5c1.3-.6 2.8-.8 4.5-.5"/>
+    </symbol>
+    <!-- 10a. DPH, variante A : une boîte de mouchoirs -->
+    <symbol id="i-dph-a" viewBox="0 0 24 24">
+      <path d="M5 12.5 3.5 20.5h17L19 12.5Z"/>
+      <path d="M5 12.5h14"/>
+      <path d="M9.5 12.5c-.8-2.3.2-4.6 2-5.6-.2 1.3.5 2.2 1.6 2.3.9-.2 1.4-1 1.3-2.2 1.3 1.4 1.6 3.4.9 5.5"/>
+      <path d="M8.5 16.5h7"/>
+    </symbol>
+    <!-- 10b. DPH, variante B : un flacon à pompe (savon) -->
+    <symbol id="i-dph-b" viewBox="0 0 24 24">
+      <path d="M9 9.5h6c1.1 0 2 .9 2 2v8c0 1.1-.9 2-2 2H9c-1.1 0-2-.9-2-2v-8c0-1.1.9-2 2-2Z"/>
+      <path d="M11 9.5V7h2v2.5"/>
+      <path d="M10 4.5h5.5v2.5M15.5 4.5h2"/>
+      <circle cx="10.5" cy="15.5" r="1.3"/>
+      <circle cx="13.6" cy="13.6" r=".8"/>
+      <circle cx="13.4" cy="17.6" r=".7"/>
+    </symbol>
+  </defs>
+</svg>
+
+<header class="page">
+  <h1>Icônes des rayons — maquette</h1>
+  <p>Dessins originaux, en trait (pas d’émoji), même épaisseur pour tous. Ils prennent automatiquement la couleur du rayon et s’adaptent au mode clair et au mode sombre.</p>
+  <p><strong>DPH</strong> : deux propositions (encadrées en pointillés). Les couleurs des 10 rayons sont provisoires : la palette actuelle n’en a que 3.</p>
+</header>
+
+<div class="themes">
+  <section class="theme">
+    <h2>Mode clair</h2>
+    <div class="grid" id="grid-light"></div>
+    <h3>En petit (taille réelle dans les onglets)</h3>
+    <div class="small-row" id="small-light"></div>
+    <h3>Option 1 — icône + nom</h3>
+    <div class="tabs" id="tabs-text-light"></div>
+    <h3>Option 2 — icône seule (le nom apparaît au survol)</h3>
+    <div class="tabs" id="tabs-icon-light"></div>
+  </section>
+
+  <section class="theme dark">
+    <h2>Mode sombre</h2>
+    <div class="grid" id="grid-dark"></div>
+    <h3>En petit (taille réelle dans les onglets)</h3>
+    <div class="small-row" id="small-dark"></div>
+    <h3>Option 1 — icône + nom</h3>
+    <div class="tabs" id="tabs-text-dark"></div>
+    <h3>Option 2 — icône seule (le nom apparaît au survol)</h3>
+    <div class="tabs" id="tabs-icon-dark"></div>
+  </section>
+</div>
+
+<script>
+  const rayons = [
+    ['i-caisses', 'Caisses', 1], ['i-fl', 'Fruits et légumes', 2], ['i-boucherie', 'Boucherie', 3],
+    ['i-coupe', 'Coupe (charcuterie, fromage)', 4], ['i-poisson', 'Poissonnerie', 5], ['i-boulangerie', 'Boulangerie', 6],
+    ['i-epicerie', 'Épicerie / sec', 7], ['i-liquides', 'Liquides', 8], ['i-bazar', 'Bazar', 9],
+    ['i-dph-a', 'DPH — variante A', 10], ['i-dph-b', 'DPH — variante B', 10],
+  ];
+  const use = (id) => `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#${id}"/></svg>`;
+  for (const mode of ['light', 'dark']) {
+    document.getElementById(`grid-${mode}`).innerHTML = rayons.map(([id, name, c], i) =>
+      `<div class="card ${id.startsWith('i-dph') ? 'variant' : ''}" style="color: var(--c${c})">
+         <span class="num">${i < 10 ? i + 1 : '10'}</span><span class="ico">${use(id)}</span><span class="name" style="color: var(--text)">${name}</span>
+       </div>`).join('');
+    document.getElementById(`small-${mode}`).innerHTML = rayons.map(([id, , c]) => `<span style="color: var(--c${c})">${use(id)}</span>`).join('');
+    const tabs = rayons.slice(0, 10);
+    document.getElementById(`tabs-text-${mode}`).innerHTML = tabs.map(([id, name, c], i) =>
+      `<span class="tab ${i === 0 ? 'active' : ''}" style="--dept: var(--c${c})">${use(id)}<span>${name.replace(' — variante A', '').replace(' (charcuterie, fromage)', '')}</span></span>`).join('');
+    document.getElementById(`tabs-icon-${mode}`).innerHTML = tabs.map(([id, name, c], i) =>
+      `<span class="tab icon-only ${i === 0 ? 'active' : ''}" style="--dept: var(--c${c})" title="${name}">${use(id)}</span>`).join('');
+  }
+</script>
+</body>
+</html>

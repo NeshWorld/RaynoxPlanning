@@ -9,10 +9,15 @@ export type Level = 'READ' | 'EDIT';
 export type GlobalRole = 'SUPER_ADMIN' | 'STANDARD';
 export type PaletteColor = string; // identifiant de palette (« blue », « plum »…), jamais un code couleur
 
+/** Icône du rayon (liste fermée, comme la palette). Ajout du 2026-11-10, à reporter dans les contrats. */
+export type DepartmentIconName =
+  | 'coins' | 'banana' | 'cow' | 'cheese' | 'shrimp' | 'croissant' | 'coffee' | 'bottle' | 'book' | 'tissues';
+
 export interface DepartmentRef {
   id: string;
   name: string;
   paletteColor: PaletteColor;
+  icon?: DepartmentIconName;
 }
 
 // ---------- §2.3 GET /api/v1/me ----------
@@ -213,6 +218,33 @@ export interface WeekView {
   absences: Absence[];
   notes: DayNote[];
   alerts: Alert[];
+}
+
+// ---------- §3.4 POST …/weeks/{isoWeek}/draft/save ----------
+
+export interface ShiftInput {
+  employeeId: string;
+  workDate: string;
+  start: string;
+  end: string;
+  endsNextDay: boolean;
+}
+
+export interface DraftSaveRequest {
+  expectedDraftVersion: number;
+  // `transfer` (changer un créneau de rayon) : pas encore utilisé par l'interface.
+  changes: {
+    create: (ShiftInput & { ref: string })[];
+    update: (ShiftInput & { id: string })[];
+    delete: string[];
+  };
+}
+
+export interface DraftSaveResponse {
+  draftVersion: number;
+  replayed: boolean;
+  createdIds: Record<string, string>;
+  week: WeekView;
 }
 
 // ---------- §3.6 GET /api/v1/me/schedule ----------
