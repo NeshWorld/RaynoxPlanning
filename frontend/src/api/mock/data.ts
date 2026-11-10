@@ -55,7 +55,7 @@ export const departments: MockDepartment[] = [
   { id: 'd-epi', name: 'Épicerie / sec', paletteColor: 'violet', icon: 'coffee', sortOrder: 7 },
   { id: 'd-liq', name: 'Liquides', paletteColor: 'indigo', icon: 'bottle', sortOrder: 8 },
   { id: 'd-baz', name: 'Bazar', paletteColor: 'rose', icon: 'book', sortOrder: 9 },
-  { id: 'd-dph', name: 'DPH (hygiène)', paletteColor: 'slate', icon: 'tissues', sortOrder: 10 },
+  { id: 'd-dph', name: 'DPH (hygiène)', paletteColor: 'slate', icon: 'soap', sortOrder: 10 },
 ];
 
 export const employees: MockEmployee[] = [

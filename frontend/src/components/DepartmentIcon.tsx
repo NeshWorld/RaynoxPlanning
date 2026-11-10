@@ -62,9 +62,9 @@ const DRAWINGS: Record<DepartmentIconName, ReactElement> = {
   book: (
     <path d="M3 5.5c3-1 6-1 9 1 3-2 6-2 9-1v13c-3-1-6-1-9 1-3-2-6-2-9-1ZM12 6.5v13M5.5 9c1.7-.3 3.2-.1 4.5.5M5.5 12c1.7-.3 3.2-.1 4.5.5M14 9.5c1.3-.6 2.8-.8 4.5-.5" />
   ),
-  // DPH : variante encore à choisir (A = mouchoirs, B = savon) ; A en attendant.
-  tissues: (
-    <path d="M5 12.5 3.5 20.5h17L19 12.5ZM5 12.5h14M9.5 12.5c-.8-2.3.2-4.6 2-5.6-.2 1.3.5 2.2 1.6 2.3.9-.2 1.4-1 1.3-2.2 1.3 1.4 1.6 3.4.9 5.5M8.5 16.5h7" />
+  // DPH : flacon de savon à pompe et sa goutte (en attendant l'icône Flaticon choisie).
+  soap: (
+    <path d="M8 10.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-7.5a2 2 0 0 1 2-2ZM10 10.5V7.5h3v3M8.5 4.5h7M11.5 4.5v3M15.5 4.5H17M20 9.3c0 .9-.7 1.6-1.5 1.6S17 10.2 17 9.3c0-.9 1.5-2.6 1.5-2.6S20 8.4 20 9.3Z" />
   ),
 };
 
@@ -73,7 +73,7 @@ export const ICON_SHOWCASE: readonly { icon: DepartmentIconName; palette: string
   { icon: 'coins', palette: 'blue' }, { icon: 'banana', palette: 'green' }, { icon: 'cow', palette: 'plum' },
   { icon: 'cheese', palette: 'olive' }, { icon: 'shrimp', palette: 'teal' }, { icon: 'croissant', palette: 'brown' },
   { icon: 'coffee', palette: 'violet' }, { icon: 'bottle', palette: 'indigo' }, { icon: 'book', palette: 'rose' },
-  { icon: 'tissues', palette: 'slate' },
+  { icon: 'soap', palette: 'slate' },
 ];
 
 export function DepartmentIcon({ name, size = 20 }: { name?: DepartmentIconName; size?: number }) {
