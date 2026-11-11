@@ -16,6 +16,14 @@ interface Props {
   onShiftDragStart?: (e: DragEvent, shift: Shift) => void;
 }
 
+// Un toucher ou un clic ailleurs referme la bulle d'alerte ouverte (le clic sur une alerte,
+// lui, ne remonte pas jusqu'ici : voir stopPropagation plus bas).
+document.addEventListener('click', (e) => {
+  document.querySelectorAll('details.alert-pop[open]').forEach((d) => {
+    if (!d.contains(e.target as Node)) d.removeAttribute('open');
+  });
+});
+
 /** Cellule jour (L08 §2.4) : alertes, créneaux, coupure, renforts, pied « 7 h · pause 21 min ». */
 export function DayCell({ week, index, employeeId, homeDepartmentId, date, onShiftDragStart }: Props) {
   const absence = index.absenceOn(employeeId, date);
@@ -43,7 +51,8 @@ export function DayCell({ week, index, employeeId, homeDepartmentId, date, onShi
         return (
           // Clic sur l'alerte → détail. Le clic et les touches ne remontent pas à la case
           // (sinon ils ouvriraient aussi le panneau ou la saisie rapide).
-          <details key={i} className="alert-pop" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          // name commun : le navigateur n'en laisse qu'une ouverte à la fois (accordéon exclusif).
+          <details key={i} name="alerte" className="alert-pop" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
             <summary className={`alert-badge ${a.severity === 'INFO' ? 'info' : ''} ${a.code === 'SHORT_NOTICE_CHANGE' ? 'clock' : ''}`}>
               <span aria-hidden="true">{a.code === 'SHORT_NOTICE_CHANGE' ? '◷' : a.severity === 'INFO' ? 'ⓘ' : '⚠'}</span> {alertShort(a)}
             </summary>
