@@ -137,3 +137,11 @@ Notées pendant une discussion, **pas encore décidées**. À trancher avant ou 
     - dans les contrats (`GET /api/v1/on-call/{YYYY-MM}`, `PUT /api/v1/on-call/{date}/{slot}` : un PUT, idempotent par nature) ;
     - dans le schéma (une table `on_call` : date, demi-journée, compte, unique sur date + demi-journée ; le droit est un booléen sur le compte ou une ligne de délégation) ;
     - dans les rôles L04.
+- **F-9 — Rayon Frais et postes (« casquettes »)** (propriétaire, 2026-11-11).
+  - **Rayon Frais ajouté** à l'aperçu, rangé après la Coupe. Couleur provisoire **bleu ciel** (`sky`), à vérifier pour le contraste comme les autres (L08 §13). Pas d'orange : cette couleur est réservée aux alertes.
+  - **Icône** : pour l'instant un **cercle pointillé vide**. Le propriétaire choisit l'icône sur Flaticon. Le Frais n'est pas encore dans le carrousel de la page de connexion : il y entrera avec sa vraie icône.
+  - **Surgelés** : aujourd'hui, c'est le responsable de la Boucherie qui s'en occupe. Si l'entreprise grandit, il faudra séparer.
+  - **Idée : les postes.** Dans Administration, le responsable de magasin attribue des **postes**, et chaque poste couvre **un ou plusieurs rayons**. Exemple : le poste « Responsable Boucherie » couvre la Boucherie et les Surgelés. Pour un remplacement, la personne reçoit le poste **en plus** du sien : deux casquettes.
+    - Modèle envisagé : personne → poste → rayons, avec une table de liaison `poste_rayon`.
+    - Cela change le **modèle de droits** (D-015, L04) : à concevoir avant de coder.
+    - **Questions ouvertes** : Surgelés en rayon à part dès maintenant, ou rester dans la Boucherie ? Un remplacement doit-il avoir une date de fin automatique, ou être retiré à la main ?

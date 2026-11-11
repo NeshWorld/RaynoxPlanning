@@ -11,7 +11,7 @@ export type PaletteColor = string; // identifiant de palette (« blue », « plu
 
 /** Icône du rayon (liste fermée, comme la palette). Ajout du 2026-11-10, à reporter dans les contrats. */
 export type DepartmentIconName =
-  | 'coins' | 'banana' | 'cow' | 'cheese' | 'shrimp' | 'croissant' | 'coffee' | 'bottle' | 'book' | 'soap';
+  | 'coins' | 'banana' | 'cow' | 'cheese' | 'fresh' | 'shrimp' | 'croissant' | 'coffee' | 'bottle' | 'book' | 'soap';
 
 export interface DepartmentRef {
   id: string;

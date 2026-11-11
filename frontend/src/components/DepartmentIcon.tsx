@@ -36,6 +36,8 @@ const DRAWINGS: Record<DepartmentIconName, ReactElement> = {
       </g>
     </>
   ),
+  // Frais : EMPLACEMENT VIDE (cercle pointillé) en attendant l'icône Flaticon choisie par le propriétaire.
+  fresh: <circle cx="12" cy="12" r="8.5" strokeDasharray="3 2.5" />,
   shrimp: (
     <>
       <path d="M16 4.5C9.5 4.5 5 8.5 5 13.5c0 3.2 2.2 5.6 5 6.3M16 9c-3.5 0-6 2.2-6 5 0 1.5.7 2.6 1.8 3.3M16 4.5a2.25 2.25 0 0 1 0 4.5" />
@@ -68,7 +70,10 @@ const DRAWINGS: Record<DepartmentIconName, ReactElement> = {
   ),
 };
 
-/** Toutes les icônes avec leur couleur habituelle, pour la page de connexion (aucun nom de rayon : rien n'est révélé avant connexion). */
+/**
+ * Toutes les icônes avec leur couleur habituelle, pour la page de connexion (aucun nom de rayon : rien n'est révélé avant connexion).
+ * Le Frais n'y est pas encore : un cercle vide n'a rien à faire dans le carrousel. À ajouter avec son icône.
+ */
 export const ICON_SHOWCASE: readonly { icon: DepartmentIconName; palette: string }[] = [
   { icon: 'coins', palette: 'blue' }, { icon: 'banana', palette: 'green' }, { icon: 'cow', palette: 'plum' },
   { icon: 'cheese', palette: 'olive' }, { icon: 'shrimp', palette: 'teal' }, { icon: 'croissant', palette: 'brown' },

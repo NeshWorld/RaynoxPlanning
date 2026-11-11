@@ -29,6 +29,7 @@
   --indigo: #3f4fb3; --indigo-tint: #e6e9f8; --indigo-ink: #2a3680;
   --rose: #a12d5a;   --rose-tint: #f8e6ed;   --rose-ink: #6e1d3d;
   --slate: #4b5d73;  --slate-tint: #e8edf3;  --slate-ink: #2f3c4c;
+  --sky: #0a6a9e;    --sky-tint: #e1f1fa;    --sky-ink: #084a6e;   /* Frais (2026-11-11), provisoire */
 
   color-scheme: light;
 }
@@ -60,6 +61,7 @@
     --indigo: #9aa6f0; --indigo-tint: #222944; --indigo-ink: #dde1fb;
     --rose: #ee8fb3;   --rose-tint: #3a1d29;   --rose-ink: #f9d9e5;
     --slate: #a3b6cc;  --slate-tint: #242c37;  --slate-ink: #dbe5f0;
+  --sky: #74c4f0;    --sky-tint: #142e40;    --sky-ink: #d3ecfa;
 
     color-scheme: dark;
   }
@@ -87,6 +89,7 @@
   --indigo: #9aa6f0; --indigo-tint: #222944; --indigo-ink: #dde1fb;
   --rose: #ee8fb3;   --rose-tint: #3a1d29;   --rose-ink: #f9d9e5;
   --slate: #a3b6cc;  --slate-tint: #242c37;  --slate-ink: #dbe5f0;
+  --sky: #74c4f0;    --sky-tint: #142e40;    --sky-ink: #d3ecfa;
 
   color-scheme: dark;
 }
@@ -102,3 +105,4 @@
 .palette-indigo  { --dept: var(--indigo);  --dept-tint: var(--indigo-tint);  --dept-ink: var(--indigo-ink); }
 .palette-rose    { --dept: var(--rose);    --dept-tint: var(--rose-tint);    --dept-ink: var(--rose-ink); }
 .palette-slate   { --dept: var(--slate);   --dept-tint: var(--slate-tint);   --dept-ink: var(--slate-ink); }
+.palette-sky     { --dept: var(--sky);     --dept-tint: var(--sky-tint);     --dept-ink: var(--sky-ink); }
