@@ -16,6 +16,7 @@ export function AppShell() {
   const links = [
     hasPlanning && { to: '/planning', label: 'Planning', icon: '▦' },
     me.user.employeeId && { to: '/mon-planning', label: 'Mon planning', icon: '◷' },
+    { to: '/permanences', label: 'Permanences', icon: '☎' },
     hasPlanning && { to: '/absences', label: 'Absences', icon: '▨' },
     me.capabilities.administration && { to: '/admin', label: 'Administration', icon: '⚙' },
   ].filter(Boolean) as { to: string; label: string; icon: string }[];

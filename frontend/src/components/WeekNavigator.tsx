@@ -32,7 +32,7 @@ export function WeekNavigator({ isoWeek, hrefFor }: { isoWeek: string; hrefFor: 
 }
 
 /** Chevron dessiné : contrairement aux caractères ‹ ›, il reste centré quelle que soit la police. */
-function Chevron({ direction }: { direction: 'left' | 'right' }) {
+export function Chevron({ direction }: { direction: 'left' | 'right' }) {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
       <path

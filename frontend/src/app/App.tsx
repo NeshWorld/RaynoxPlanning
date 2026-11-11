@@ -4,6 +4,7 @@ import { ErrorState } from '../components/common';
 import { WakeGate } from '../components/WakeGate';
 import { LoginPage } from '../pages/LoginPage';
 import { MySchedulePage } from '../pages/MySchedulePage';
+import { OnCallPage } from '../pages/OnCallPage';
 import { AbsencesPage, AdminPage, NotFoundPage } from '../pages/Placeholders';
 import { PlanningPage, PlanningRedirect } from '../pages/PlanningPage';
 import { SessionProvider, useSession } from './session';
@@ -22,6 +23,8 @@ function Routed() {
         <Route path="planning/:departmentId/:isoWeek" element={<PlanningPage />} />
         <Route path="mon-planning" element={<MySchedulePage />} />
         <Route path="mon-planning/:isoWeek" element={<MySchedulePage />} />
+        <Route path="permanences" element={<OnCallPage />} />
+        <Route path="permanences/:month" element={<OnCallPage />} />
         <Route path="absences" element={<AbsencesPage />} />
         <Route path="admin" element={<AdminPage />} />
         <Route path="connexion" element={<Navigate to="/" replace />} />

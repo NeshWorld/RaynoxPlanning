@@ -38,6 +38,8 @@ export interface MockUser {
   globalRole: GlobalRole;
   employeeId: string | null;
   levels: Record<string, Level>; // rayon -> niveau (D-015)
+  /** Droit « gérer les permanences » : UNE seule personne en plus du propriétaire (L11 F-8). */
+  manageOnCall?: true;
 }
 
 /** [début, fin] pour un jour ; un jour peut avoir plusieurs créneaux (journée coupée). */
@@ -92,7 +94,15 @@ export const users: MockUser[] = [
   },
   {
     id: 'u-claire', username: 'c.montel', displayName: 'Claire Montel', globalRole: 'STANDARD',
-    employeeId: null, levels: { 'd-cai': 'EDIT', 'd-fl': 'READ' },
+    employeeId: null, levels: { 'd-cai': 'EDIT', 'd-fl': 'READ' }, manageOnCall: true,
+  },
+  {
+    id: 'u-hugo', username: 'h.perrin', displayName: 'Hugo Perrin', globalRole: 'STANDARD',
+    employeeId: 'e-hugo', levels: { 'd-bou': 'EDIT' },
+  },
+  {
+    id: 'u-paul', username: 'p.besnard', displayName: 'Paul Besnard', globalRole: 'STANDARD',
+    employeeId: 'e-paul', levels: { 'd-bla': 'EDIT' },
   },
   {
     id: 'u-theo', username: 't.bellanger', displayName: 'Théo Bellanger', globalRole: 'STANDARD',
@@ -168,6 +178,9 @@ export const absences: { id: string; employeeId: string; kind: AbsenceKind; star
   { id: 'a-1', employeeId: 'e-ines', kind: 'LEAVE', startDate: at('2026-10-26'), endDate: at('2026-10-31') },
   { id: 'a-2', employeeId: 'e-karim', kind: 'ABSENT', startDate: at('2026-10-27'), endDate: at('2026-10-27') },
   { id: 'a-3', employeeId: 'e-theo', kind: 'ABSENT', startDate: at('2026-11-03'), endDate: at('2026-11-04') },
+  // Deux responsables, pour la colonne « Responsables absents » des permanences (L11 F-8).
+  { id: 'a-4', employeeId: 'e-hugo', kind: 'LEAVE', startDate: at('2026-10-28'), endDate: at('2026-11-06') },
+  { id: 'a-5', employeeId: 'e-paul', kind: 'ABSENT', startDate: at('2026-10-30'), endDate: at('2026-10-30') },
 ];
 
 export const notes: { id: string; date: string; departmentId: string | null; body: string }[] = [

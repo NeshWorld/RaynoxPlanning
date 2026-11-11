@@ -47,7 +47,8 @@ export function LoginPage() {
             <strong>Simulation.</strong> Comptes de test (n’importe quel mot de passe) :
             <ul>
               <li><code>admin</code> : administrateur, tous les rayons</li>
-              <li><code>c.montel</code> : Édition sur Caisses, Lecture sur Fruits et légumes</li>
+              <li><code>c.montel</code> : Édition sur Caisses, Lecture sur Fruits et légumes, gère les permanences</li>
+              <li><code>h.perrin</code> : responsable Boucherie</li>
               <li><code>t.bellanger</code> : salarié, Lecture sur Caisses</li>
             </ul>
           </aside>

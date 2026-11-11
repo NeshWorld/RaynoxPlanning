@@ -1,4 +1,6 @@
-import type { DraftSaveRequest, DraftSaveResponse, Me, MySchedule, WeekMode, WeekView } from './types';
+import type {
+  DraftSaveRequest, DraftSaveResponse, Me, MySchedule, OnCallMonth, OnCallSlot, WeekMode, WeekView,
+} from './types';
 
 /**
  * Tout ce que l'interface peut demander au serveur. Les écrans ne connaissent QUE cette
@@ -28,4 +30,12 @@ export interface ApiClient {
    * Jamais réessayée automatiquement.
    */
   saveDraft(departmentId: string, isoWeek: string, body: DraftSaveRequest, idempotencyKey: string): Promise<DraftSaveResponse>;
+  /** GET /api/v1/on-call/{YYYY-MM} : les permanences du mois, pour tout utilisateur connecté. */
+  getOnCallMonth(month: string): Promise<OnCallMonth>;
+  /**
+   * PUT /api/v1/on-call/{date}/{slot} : `userId` null = « à pourvoir ». Renvoie le mois recalculé.
+   * 403 sans le droit « gérer les permanences ». Pas de clé d'idempotence : un PUT envoie la valeur
+   * FINALE (« Claire le matin du 12 »), le rejouer donne le même résultat.
+   */
+  setOnCall(date: string, slot: OnCallSlot, userId: string | null): Promise<OnCallMonth>;
 }

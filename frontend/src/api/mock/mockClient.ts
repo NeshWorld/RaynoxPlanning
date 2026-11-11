@@ -12,7 +12,7 @@ import type { ApiClient } from '../client';
 import { ApiError, ServerUnavailableError } from '../errors';
 import type {
   Absence, Alert, DayNote, DraftSaveRequest, DraftSaveResponse, ExternalShift, Level, Me, MySchedule,
-  MyScheduleWeek, Shift, ShiftInput, WeekDay, WeekEmployee, WeekMode, WeekView,
+  MyScheduleWeek, OnCallMonth, OnCallPerson, OnCallSlot, Shift, ShiftInput, WeekDay, WeekEmployee, WeekMode, WeekView,
 } from '../types';
 import { addDays, daysBetween, isValidIsoWeek, todayInParis, weekDates, weekStart } from '../../lib/dates';
 import { shiftMinutes } from '../../lib/durations';
@@ -103,6 +103,16 @@ export class MockApiClient implements ApiClient {
   async saveDraft(departmentId: string, isoWeek: string, body: DraftSaveRequest, idempotencyKey: string): Promise<DraftSaveResponse> {
     await this.network();
     return saveDraft(this.currentUser(), departmentId, isoWeek, body, idempotencyKey);
+  }
+
+  async getOnCallMonth(month: string): Promise<OnCallMonth> {
+    await this.network();
+    return buildOnCallMonth(this.currentUser(), month);
+  }
+
+  async setOnCall(date: string, slot: OnCallSlot, userId: string | null): Promise<OnCallMonth> {
+    await this.network();
+    return setOnCall(this.currentUser(), date, slot, userId);
   }
 }
 
@@ -623,4 +633,88 @@ function buildMySchedule(user: MockUser, isoWeek: string): MySchedule {
     employee: { id: employee.id, displayName: displayName(employee), homeDepartment: { id: home.id, name: home.name, paletteColor: home.paletteColor } },
     weeks: [week],
   };
+}
+
+// ---------------------------------------------------------------------------
+// Permanences du magasin (L11 F-8)
+// ---------------------------------------------------------------------------
+
+const canManageOnCall = (user: MockUser) => user.globalRole === 'SUPER_ADMIN' || user.manageOnCall === true;
+
+/** Responsables : le propriétaire et toute personne avec Édition sur au moins un rayon (réponse 1A). */
+function onCallCandidates(): OnCallPerson[] {
+  return users
+    .filter((u) => u.globalRole === 'SUPER_ADMIN' || Object.values(u.levels).includes('EDIT'))
+    .map((u) => ({ userId: u.id, displayName: u.displayName }));
+}
+
+/** « date|MORNING » -> id du compte. Les valeurs de départ tournent entre les responsables. */
+const onCall = new Map<string, string>();
+let onCallSeeded = false;
+
+function seedOnCall() {
+  if (onCallSeeded) return;
+  onCallSeeded = true;
+  const people = onCallCandidates();
+  const start = addDays(todayInParis(), -40);
+  for (let i = 0; i < 100; i++) {
+    const date = addDays(start, i);
+    if (i % 11 === 7) continue; // quelques demi-journées « à pourvoir », pour l'exemple
+    const morning = people[i % people.length];
+    const afternoon = people[(i + 1) % people.length];
+    if (morning) onCall.set(`${date}|MORNING`, morning.userId);
+    if (afternoon && i % 13 !== 4) onCall.set(`${date}|AFTERNOON`, afternoon.userId);
+  }
+}
+
+/** Responsables (avec une fiche salarié) en congés ou absents ce jour-là. */
+function absentManagersOn(date: string): OnCallMonth['days'][number]['absentManagers'] {
+  return users
+    .filter((u) => u.employeeId && (u.globalRole === 'SUPER_ADMIN' || Object.values(u.levels).includes('EDIT')))
+    .flatMap((u) => {
+      const a = allAbsences.find((x) => x.employeeId === u.employeeId && x.startDate <= date && date <= x.endDate);
+      return a ? [{ userId: u.id, displayName: u.displayName, kind: a.kind }] : [];
+    });
+}
+
+const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
+
+function buildOnCallMonth(user: MockUser, month: string): OnCallMonth {
+  if (!MONTH.test(month)) throw new ApiError(404, 'NOT_FOUND', 'Mois inconnu.');
+  seedOnCall();
+  const people = new Map(onCallCandidates().map((p) => [p.userId, p]));
+  const who = (date: string, slot: OnCallSlot) => people.get(onCall.get(`${date}|${slot}`) ?? '') ?? null;
+  const first = `${month}-01`;
+  const days: OnCallMonth['days'] = [];
+  for (let date = first; date.startsWith(month); date = addDays(date, 1)) {
+    const holiday = holidays[date];
+    days.push({
+      date,
+      holiday: holiday ? { label: holiday } : null,
+      morning: who(date, 'MORNING'),
+      afternoon: who(date, 'AFTERNOON'),
+      absentManagers: absentManagersOn(date),
+    });
+  }
+  const canEdit = canManageOnCall(user);
+  // Projection de droits (D-015) : la liste des responsables n'est envoyée qu'à qui peut modifier.
+  return { month, canEdit, ...(canEdit ? { candidates: [...people.values()] } : {}), days };
+}
+
+function setOnCall(user: MockUser, date: string, slot: OnCallSlot, userId: string | null): OnCallMonth {
+  // Le serveur revérifie TOUT : l'interface masque les listes, mais on ne fait jamais confiance au client.
+  if (!canManageOnCall(user)) {
+    throw new ApiError(403, 'FORBIDDEN', 'Vous ne pouvez pas modifier les permanences.');
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || (slot !== 'MORNING' && slot !== 'AFTERNOON')) {
+    throw new ApiError(404, 'NOT_FOUND', 'Demi-journée inconnue.');
+  }
+  if (userId !== null && !onCallCandidates().some((p) => p.userId === userId)) {
+    throw new ApiError(422, 'ON_CALL_NOT_ELIGIBLE', 'Cette personne ne peut pas être de permanence.');
+  }
+  seedOnCall();
+  const key = `${date}|${slot}`;
+  if (userId === null) onCall.delete(key);
+  else onCall.set(key, userId);
+  return buildOnCallMonth(user, date.slice(0, 7));
 }

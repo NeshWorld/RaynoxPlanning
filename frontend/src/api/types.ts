@@ -290,3 +290,31 @@ export interface MySchedule {
   employee?: { id: string; displayName: string; homeDepartment: DepartmentRef };
   weeks: MyScheduleWeek[];
 }
+
+// ---------- Permanences du magasin (L11 F-8, ajout du 2026-11-11, à reporter dans les contrats) ----------
+// GET /api/v1/on-call/{YYYY-MM} : lisible par TOUT utilisateur connecté.
+// PUT /api/v1/on-call/{date}/{slot} : réservé au droit « gérer les permanences », accordé à UNE
+// personne (moindre privilège) en plus du propriétaire.
+
+export type OnCallSlot = 'MORNING' | 'AFTERNOON';
+
+/** Un responsable (compte avec Édition sur au moins un rayon, ou le propriétaire). */
+export interface OnCallPerson {
+  userId: string;
+  displayName: string;
+}
+
+export interface OnCallMonth {
+  month: string; // « 2026-11 »
+  canEdit: boolean;
+  /** Personnes qu'on peut mettre de permanence : ABSENT si l'utilisateur ne peut pas modifier. */
+  candidates?: OnCallPerson[];
+  days: {
+    date: string;
+    holiday: { label: string } | null;
+    morning: OnCallPerson | null; // null = à pourvoir
+    afternoon: OnCallPerson | null;
+    /** Responsables en congés ou absents ce jour-là (seulement ceux qui ont une fiche salarié). */
+    absentManagers: (OnCallPerson & { kind: AbsenceKind })[];
+  }[];
+}

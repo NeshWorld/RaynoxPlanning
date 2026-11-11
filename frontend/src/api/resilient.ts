@@ -17,5 +17,7 @@ export function withWakeHandling(base: ApiClient): ApiClient {
     login: (username, password) => base.login(username, password),
     logout: () => base.logout(),
     saveDraft: (departmentId, isoWeek, body, key) => base.saveDraft(departmentId, isoWeek, body, key),
+    getOnCallMonth: (month) => withWakeRetry(() => base.getOnCallMonth(month)),
+    setOnCall: (date, slot, userId) => base.setOnCall(date, slot, userId),
   };
 }
