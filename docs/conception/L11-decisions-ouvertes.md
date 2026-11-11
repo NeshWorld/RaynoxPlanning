@@ -139,9 +139,13 @@ Notées pendant une discussion, **pas encore décidées**. À trancher avant ou 
     - dans les rôles L04.
 - **F-9 — Rayon Frais et postes (« casquettes »)** (propriétaire, 2026-11-11).
   - **Rayon Frais ajouté** à l'aperçu, rangé après la Coupe. Couleur provisoire **bleu ciel** (`sky`), à vérifier pour le contraste comme les autres (L08 §13). Pas d'orange : cette couleur est réservée aux alertes.
-  - **Icône** : pour l'instant un **cercle pointillé vide**. Le propriétaire choisit l'icône sur Flaticon. Le Frais n'est pas encore dans le carrousel de la page de connexion : il y entrera avec sa vraie icône.
+  - **Icône** : pour l'instant un **cercle pointillé vide**. Icône choisie par le propriétaire le 2026-11-11 : **pot de yaourt 8081902**, auteur affiché « Magnific », style « Super Basic Rounded Lineal » (au trait, comme nos icônes), gratuite avec attribution obligatoire, SVG disponible. Elle n'est **pas encore téléchargée** : ce sera fait avec les autres, après accord. Le Frais n'est pas encore dans le carrousel de la page de connexion : il y entrera avec sa vraie icône.
   - **Surgelés** : aujourd'hui, c'est le responsable de la Boucherie qui s'en occupe. Si l'entreprise grandit, il faudra séparer.
   - **Idée : les postes.** Dans Administration, le responsable de magasin attribue des **postes**, et chaque poste couvre **un ou plusieurs rayons**. Exemple : le poste « Responsable Boucherie » couvre la Boucherie et les Surgelés. Pour un remplacement, la personne reçoit le poste **en plus** du sien : deux casquettes.
     - Modèle envisagé : personne → poste → rayons, avec une table de liaison `poste_rayon`.
     - Cela change le **modèle de droits** (D-015, L04) : à concevoir avant de coder.
     - **Questions ouvertes** : Surgelés en rayon à part dès maintenant, ou rester dans la Boucherie ? Un remplacement doit-il avoir une date de fin automatique, ou être retiré à la main ?
+- **F-10 — Logo de l'application** (propriétaire, 2026-11-11). Un **R arrondi** dessiné sur papier par le propriétaire, nettoyé avec ChatGPT, puis redessiné en SVG : `maquettes/logo-r.svg`.
+  - Le SVG utilise `currentColor`, donc il suit le thème clair ou sombre, et il reste lisible en 16 px.
+  - Côté droits : c'est le dessin du propriétaire, aucun crédit n'est requis. Garder la photo du dessin papier comme preuve.
+  - **À traiter plus tard** : où l'utiliser (onglet du navigateur, écran d'accueil du téléphone, page de connexion, en-tête).
