@@ -36,8 +36,15 @@ const DRAWINGS: Record<DepartmentIconName, ReactElement> = {
       </g>
     </>
   ),
-  // Frais : EMPLACEMENT VIDE (cercle pointillé) en attendant l'icône Flaticon choisie par le propriétaire.
-  fresh: <circle cx="12" cy="12" r="8.5" strokeDasharray="3 2.5" />,
+  // Frais : pot de yaourt à l'opercule entrouvert, avec une goutte de lait (dessin maison, en attendant
+  // l'icône Flaticon 8081902 du lot complet, L11 F-9).
+  fresh: (
+    <>
+      <rect x="4.5" y="4.2" width="15" height="2.8" rx="1" />
+      <path d="M17.5 4.2c1.3-.6 2.1-1.6 2.4-2.8M5.5 7l2 13.2c.1.8.8 1.3 1.6 1.3h5.8c.8 0 1.5-.5 1.6-1.3l2-13.2M6.2 11.5h11.6M6.8 16h10.4" />
+      <path d="M12 12.6c-.8 1-1.2 1.6-1.2 2.1a1.2 1.2 0 0 0 2.4 0c0-.5-.4-1.1-1.2-2.1Z" />
+    </>
+  ),
   shrimp: (
     <>
       <path d="M16 4.5C9.5 4.5 5 8.5 5 13.5c0 3.2 2.2 5.6 5 6.3M16 9c-3.5 0-6 2.2-6 5 0 1.5.7 2.6 1.8 3.3M16 4.5a2.25 2.25 0 0 1 0 4.5" />
@@ -72,11 +79,10 @@ const DRAWINGS: Record<DepartmentIconName, ReactElement> = {
 
 /**
  * Toutes les icônes avec leur couleur habituelle, pour la page de connexion (aucun nom de rayon : rien n'est révélé avant connexion).
- * Le Frais n'y est pas encore : un cercle vide n'a rien à faire dans le carrousel. À ajouter avec son icône.
  */
 export const ICON_SHOWCASE: readonly { icon: DepartmentIconName; palette: string }[] = [
   { icon: 'coins', palette: 'blue' }, { icon: 'banana', palette: 'green' }, { icon: 'cow', palette: 'plum' },
-  { icon: 'cheese', palette: 'olive' }, { icon: 'shrimp', palette: 'teal' }, { icon: 'croissant', palette: 'brown' },
+  { icon: 'cheese', palette: 'olive' }, { icon: 'fresh', palette: 'sky' }, { icon: 'shrimp', palette: 'teal' }, { icon: 'croissant', palette: 'brown' },
   { icon: 'coffee', palette: 'violet' }, { icon: 'bottle', palette: 'indigo' }, { icon: 'book', palette: 'rose' },
   { icon: 'soap', palette: 'slate' },
 ];
