@@ -163,3 +163,7 @@ Notées pendant une discussion, **pas encore décidées**. À trancher avant ou 
     - **comment** le stocker : deux nombres (jour, mois) avec des `CHECK`, ou une date à année fixe. Attention au **29 février**.
   - L03 §2.3 et L05 §1.1 seront mis à jour à ce moment-là. L'ajout se fera par `ALTER TABLE raynox.employee ADD COLUMN …`.
   - Avis RGPD donné à titre informatif : à faire relire par la personne RGPD de l'entreprise avant usage réel.
+- **F-13 — Habillage par saison** (propriétaire, 2026-11-13). Idée artistique pour le frontend : un affichage qui change avec les saisons.
+  - **Plus tard** : le frontend actuel plaît (montré à une personne extérieure), on n'y touche pas pour l'instant.
+  - **Garde-fous à respecter** le jour venu : l'orange, l'ambre et le rouge restent réservés aux alertes (L08 §7), même en automne ; le contraste doit rester lisible en clair et en sombre (L08 §13) ; les animations respectent `prefers-reduced-motion`.
+  - Proposer des maquettes concrètes avant de coder.
