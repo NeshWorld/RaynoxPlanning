@@ -154,3 +154,12 @@ Notées pendant une discussion, **pas encore décidées**. À trancher avant ou 
   - **Plus tard** : remplacer Python par **Rust**, quand le propriétaire sera à l'aise avec le langage (projet OxydeForge).
   - On pourra commencer par **une seule partie**, par exemple le calcul des alertes ou une API en lecture seule.
   - **Ce qui ne change pas** : la base PostgreSQL. Les rôles, schémas, contraintes et triggers restent valables, quel que soit le langage du backend.
+- **F-12 — Anniversaire des salariés (petit gâteau)** (propriétaire, 2026-11-13).
+  - **Choix du propriétaire** : stocker **le jour et le mois seulement**, jamais l'année. L'âge n'est pas utile, et c'est une donnée sensible (minimisation, L05 §1.1).
+  - La donnée est **facultative** : la personne doit **accepter**, et elle peut **retirer** son accord à tout moment.
+  - **À trancher avant d'ajouter la colonne** :
+    - ~~qui voit l'anniversaire~~ **Tranché le 2026-11-13 : toute l'équipe.** Usage réel dans le magasin : un appel au micro à 6 h 30 pour souhaiter l'anniversaire. Puisque tout le monde le voit, le consentement de la personne est d'autant plus important.
+    - **où** le gâteau s'affiche : sur le planning, ou dans Mon planning ?
+    - **comment** le stocker : deux nombres (jour, mois) avec des `CHECK`, ou une date à année fixe. Attention au **29 février**.
+  - L03 §2.3 et L05 §1.1 seront mis à jour à ce moment-là. L'ajout se fera par `ALTER TABLE raynox.employee ADD COLUMN …`.
+  - Avis RGPD donné à titre informatif : à faire relire par la personne RGPD de l'entreprise avant usage réel.
