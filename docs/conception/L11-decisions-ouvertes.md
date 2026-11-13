@@ -149,3 +149,8 @@ Notées pendant une discussion, **pas encore décidées**. À trancher avant ou 
   - Le SVG utilise `currentColor`, donc il suit le thème clair ou sombre, et il reste lisible en 16 px.
   - Côté droits : c'est le dessin du propriétaire, aucun crédit n'est requis. Garder la photo du dessin papier comme preuve.
   - **À traiter plus tard** : où l'utiliser (onglet du navigateur, écran d'accueil du téléphone, page de connexion, en-tête).
+- **F-11 — Backend en Rust, pour plus tard** (propriétaire, 2026-11-13).
+  - **Décision du jour** : le backend se fait en **Python avec Django**. Le but est d'abord de faire tester l'application par l'équipe.
+  - **Plus tard** : remplacer Python par **Rust**, quand le propriétaire sera à l'aise avec le langage (projet OxydeForge).
+  - On pourra commencer par **une seule partie**, par exemple le calcul des alertes ou une API en lecture seule.
+  - **Ce qui ne change pas** : la base PostgreSQL. Les rôles, schémas, contraintes et triggers restent valables, quel que soit le langage du backend.
