@@ -167,3 +167,13 @@ Notées pendant une discussion, **pas encore décidées**. À trancher avant ou 
   - **Plus tard** : le frontend actuel plaît (montré à une personne extérieure), on n'y touche pas pour l'instant.
   - **Garde-fous à respecter** le jour venu : l'orange, l'ambre et le rouge restent réservés aux alertes (L08 §7), même en automne ; le contraste doit rester lisible en clair et en sombre (L08 §13) ; les animations respectent `prefers-reduced-motion`.
   - Proposer des maquettes concrètes avant de coder.
+- **F-14 — Export papier des permanences** (propriétaire, 2026-11-14). Même principe que l'export du planning (F-7) : imprimer le mois de permanences pour l'**afficher sur le tableau en liège**.
+  - **Document séparé** : il ne se mélange pas avec l'export du planning.
+  - On reprend ce qui est déjà décidé pour F-7 : paysage automatique, impression testée sur **Chrome et Edge**.
+  - **Confidentialité** : la colonne « Responsables absents » n'affiche que « congés » ou « absent », jamais le motif (comme à l'écran, F-8).
+  - **À trancher** : qui peut l'imprimer (tout le monde consulte déjà les permanences, F-8) ; faut-il une date d'impression et une zone de signature, comme pour le planning ?
+- **F-15 — Une couleur par responsable sur les permanences** (propriétaire, 2026-11-14). Question d'ergonomie : les responsables aiment avoir leur petite couleur.
+  - **Qui choisit** : l'**administrateur du magasin**, en amont. Les droits exacts sont à voir (L04).
+  - **Garde-fous** : l'orange, l'ambre et le rouge restent réservés aux alertes (L08 §7). C'est d'autant plus important ici que la case de permanence passe déjà en **orange** quand la personne est en congés (F-8). Contraste lisible en clair et en sombre (L08 §13).
+  - **À penser pour l'export papier (F-14)** : une impression en noir et blanc perd les couleurs, donc le **nom** doit toujours rester écrit.
+  - **À trancher** : deux responsables peuvent-ils avoir la même couleur ? La couleur sert-elle aussi ailleurs (planning) ?
