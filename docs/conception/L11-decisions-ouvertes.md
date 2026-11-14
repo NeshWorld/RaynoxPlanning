@@ -177,3 +177,26 @@ Notées pendant une discussion, **pas encore décidées**. À trancher avant ou 
   - **Garde-fous** : l'orange, l'ambre et le rouge restent réservés aux alertes (L08 §7). C'est d'autant plus important ici que la case de permanence passe déjà en **orange** quand la personne est en congés (F-8). Contraste lisible en clair et en sombre (L08 §13).
   - **Export papier (F-14)** : le magasin imprime **en couleur** (précisé par le propriétaire, 2026-11-14), donc les couleurs apparaissent sur le tableau en liège. Le **nom** reste quand même écrit, au cas où l'imprimante tombe en panne de couleur.
   - **À trancher** : deux responsables peuvent-ils avoir la même couleur ? La couleur sert-elle aussi ailleurs (planning) ?
+- **F-16 — Bouton « Repos » dans le panneau de la journée** (propriétaire, 2026-11-14, pendant le test « directeur »). Écrire **« Repos »** en clair dans la case, plutôt qu'une case vide : c'est plus visible et plus simple à lire.
+  - Aujourd'hui, une case vide veut dire à la fois « repos » et « pas encore placé ».
+  - **À trancher** :
+    - **option 1** : le bouton vide la journée et la case affiche « Repos » (interface seulement) ;
+    - **option 2** : un vrai « repos décidé », enregistré, qui permet de voir d'un coup d'œil **qui n'est pas encore placé** (nouvelle donnée dans le schéma, l'API et l'interface).
+  - **Pause et journée coupée** (tranché le 2026-11-14) : on garde **une pause calculée par jour** (`PER_DAY_FLOOR`), affichée **une seule fois** pour la journée, même quand elle est coupée en plusieurs morceaux. Calculer morceau par morceau ferait perdre des minutes, à cause de l'arrondi.
+  - **Lié** : les arrêts programmés en milieu de semaine, voir F-17.
+- **F-17 — Absence programmée en milieu de semaine : des heures qui comptent, sans dire « viens »** (propriétaire, 2026-11-14, cas réel au magasin). Une personne commence un arrêt programmé en plein milieu de semaine. Pour que le total de la semaine soit juste, elle s'est mis des horaires sur ses jours d'arrêt. Mais dans RaynoxPlanning, des horaires dans une case veulent dire « viens travailler ».
+  - **Aujourd'hui** : un créneau sur un jour d'absence s'affiche **barré**, « non compté », et lève l'alerte `SHIFT_DURING_ABSENCE`. Les heures sont **retirées** du total, et le contrôle du contrat est coupé pour la semaine (`ABSENCE_IN_WEEK`).
+  - **Idée** : un type de case **« Absent · 7 h comptées »**, sans horaire affiché. Ces heures comptent pour le contrat, sans alerte.
+  - **Décidé le 2026-11-14** :
+    - on **essaie** la case « Absent · 7 h comptées » ;
+    - le **salarié la voit** dans Mon planning ;
+    - elle a une **apparence à part** (par exemple une bordure de couleur autour de la case), clairement **séparée des alertes**. Donc ni orange, ni ambre, ni rouge (L08 §7).
+  - **Deux cas différents** :
+
+    | Cas | Exemple | Heures dans la case ? |
+    |---|---|---|
+    | **Absence programmée** | Arrêt décidé à l'avance, médecin déjà vu | **Oui** : « Absent · 7 h comptées » |
+    | **Absence imprévue** | « Je ne peux pas venir ce matin, ni pendant x jours » | **Non** : saisir des horaires n'a pas d'intérêt |
+
+  - **Encore à trancher (métier)** : combien d'heures compter (ce qui était prévu, ou contrat ÷ jours travaillés) ? Pour l'absence imprévue, que deviennent les créneaux déjà placés : barrés « non compté » comme aujourd'hui, ou retirés ? *Règles de paie et de convention non vérifiées.*
+  - Pas urgent, mais la situation est déjà arrivée : à traiter avant l'usage réel.
