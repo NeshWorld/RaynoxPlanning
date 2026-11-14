@@ -3,6 +3,7 @@
 
 import type { AbsenceKind, DepartmentIconName, GlobalRole, Level } from '../types';
 import { addDays, daysBetween, isoWeekOf, shiftIsoWeek, todayInParis, weekStart } from '../../lib/dates';
+import { exerciceAbsences, exerciceEmployees, exerciceNotes } from './data-exercice';
 
 // Les exemples ont été écrits pour la semaine 2026-W44. Ils sont DÉCALÉS pour tomber toujours
 // sur la semaine en cours : pas besoin de remonter le calendrier pour voir les données.
@@ -14,6 +15,9 @@ const offsetDays = daysBetween(weekStart(WRITTEN_FOR), weekStart(BASE_WEEK));
 const at = (writtenDate: string) => addDays(writtenDate, offsetDays);
 /** La semaine en cours (0), la suivante (1)… */
 const week = (n: number) => shiftIsoWeek(BASE_WEEK, n);
+
+/** Build « exercice » (VITE_EQUIPE=exercice) : autre équipe, planning vide (data-exercice.ts). */
+const EXERCICE = import.meta.env.VITE_EQUIPE === 'exercice';
 
 export interface MockDepartment {
   id: string;
@@ -62,7 +66,7 @@ export const departments: MockDepartment[] = [
   { id: 'd-dph', name: 'DPH (hygiène)', paletteColor: 'slate', icon: 'soap', sortOrder: 11 },
 ];
 
-export const employees: MockEmployee[] = [
+const demoEmployees: MockEmployee[] = [
   { id: 'e-noe', firstName: 'Noé', lastName: 'Garnier', homeDepartmentId: 'd-cai', weeklyContractMinutes: 2100 },
   { id: 'e-theo', firstName: 'Théo', lastName: 'Bellanger', homeDepartmentId: 'd-cai', weeklyContractMinutes: 1440 },
   { id: 'e-ines', firstName: 'Inès', lastName: 'Valadier', homeDepartmentId: 'd-cai', weeklyContractMinutes: 2100 },
@@ -89,6 +93,7 @@ export const employees: MockEmployee[] = [
   { id: 'e-sami', firstName: 'Sami', lastName: 'Mercier', homeDepartmentId: 'd-dph', weeklyContractMinutes: 2100 },
   { id: 'e-zoe', firstName: 'Zoé', lastName: 'Henry', homeDepartmentId: 'd-dph', weeklyContractMinutes: 1440 },
 ];
+export const employees: MockEmployee[] = EXERCICE ? exerciceEmployees : demoEmployees;
 
 /** Comptes de test de la simulation : n'importe quel mot de passe non vide est accepté. */
 export const users: MockUser[] = [
@@ -102,15 +107,15 @@ export const users: MockUser[] = [
   },
   {
     id: 'u-hugo', username: 'h.perrin', displayName: 'Hugo Perrin', globalRole: 'STANDARD',
-    employeeId: 'e-hugo', levels: { 'd-bou': 'EDIT' },
+    employeeId: EXERCICE ? null : 'e-hugo', levels: { 'd-bou': 'EDIT' },
   },
   {
     id: 'u-paul', username: 'p.besnard', displayName: 'Paul Besnard', globalRole: 'STANDARD',
-    employeeId: 'e-paul', levels: { 'd-bla': 'EDIT' },
+    employeeId: EXERCICE ? null : 'e-paul', levels: { 'd-bla': 'EDIT' },
   },
   {
     id: 'u-theo', username: 't.bellanger', displayName: 'Théo Bellanger', globalRole: 'STANDARD',
-    employeeId: 'e-theo', levels: { 'd-cai': 'READ' },
+    employeeId: EXERCICE ? null : 'e-theo', levels: { 'd-cai': 'READ' },
   },
 ];
 
@@ -118,7 +123,7 @@ const off: DayTemplate = [];
 const d = (...slots: string[]): DayTemplate => slots.map((s) => s.split('-') as [string, string]);
 
 /** Modèle par rayon, puis par salarié (un renfort apparaît dans le modèle du rayon qui l'accueille). */
-export const templates: Record<string, Record<string, WeekTemplate>> = {
+export const templates: Record<string, Record<string, WeekTemplate>> = EXERCICE ? {} : {
   'd-cai': {
     'e-noe': [d('13:00-20:00'), off, d('13:00-20:00'), d('13:00-20:00'), d('14:00-21:00'), d('13:00-20:00'), off],
     'e-theo': [off, d('09:00-12:00', '16:00-20:00'), off, d('09:00-12:00', '16:00-20:00'), off, d('12:00-18:00'), d('08:30-12:30')],
@@ -155,7 +160,7 @@ export const templates: Record<string, Record<string, WeekTemplate>> = {
  * Modifications du BROUILLON par rapport au modèle (donc non publiées), par rayon et semaine.
  * Clé : « salarié|date » ; valeur : créneaux du jour dans le brouillon.
  */
-export const draftOverrides: Record<string, Record<string, Record<string, DayTemplate>>> = {
+export const draftOverrides: Record<string, Record<string, Record<string, DayTemplate>>> = EXERCICE ? {} : {
   'd-cai': {
     [week(0)]: {
       [`e-noe|${at('2026-10-31')}`]: d('06:00-13:00'), // samedi : repos de 9 h après vendredi 21:00
@@ -165,21 +170,21 @@ export const draftOverrides: Record<string, Record<string, Record<string, DayTem
 };
 
 /** Dernière semaine publiée par rayon (les semaines suivantes ne sont pas publiées). */
-export const lastPublishedWeek: Record<string, string> = {
+export const lastPublishedWeek: Record<string, string> = EXERCICE ? {} : {
   'd-cai': week(0),
   'd-fl': week(0),
   'd-bou': week(0),
   ...Object.fromEntries(['d-cou', 'd-fra', 'd-poi', 'd-bla', 'd-epi', 'd-liq', 'd-baz', 'd-dph'].map((id) => [id, week(0)])),
 };
 /** Dernière semaine qui a un brouillon sauvegardé (au-delà : NEVER_SAVED). La Boucherie n'a rien préparé. */
-export const lastSavedWeek: Record<string, string> = {
+export const lastSavedWeek: Record<string, string> = EXERCICE ? {} : {
   'd-cai': week(1),
   'd-fl': week(1),
   'd-bou': week(0),
   ...Object.fromEntries(['d-cou', 'd-fra', 'd-poi', 'd-bla', 'd-epi', 'd-liq', 'd-baz', 'd-dph'].map((id) => [id, week(1)])),
 };
 
-export const absences: { id: string; employeeId: string; kind: AbsenceKind; startDate: string; endDate: string }[] = [
+export const absences: { id: string; employeeId: string; kind: AbsenceKind; startDate: string; endDate: string }[] = EXERCICE ? exerciceAbsences : [
   { id: 'a-1', employeeId: 'e-ines', kind: 'LEAVE', startDate: at('2026-10-26'), endDate: at('2026-10-31') },
   { id: 'a-2', employeeId: 'e-karim', kind: 'ABSENT', startDate: at('2026-10-27'), endDate: at('2026-10-27') },
   { id: 'a-3', employeeId: 'e-theo', kind: 'ABSENT', startDate: at('2026-11-03'), endDate: at('2026-11-04') },
@@ -188,7 +193,7 @@ export const absences: { id: string; employeeId: string; kind: AbsenceKind; star
   { id: 'a-5', employeeId: 'e-paul', kind: 'ABSENT', startDate: at('2026-10-30'), endDate: at('2026-10-30') },
 ];
 
-export const notes: { id: string; date: string; departmentId: string | null; body: string }[] = [
+export const notes: { id: string; date: string; departmentId: string | null; body: string }[] = EXERCICE ? exerciceNotes : [
   { id: 'n-1', date: at('2026-10-29'), departmentId: 'd-cai', body: 'Livraison exceptionnelle à 6 h' },
   { id: 'n-2', date: at('2026-10-31'), departmentId: null, body: 'Inventaire après la fermeture' },
 ];
