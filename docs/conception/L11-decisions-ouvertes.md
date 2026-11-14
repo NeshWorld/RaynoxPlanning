@@ -175,5 +175,5 @@ Notées pendant une discussion, **pas encore décidées**. À trancher avant ou 
 - **F-15 — Une couleur par responsable sur les permanences** (propriétaire, 2026-11-14). Question d'ergonomie : les responsables aiment avoir leur petite couleur.
   - **Qui choisit** : l'**administrateur du magasin**, en amont. Les droits exacts sont à voir (L04).
   - **Garde-fous** : l'orange, l'ambre et le rouge restent réservés aux alertes (L08 §7). C'est d'autant plus important ici que la case de permanence passe déjà en **orange** quand la personne est en congés (F-8). Contraste lisible en clair et en sombre (L08 §13).
-  - **À penser pour l'export papier (F-14)** : une impression en noir et blanc perd les couleurs, donc le **nom** doit toujours rester écrit.
+  - **Export papier (F-14)** : le magasin imprime **en couleur** (précisé par le propriétaire, 2026-11-14), donc les couleurs apparaissent sur le tableau en liège. Le **nom** reste quand même écrit, au cas où l'imprimante tombe en panne de couleur.
   - **À trancher** : deux responsables peuvent-ils avoir la même couleur ? La couleur sert-elle aussi ailleurs (planning) ?
