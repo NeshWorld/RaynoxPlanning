@@ -200,3 +200,11 @@ Notées pendant une discussion, **pas encore décidées**. À trancher avant ou 
 
   - **Encore à trancher (métier)** : combien d'heures compter (ce qui était prévu, ou contrat ÷ jours travaillés) ? Pour l'absence imprévue, que deviennent les créneaux déjà placés : barrés « non compté » comme aujourd'hui, ou retirés ? *Règles de paie et de convention non vérifiées.*
   - Pas urgent, mais la situation est déjà arrivée : à traiter avant l'usage réel.
+- **F-18 — Protéger le projet avant de le présenter à une société** (propriétaire, 2026-11-14). Une protection **d'anticipation**, pas une menace. *Avis donné à titre informatif : à faire valider par un avocat avant la présentation.*
+  - **Propriété du code** (le point le plus important) : le propriétaire est salarié de l'entreprise. Un logiciel créé par un salarié dans ses fonctions ou sur instruction de l'employeur appartient à l'employeur (art. L113-9 du Code de la propriété intellectuelle). Ici : son métier n'est pas développeur, personne ne le lui a demandé, et le projet est fait chez lui, sur son PC, hors de ses heures, avec des données fictives. **À garder vrai** : jamais de code au travail, ni sur un poste du magasin.
+  - **Preuves** : historique Git daté, matériel personnel, horaires.
+  - **Montrer la démo, pas le code** : la démo Netlify (`VITE_API_MODE = "mock"`) oui, le dépôt privé non. Le backend reste sur le serveur du propriétaire.
+  - **Accord écrit avant de donner quoi que ce soit** : accord de confidentialité, puis licence ou vente.
+  - **Marques pièges** : les données fictives uniques (par exemple « Margaux Delorme ») servent de preuve en cas de copie.
+  - **Licence** : **fermée pour l'instant**. Plus tard, au choix du propriétaire : AGPL (partage, mais qui fait tourner l'appli doit partager ses modifications), ou double licence (AGPL + licence payante). On peut ouvrir un code fermé ; refermer un code ouvert est impossible.
+  - **Écarté** : une injection de prompt cachée. Elle est peu fiable (les IA récentes y résistent de mieux en mieux), facile à retirer, et nuirait à la confiance. Principe retenu : une protection doit marcher même si l'adversaire sait comment elle fonctionne (principe de Kerckhoffs).
