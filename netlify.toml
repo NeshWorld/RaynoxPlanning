@@ -1,0 +1,41 @@
+# =============================================================================
+# RaynoxPlanning — réglages Netlify
+#
+# TEMPS 1 (maintenant) : DÉMO en ligne. L'appli tourne en SIMULATION dans le navigateur :
+#   pas de serveur, pas de base, données FICTIVES (D-021). Aucun secret ici.
+# TEMPS 2 (plus tard) : passer VITE_API_MODE à "http" et ajouter le proxy signé vers
+#   l'API Django (L07 phase 0 : proxy déclaré ICI, pas dans _redirects).
+#
+# Rappel : tout ce qui commence par VITE_ est lisible par n'importe qui dans le navigateur.
+# =============================================================================
+
+[build]
+  base = "frontend"
+  command = "npm ci && npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+  VITE_API_MODE = "mock"
+
+# Appli d'une seule page : toute adresse (/planning/...) renvoie index.html,
+# puis React affiche la bonne page. Sans ça, recharger une page donnerait une erreur 404.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# En-têtes de sécurité, envoyés avec chaque page.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    # La démo ne doit pas apparaître dans Google.
+    X-Robots-Tag = "noindex, nofollow"
+    # Interdit d'afficher le site dans un cadre d'un autre site (anti « clickjacking »).
+    X-Frame-Options = "DENY"
+    # Le navigateur ne devine pas le type d'un fichier.
+    X-Content-Type-Options = "nosniff"
+    # Les autres sites ne reçoivent pas l'adresse complète de la page d'où l'on vient.
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    # L'appli n'a besoin ni de la caméra, ni du micro, ni de la position.
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"

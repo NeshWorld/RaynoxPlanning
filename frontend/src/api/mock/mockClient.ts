@@ -19,7 +19,7 @@ import { shiftMinutes } from '../../lib/durations';
 import { contractAlert, restAlerts as sharedRestAlerts, type TimedEntry } from '../../lib/rules';
 import {
   BASE_WEEK, SETTINGS, absences as allAbsences, departments, draftOverrides, employees, holidays,
-  lastPublishedWeek, lastSavedWeek, notes as allNotes, templates, users,
+  lastPublishedWeek, lastSavedWeek, notes as allNotes, rotatingEmployees, templates, users,
   type MockEmployee, type MockUser,
 } from './data';
 
@@ -212,7 +212,10 @@ function templateShifts(departmentId: string, isoWeek: string, version: WeekMode
   const overrides = version === 'draft' ? (draftOverrides[departmentId]?.[isoWeek] ?? {}) : {};
   const dates = weekDates(isoWeek);
   const result: Shift[] = [];
-  for (const [employeeId, week] of Object.entries(templates[departmentId] ?? {})) {
+  const oddWeek = Number(isoWeek.slice(-2)) % 2 === 1;
+  for (const [employeeId, template] of Object.entries(templates[departmentId] ?? {})) {
+    // Semaine impaire : certains temps partiels décalent leurs jours d'un cran (data.ts).
+    const week = oddWeek && rotatingEmployees.has(employeeId) ? [...template.slice(1), template[0]] : template;
     dates.forEach((date, i) => {
       // Données plus réalistes : un manager ne planifie pas quelqu'un pendant ses congés.
       // (Les absences imprévues, elles, laissent le créneau en place, « neutralisé ».)

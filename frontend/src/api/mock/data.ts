@@ -169,20 +169,27 @@ export const draftOverrides: Record<string, Record<string, Record<string, DayTem
   },
 };
 
-/** Dernière semaine publiée par rayon (les semaines suivantes ne sont pas publiées). */
-export const lastPublishedWeek: Record<string, string> = EXERCICE ? {} : {
-  'd-cai': week(0),
-  'd-fl': week(0),
-  'd-bou': week(0),
-  ...Object.fromEntries(['d-cou', 'd-fra', 'd-poi', 'd-bla', 'd-epi', 'd-liq', 'd-baz', 'd-dph'].map((id) => [id, week(0)])),
-};
-/** Dernière semaine qui a un brouillon sauvegardé (au-delà : NEVER_SAVED). La Boucherie n'a rien préparé. */
-export const lastSavedWeek: Record<string, string> = EXERCICE ? {} : {
-  'd-cai': week(1),
-  'd-fl': week(1),
-  'd-bou': week(0),
-  ...Object.fromEntries(['d-cou', 'd-fra', 'd-poi', 'd-bla', 'd-epi', 'd-liq', 'd-baz', 'd-dph'].map((id) => [id, week(1)])),
-};
+/** La plus tardive de deux semaines « YYYY-Www » (elles se comparent comme des chaînes). */
+const later = (a: string, b: string) => (a > b ? a : b);
+const ALL_DEPARTMENTS = ['d-cai', 'd-fl', 'd-bou', 'd-cou', 'd-fra', 'd-poi', 'd-bla', 'd-epi', 'd-liq', 'd-baz', 'd-dph'];
+
+/**
+ * Dernière semaine publiée par rayon : toute l'année 2026 est publiée (démo en ligne, 2026-11-14),
+ * et au moins la semaine en cours si on consulte la démo plus tard.
+ */
+export const lastPublishedWeek: Record<string, string> = EXERCICE ? {} : Object.fromEntries(
+  ALL_DEPARTMENTS.map((id) => [id, later(week(0), '2026-W53')]),
+);
+/** Dernière semaine qui a un brouillon sauvegardé (au-delà : NEVER_SAVED). La Boucherie n'a rien préparé ensuite. */
+export const lastSavedWeek: Record<string, string> = EXERCICE ? {} : Object.fromEntries(
+  ALL_DEPARTMENTS.map((id) => [id, id === 'd-bou' ? later(week(0), '2026-W53') : later(week(1), '2027-W01')]),
+);
+
+/**
+ * Temps partiels dont la semaine « tourne » d'un jour les semaines impaires :
+ * le planning ne se répète pas à l'identique d'une semaine sur l'autre.
+ */
+export const rotatingEmployees = new Set(['e-lina', 'e-amel', 'e-ana', 'e-chloe', 'e-lea', 'e-julie', 'e-nora', 'e-emma', 'e-zoe']);
 
 export const absences: { id: string; employeeId: string; kind: AbsenceKind; startDate: string; endDate: string }[] = EXERCICE ? exerciceAbsences : [
   { id: 'a-1', employeeId: 'e-ines', kind: 'LEAVE', startDate: at('2026-10-26'), endDate: at('2026-10-31') },
@@ -191,11 +198,19 @@ export const absences: { id: string; employeeId: string; kind: AbsenceKind; star
   // Deux responsables, pour la colonne « Responsables absents » des permanences (L11 F-8).
   { id: 'a-4', employeeId: 'e-hugo', kind: 'LEAVE', startDate: at('2026-10-28'), endDate: at('2026-11-06') },
   { id: 'a-5', employeeId: 'e-paul', kind: 'ABSENT', startDate: at('2026-10-30'), endDate: at('2026-10-30') },
+  // Décembre 2026 : vraies dates du calendrier (congés de fin d'année), non décalées.
+  { id: 'a-6', employeeId: 'e-noe', kind: 'LEAVE', startDate: '2026-12-21', endDate: '2026-12-27' },
+  { id: 'a-7', employeeId: 'e-karim', kind: 'LEAVE', startDate: '2026-12-28', endDate: '2027-01-03' },
+  { id: 'a-8', employeeId: 'e-louis', kind: 'LEAVE', startDate: '2026-12-07', endDate: '2026-12-12' },
+  { id: 'a-9', employeeId: 'e-lina', kind: 'ABSENT', startDate: '2026-12-09', endDate: '2026-12-09' },
 ];
 
 export const notes: { id: string; date: string; departmentId: string | null; body: string }[] = EXERCICE ? exerciceNotes : [
   { id: 'n-1', date: at('2026-10-29'), departmentId: 'd-cai', body: 'Livraison exceptionnelle à 6 h' },
   { id: 'n-2', date: at('2026-10-31'), departmentId: null, body: 'Inventaire après la fermeture' },
+  { id: 'n-3', date: '2026-12-24', departmentId: null, body: 'Veille de Noël : fermeture à 19 h' },
+  { id: 'n-4', date: '2026-12-31', departmentId: null, body: 'Saint-Sylvestre : fermeture à 18 h' },
+  { id: 'n-5', date: '2026-12-19', departmentId: 'd-cou', body: 'Plateaux de fromages : commandes à préparer' },
 ];
 
 // Les jours fériés, eux, sont de vraies dates du calendrier : ils ne sont pas décalés.
@@ -204,6 +219,7 @@ export const holidays: Record<string, string> = {
   '2026-11-01': 'Toussaint',
   '2026-11-11': 'Armistice',
   '2026-12-25': 'Noël',
+  '2027-01-01': 'Jour de l’an',
 };
 
 export const SETTINGS = {

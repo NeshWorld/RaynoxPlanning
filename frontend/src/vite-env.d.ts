@@ -6,6 +6,8 @@ interface ImportMetaEnv {
   readonly VITE_API_MODE?: 'mock' | 'http';
   /** 'memory' : aperçu hébergé (artefact), sans adresses propres. Par défaut : vraies adresses. */
   readonly VITE_ROUTER?: 'memory';
+  /** Aperçu « exercice directeur » : autre équipe, planning vide (api/mock/data-exercice.ts). */
+  readonly VITE_EQUIPE?: 'exercice';
 }
 
 interface ImportMeta {
