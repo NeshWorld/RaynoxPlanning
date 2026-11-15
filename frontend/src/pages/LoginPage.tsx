@@ -44,7 +44,8 @@ export function LoginPage() {
         {forgotten && <p className="small muted">Adressez-vous à l’administrateur : il peut réinitialiser votre accès.</p>}
         {isSimulation && (
           <aside className="hint">
-            <strong>Simulation.</strong> Comptes de test (n’importe quel mot de passe) :
+            <p className="hint-fictif">Simulation : tous les noms et les données sont fictifs.</p>
+            Comptes de test (n’importe quel mot de passe) :
             <ul>
               <li><code>admin</code> : administrateur, tous les rayons</li>
               <li><code>c.montel</code> : Édition sur Caisses, Lecture sur Fruits et légumes, gère les permanences</li>

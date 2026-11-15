@@ -24,7 +24,7 @@ export function AppShell() {
   return (
     <div className="app">
       {isSimulation && (
-        <div className="simulation-banner">Simulation — données fictives, aucun serveur</div>
+        <div className="simulation-banner">Simulation — noms et données fictifs, aucun serveur</div>
       )}
       <ServerBanner />
       <header className="topbar">
