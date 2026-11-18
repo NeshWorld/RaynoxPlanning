@@ -4,7 +4,7 @@
 |---|---|
 | Responsable | Agent 6 — QA / Tests |
 | Relecteurs | Backend (Agent 3), Cybersécurité (Agent 5), Frontend (Agent 2) |
-| Version | **1.1** (étape 4), 2026-10-23. v1 (étape 3) → v1.1 : phases alignées sur **L07** (§9.2) ; **Q16 de L11 v2** appliquée en hypothèse (T-49 modifié, T-62 et T-63 ajoutés) ; schéma **L03 v2 puis v3** (19 tables, `day_note_published`, `api_idempotency`, purge par l'API, `shift_draft.department_id`) ; aperçu selon **L04 v1.2** (AV-13 à AV-15, codes 403 tranchés, AA-06 réécrit) et son report après l'alpha dans L07 ; demandes des revues : **BDD** (L03 v3 : DB-08 bis, DB-09 élargi, DB-13 à DB-17, T-64/T-65 chevauchement entre semaines, `audience` retirée, BK-02/BK-06/BK-08), **Cyber** (SC-16 bis IP partagée, SC-18 Argon2id, SC-19 journaux propres RB-14, ID-S11 autorisation avant rejeu, AT-07 à AT-09), **Architecte** (proxy signé dans `netlify.toml` avec un secret par contexte : NT-01 à NT-03, P-03 bis ; chemin `/healthz` : SG-15 à SG-17) ; revue croisée QA dans `revues/qa.md` |
+| Version | **1.2**, 2026-11-18 : ajout de l'injection SQL (§3.8 bis, IN-01 à IN-03) et de la régénération de session (§5.5 bis, SE-01 à SE-04), deux mesures de L05 qui n'avaient pas de test. **1.1** (étape 4), 2026-10-23. v1 (étape 3) → v1.1 : phases alignées sur **L07** (§9.2) ; **Q16 de L11 v2** appliquée en hypothèse (T-49 modifié, T-62 et T-63 ajoutés) ; schéma **L03 v2 puis v3** (19 tables, `day_note_published`, `api_idempotency`, purge par l'API, `shift_draft.department_id`) ; aperçu selon **L04 v1.2** (AV-13 à AV-15, codes 403 tranchés, AA-06 réécrit) et son report après l'alpha dans L07 ; demandes des revues : **BDD** (L03 v3 : DB-08 bis, DB-09 élargi, DB-13 à DB-17, T-64/T-65 chevauchement entre semaines, `audience` retirée, BK-02/BK-06/BK-08), **Cyber** (SC-16 bis IP partagée, SC-18 Argon2id, SC-19 journaux propres RB-14, ID-S11 autorisation avant rejeu, AT-07 à AT-09), **Architecte** (proxy signé dans `netlify.toml` avec un secret par contexte : NT-01 à NT-03, P-03 bis ; chemin `/healthz` : SG-15 à SG-17) ; revue croisée QA dans `revues/qa.md` |
 | Statut | Proposition. Aucun test n'est écrit ni exécuté : ce document décrit **quoi** tester, **où**, **comment** et **quand**. Les extraits de code sont du **pseudo-code** illustratif. |
 | Documents d'entrée | Cahier des charges (fait foi), `00-cadrage.md` (D-001 à D-021), L01 v2, L03, L04, L05 v2, L06 v2, L08 + `rapports/maquettes-v2.md`, `contrats-api.md` v1, `regles-metier.md` v1, L11 v2 |
 | Contexte | Alpha d'environ 3 utilisateurs, données **inventées** (D-013, D-021) ; budget **0 €** (D-008) ; Django 5.2 + Ninja + allauth sur Render Free, React/TS sur Netlify Free, Neon Free, GitHub Actions en dépôt privé |
@@ -524,6 +524,18 @@ Le point DB-12 est essentiel : par défaut, pytest-django crée sa base de test 
 
 AT-01 à AT-09, AP-01 à AP-12, AC-01 à AC-10, AA-01 à AA-11, AD-01 à AD-08, AV-01 à AV-08 et AV-13 à AV-15, AF-01 à AF-04 (65 cas, L04 v1.2) sont **tous** repris. AT-07 (mot de passe temporaire) = SC-13 ; AT-08 (autorisation **revérifiée avant de renvoyer une réponse mémorisée**) = ID-S11 ; AT-09 (aucun secret dans `api_idempotency`) = ID-S7. AA-06 suit la réécriture de L04 v1.2 (vue semaine sans champ contractuel + 403 sur la route d'administration + « Mon planning » limité à soi). La plupart sont des cellules de la table §3.2 ; les autres sont des scénarios (AP-04, AP-09, AP-10, AD-03, AF-01) détaillés aux §4 et §5. Un test de complétude vérifie que chaque identifiant de L04 §6 est référencé par au moins un test (marqueur pytest `@pytest.mark.l04("AP-03")`).
 
+### 3.8 bis Injection SQL (L05 T-12) — ajout v1.2
+
+L05 classe l'injection SQL **Critique**. Le §6 la cherche déjà dans le **code** (Ruff `S`, recherche de `RawSQL`, `cursor.execute(f"`). Il manquait un test du **comportement** : envoyer de vraies charges d'attaque à l'API et constater que la base n'a rien exécuté.
+
+| # | Cas | Attendu |
+|---|---|---|
+| IN-01 | Champs texte (nom, prénom, note, motif interdit compris) contenant `x'; DROP TABLE raynox.employee; --`, `' OR '1'='1` et `\'; SELECT pg_sleep(5); --` | Texte stocké et relu **à l'identique**, comme du texte ; toutes les tables existent encore ; la réponse arrive en moins d'1 s (pas de `pg_sleep` exécuté) |
+| IN-02 | Les mêmes charges dans les **paramètres de route et de requête** (identifiant à la place d'un `uuid`, date, numéro de semaine) | 422 `VALIDATION_ERROR` ou 404 ; **jamais** 500 ; aucun message d'erreur PostgreSQL dans le corps de la réponse |
+| IN-03 | Connexion avec l'identifiant `admin' --` et un mot de passe quelconque | Même refus que pour un mauvais mot de passe (« Identifiants incorrects ») ; aucune session créée |
+
+Ces tests tournent **en `raynox_app`** (DB-12) : même si une injection passait, `raynox_app` ne peut pas supprimer de table (DB-01). Les deux barrières sont donc testées séparément.
+
 ### 3.9 Combien de tests d'autorisation ?
 
 | Ensemble | Nombre de cas |
@@ -534,7 +546,9 @@ AT-01 à AT-09, AP-01 à AP-12, AC-01 à AC-10, AA-01 à AA-11, AD-01 à AD-08, 
 | Canari | 5 profils × environ 15 routes × 3 à 6 variantes de paramètres ≈ **300** requêtes |
 | Aperçu AV-01 à AV-16 | 18 (dont 2 E2E) ; **inactifs au MVP** si L07 est confirmé (report après l'alpha) |
 | Droits PostgreSQL DB-01 à DB-17 | 18 |
-| **Total** | **≈ 1 165 cas** (≈ 420 + 400 + 9 + 300 + 18 + 18, l'énumération ID-07 comptant pour un cas ; les 18 cas d'aperçu sont inactifs tant que la fonction est reportée) générés à partir d'environ **60 fonctions de test** écrites à la main. Durée estimée : 1 à 2 min de CI (requêtes locales, base jetable) **[Hypothèse]** |
+| Injection SQL IN-01 à IN-03 (v1.2) | 3 × environ 10 champs ou paramètres ≈ **30** cas générés |
+| Session SE-01 à SE-04 (v1.2) | 4 |
+| **Total** | **≈ 1 199 cas** (≈ 420 + 400 + 9 + 300 + 18 + 18 + 30 + 4, l'énumération ID-07 comptant pour un cas ; les 18 cas d'aperçu sont inactifs tant que la fonction est reportée) générés à partir d'environ **60 fonctions de test** écrites à la main. Durée estimée : 1 à 2 min de CI (requêtes locales, base jetable) **[Hypothèse]** |
 
 Le nombre exact sera compté par la suite elle-même (rapport pytest), et non tenu à la main.
 
@@ -820,6 +834,17 @@ Couverts par BR-03, BR-04, SC-17 et P-07. En plus :
 | CS-03 | Configuration : `CSRF_TRUSTED_ORIGINS` et `ALLOWED_HOSTS` | Test qui lit la configuration de production chargée avec des variables fictives : **aucune** valeur contenant `*` (RB-18) |
 | CS-04 | `GET` sur une route d'écriture (ex. déconnexion) | 405 `METHOD_NOT_ALLOWED`, session toujours valide (AT-05) |
 | CS-05 | Attributs des cookies émis en configuration de production | `SESSION_COOKIE_SAMESITE`, `CSRF_COOKIE_SAMESITE` = `Strict`, `*_SECURE` = vrai, session `HttpOnly`, moteur de sessions **en base** (pas `signed_cookies`) |
+
+### 5.5 bis Régénération de l'identifiant de session (L05 §4, T-08) — ajout v1.2
+
+L05 rend **obligatoire** un nouvel identifiant de session après la connexion et après un changement de droits. Sans ce test, une **fixation de session** passerait inaperçue : l'attaquant impose un identifiant à la victime avant qu'elle se connecte, puis l'utilise une fois qu'elle est connectée.
+
+| # | Cas | Attendu |
+|---|---|---|
+| SE-01 | Relever le cookie de session **avant** la connexion, se connecter, relever le cookie **après** | Les deux identifiants sont **différents** |
+| SE-02 | Rejouer l'**ancien** identifiant (celui d'avant la connexion) sur `GET /me` | 401 : l'ancien identifiant ne donne **aucun** accès |
+| SE-03 | Le SA réussit sa **réauthentification** (C11, avant U-03, U-06, U-07) | Nouvel identifiant de session ; l'ancien → 401 |
+| SE-04 | Le SA modifie les droits de E1 (U-03) pendant que E1 a une session ouverte | La requête suivante de E1 utilise les **nouveaux** droits (AD-03) **et** reçoit un nouvel identifiant, ou bien sa session est révoquée (401) **[Hypothèse, à trancher par Backend : rotation ou révocation]** |
 
 ### 5.6 En-têtes de sécurité et `Cache-Control: no-store`
 
