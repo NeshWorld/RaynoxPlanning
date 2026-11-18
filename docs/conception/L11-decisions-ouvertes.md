@@ -208,3 +208,10 @@ Notées pendant une discussion, **pas encore décidées**. À trancher avant ou 
   - **Marques pièges** : les données fictives uniques (par exemple « Margaux Delorme ») servent de preuve en cas de copie.
   - **Licence** : **fermée pour l'instant**. Plus tard, au choix du propriétaire : AGPL (partage, mais qui fait tourner l'appli doit partager ses modifications), ou double licence (AGPL + licence payante). On peut ouvrir un code fermé ; refermer un code ouvert est impossible.
   - **Écarté** : une injection de prompt cachée. Elle est peu fiable (les IA récentes y résistent de mieux en mieux), facile à retirer, et nuirait à la confiance. Principe retenu : une protection doit marcher même si l'adversaire sait comment elle fonctionne (principe de Kerckhoffs).
+- **F-19 — Tous les magasins du groupe, et leurs particularités** (propriétaire, 2026-11-18). Cible : **Provencia**, franchisé Carrefour, environ 38 magasins en Rhône-Alpes.
+  - **Dès maintenant** : prévoir **tous les magasins du groupe** dans les données (table `store`), même si la plupart restent vides au début.
+  - **Le jour d'un export au groupe** : préparer un **formulaire d'audit** par magasin, rempli par le propriétaire, pour recenser les particularités de chacun. Claude pourra générer ce formulaire à partir des questions ci-dessous.
+  - **Particularités déjà connues** :
+    - un responsable peut couvrir **plusieurs rayons** (chez le propriétaire : Boucherie + Surgelés) ; ailleurs, les rayons et les équipes sont séparés (voir F-9, les postes) ;
+    - dans certains **petits magasins**, les salariés n'ont que la **Lecture** du planning : la **direction** fait tous les plannings elle-même. Le modèle de droits par rayon (D-015) le permet déjà : personne n'a l'Édition, sauf la direction.
+  - **Jours fériés et horaires d'ouverture** : chaque magasin doit pouvoir saisir ses **horaires d'ouverture d'un jour férié** (ouvert, fermé, horaires réduits). La table `public_holiday` dit seulement « ce jour est férié », pas « le magasin est fermé ». Seul le 1er mai est obligatoirement chômé (sauf exceptions), à vérifier avec la convention collective (IDCC 2216).
