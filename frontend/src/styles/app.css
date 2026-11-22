@@ -58,6 +58,19 @@ code { font-size: .92em; }
   100% { opacity: 0; transform: scale(.85); }
 }
 .brand { font-weight: 700; letter-spacing: .01em; margin: 0; }
+/* Logo: filled by default, it takes the text color (currentColor). */
+.raynox-logo { justify-self: center; color: var(--primary-bg); fill: currentColor; }
+/* Wake screen: the outline traces itself, fills in, then the line runs away. Loop. */
+.raynox-logo.drawing path {
+  stroke: currentColor; stroke-width: 14; stroke-linejoin: round;
+  stroke-dasharray: 1; animation: logo-draw 3s ease-in-out infinite;
+}
+@keyframes logo-draw {
+  0%       { stroke-dashoffset: 1;  fill-opacity: 0; }
+  55%      { stroke-dashoffset: 0;  fill-opacity: 0; }
+  75%, 88% { stroke-dashoffset: 0;  fill-opacity: 1; }
+  100%     { stroke-dashoffset: -1; fill-opacity: 0; }
+}
 .progress { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; position: relative; }
 .progress::after {
   content: ""; position: absolute; inset: 0; width: 40%; background: var(--primary-bg);
@@ -365,7 +378,7 @@ kbd { font: 12px/1 ui-monospace, monospace; padding: 2px 4px; border: 1px solid 
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .progress::after, .skeleton, .edit-help-icon, .icon-carousel-item { animation: none; }
+  .progress::after, .skeleton, .edit-help-icon, .icon-carousel-item, .raynox-logo.drawing path { animation: none; }
   .theme-toggle * { transition: none !important; }
 }
 

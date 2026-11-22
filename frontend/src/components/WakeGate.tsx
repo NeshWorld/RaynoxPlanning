@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { api } from '../api';
+import { api, isSimulation } from '../api';
 import { serverStatus } from '../api/serverStatus';
+import { RaynoxLogo } from './RaynoxLogo';
 
 const REWARM_AFTER_HIDDEN_MS = 10 * 60_000;
+// Demo only: the fake server answers at once, so the wake screen is kept on screen
+// long enough to be seen. The real version never waits on purpose.
+const DEMO_MIN_WAKE_MS = 2_000;
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export const useServerStatus = () => useSyncExternalStore(serverStatus.subscribe, serverStatus.get);
 
@@ -23,7 +28,8 @@ export function WakeGate({ children }: { children: ReactNode }) {
 
   const start = useCallback(() => {
     setFailed(false);
-    warmUp().then(() => setReady(true), () => setFailed(true));
+    const minimum = isSimulation ? pause(DEMO_MIN_WAKE_MS) : Promise.resolve();
+    Promise.all([warmUp(), minimum]).then(() => setReady(true), () => setFailed(true));
   }, []);
 
   useEffect(start, [start]);
@@ -46,6 +52,7 @@ export function WakeGate({ children }: { children: ReactNode }) {
   return (
     <main className="wake-screen" aria-busy={!failed}>
       <div className="wake-card">
+        <RaynoxLogo size={96} drawing={!failed} />
         <p className="brand">RaynoxPlanning</p>
         {failed ? (
           <>
