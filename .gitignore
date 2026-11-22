@@ -60,3 +60,8 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# --- Python ---
+.venv/
+__pycache__/
+db.sqlite3
