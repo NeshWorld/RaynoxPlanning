@@ -71,6 +71,7 @@ Au bout d'une minute environ, le site est en ligne à une adresse du type `quelq
 - [ ] Connexion avec `admin` et n'importe quel mot de passe.
 - [ ] **Recharger** une page du planning (F5) : pas d'erreur 404.
 - [ ] Le planning de **décembre** est rempli.
+- [ ] La [**checklist juridique**](checklist-juridique-mise-en-ligne.md) est passée.
 
 ---
 
