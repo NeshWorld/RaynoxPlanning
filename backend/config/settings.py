@@ -40,6 +40,8 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "accounts",
+
 ]
 
 MIDDLEWARE = [
@@ -87,6 +89,19 @@ DATABASES = {
         "PORT": db_url.port,
     }
 }
+
+# <=== PASSWORD HASHING ===>
+# https://docs.djangoproject.com/en/6.1/topics/auth/passwords/
+# The first hasher is used for new password (Argon2id, OWASP first choice).
+PASSWORD_HASHERS = [
+    "django.contrib.auth.hashers.Argon2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher"
+]
+
+# <=== USER MODEL ===>
+# https://docs.djangoproject.com/en/6.1/topics/auth/customizing/#substitutiing-a-custom-user-model
+# Our own user table (app_user), set BEFORE the first migration.
+AUTH_USER_MODEL = "accounts.AppUser"
 
 # <=== PASSWORD VALIDATION ===>
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
