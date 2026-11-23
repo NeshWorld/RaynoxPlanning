@@ -12,12 +12,12 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 import os
 from dotenv import load_dotenv
 from pathlib import Path
+from urllib.parse import urlsplit
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-
-# Quick-start development settings - unsuitable for production
+# <=== QUICK-START DEVELOPMENT SETTINGS - UNSUITABLE FOR PRODUCTION ===>
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # read from the environment: never written in the code (fails closed if missing).
@@ -28,10 +28,10 @@ SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get("DJANGO_DEBUG", "false") == "true"
 
-# Comma-separated list in .env, e.g; "localhost,127.0.0.1".
+# Comma-separated list in .env, e.g. "localhost,127.0.0.1".
 ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",")
 
-# Application definition
+# <=== APPLICATION DEFINITION ===>
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -72,18 +72,23 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 
-# Database
+# <=== DATABASE ===>
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
+# Django connects with the least-privileged role (raynox_app), read from .env.
+db_url = urlsplit(os.environ["DATABASE_URL"])
 
 DATABASES = {
     "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": db_url.path[1:],
+        "USER": db_url.username,
+        "PASSWORD": db_url.password,
+        "HOST": db_url.hostname,
+        "PORT": db_url.port,
     }
 }
 
-
-# Password validation
+# <=== PASSWORD VALIDATION ===>
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
 
 AUTH_PASSWORD_VALIDATORS = [
@@ -101,26 +106,23 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
-
-# Internationalization
+# <=== INTERNATIONALIZATION ===>
 # https://docs.djangoproject.com/en/6.1/topics/i18n/
 
 LANGUAGE_CODE = "en-us"
 
-TIME_ZONE = "UTC"
+TIME_ZONE = "Europe/Paris"
 
 USE_I18N = True
 
 USE_TZ = True
 
-
-# Static files (CSS, JavaScript, Images)
+# <=== STATIC FILES (CSS, JavaScript, Images) ===>
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = "static/"
 
-
-# Email
+# <=== EMAIL ===>
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
 MAILERS = {
