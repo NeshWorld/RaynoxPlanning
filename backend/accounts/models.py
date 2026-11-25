@@ -43,6 +43,13 @@ class AppUser(AbstractBaseUser):
             models.CheckConstraint(
                 condition=Q(global_role__in=["SUPER_ADMIN", "STANDARD"]),
                 name="app_user_global_role_valid"
-            )
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(must_change_password=True, temporary_password_expires_at__isnull=False)
+                    | Q(must_change_password=False, temporary_password_expires_at__isnull=True)
+                ),
+                name="app_user_temporary_password_consistent",
+            ),
         ]
 

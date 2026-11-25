@@ -99,7 +99,7 @@ PASSWORD_HASHERS = [
 ]
 
 # <=== USER MODEL ===>
-# https://docs.djangoproject.com/en/6.1/topics/auth/customizing/#substitutiing-a-custom-user-model
+# https://docs.djangoproject.com/en/6.1/topics/auth/customizing/#substituting-a-custom-user-model
 # Our own user table (app_user), set BEFORE the first migration.
 AUTH_USER_MODEL = "accounts.AppUser"
 
@@ -124,7 +124,8 @@ AUTH_PASSWORD_VALIDATORS = [
 # <=== INTERNATIONALIZATION ===>
 # https://docs.djangoproject.com/en/6.1/topics/i18n/
 
-LANGUAGE_CODE = "en-us"
+# French for users (admin, form errors). Code, logs and tracebacks stay in English.
+LANGUAGE_CODE = "fr-fr"
 
 TIME_ZONE = "Europe/Paris"
 
