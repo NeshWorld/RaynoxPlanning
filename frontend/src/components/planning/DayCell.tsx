@@ -2,7 +2,6 @@ import type { DragEvent } from 'react';
 import type { Shift, WeekView } from '../../api';
 import { alertExplain, alertLong, alertShort, isCellAlert } from '../../lib/alertText';
 import { formatDayLong } from '../../lib/dates';
-import { formatDuration, timeToMinutes } from '../../lib/durations';
 import { Duration } from '../common';
 import type { WeekIndex } from './weekIndex';
 
@@ -27,7 +26,7 @@ document.addEventListener('click', (e) => {
   });
 });
 
-/** Cellule jour (L08 §2.4) : alertes, créneaux, coupure, renforts, pied « 7 h · pause 21 min ». */
+/** Cellule jour (L08 §2.4) : alertes, créneaux, renforts, pied « 7 h · pause 21 min ». */
 export function DayCell({ week, index, employeeId, homeDepartmentId, date, onShiftDragStart }: Props) {
   const absence = index.absenceOn(employeeId, date);
   const shifts = index.shiftsOn(employeeId, date);
@@ -70,13 +69,10 @@ export function DayCell({ week, index, employeeId, homeDepartmentId, date, onShi
           </details>
         );
       })}
-      {shifts.map((s, i) => {
-        const previous = shifts[i - 1];
-        const gap = previous ? timeToMinutes(s.start) - timeToMinutes(previous.end) : 0;
+      {shifts.map((s) => {
         const reinforcement = planningDept.id !== homeDepartmentId;
         return (
           <div key={s.id}>
-            {gap > 0 && <span className="split">✂ coupure {formatDuration(gap)}</span>}
             <div
               className={`shift palette-${planningDept.paletteColor} ${reinforcement ? 'reinforcement' : ''} ${s.neutralized ? 'neutralized' : ''}`}
               draggable={onShiftDragStart ? true : undefined}
