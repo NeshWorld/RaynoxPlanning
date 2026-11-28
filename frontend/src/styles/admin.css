@@ -1,0 +1,104 @@
+/* ---------- Administration (contracts §3.9, mockup admin-droits.html) ---------- */
+.admin-frame { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 1rem; align-items: start; }
+.admin-nav { position: sticky; top: .75rem; display: grid; gap: 2px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: .4rem; }
+.admin-nav a { padding: .5rem .7rem; border-radius: 6px; text-decoration: none; color: var(--muted); font-weight: 600; }
+.admin-nav a.active { background: var(--surface-2); color: var(--text); box-shadow: inset 3px 0 0 var(--focus); }
+.admin-body { min-width: 0; display: grid; gap: .75rem; }
+.admin-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: .75rem; }
+.admin-head h2 { margin-top: 0; }
+.admin-head p { margin: 0; max-width: 62ch; }
+.check { display: flex; align-items: center; gap: .5rem; font-weight: 400; }
+.check input { min-height: 0; width: 18px; height: 18px; }
+select { min-height: 40px; padding: 0 .5rem; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: inherit; }
+
+.admin-table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+.admin-table th, .admin-table td { text-align: left; padding: .5rem .75rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.admin-table thead th { font-size: 13px; color: var(--muted); }
+.admin-table tbody th { font-weight: 600; }
+.admin-table tbody th .pill { margin-left: .4rem; }
+.admin-table td.actions { text-align: right; white-space: nowrap; }
+.admin-table tr.inactive { color: var(--muted); background: var(--surface-2); }
+
+/* Native <dialog>: the browser handles focus, Esc and the top layer. */
+.modal { width: min(560px, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; padding: 1.25rem; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface); color: var(--text); box-shadow: 0 12px 40px rgba(0, 0, 0, .35); }
+.modal::backdrop { background: rgba(10, 12, 16, .55); }
+.modal h2 { margin-top: 0; }
+.modal-form { display: grid; gap: .75rem; }
+.modal-form p, .modal-form ul { margin: 0; }
+.modal-form ul { padding-left: 1.1rem; display: grid; gap: .2rem; }
+.modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+.form-2col { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.form-2col label span { font-weight: 400; }
+.passphrase { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .75rem; border-radius: 8px; background: var(--surface-2); border: 1px dashed var(--border-strong); }
+.passphrase code { font-size: 1.2rem; font-weight: 700; letter-spacing: .02em; word-break: break-word; }
+
+.people { display: grid; gap: .75rem; padding-bottom: 1rem; }
+.person-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: .75rem .9rem; display: grid; gap: .6rem; }
+.person-card.inactive { background: var(--surface-2); }
+.person-card h3, .person-card p { margin: 0; }
+.muted-card { border-style: dashed; }
+.person-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: .5rem; }
+.person-flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.pill-off { border-style: dashed; color: var(--muted); }
+.person-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.grants { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .5rem; }
+.grant { margin: 0; padding: .4rem .5rem; border: 1px solid var(--border); border-radius: 6px; display: grid; gap: .35rem; min-width: 0; }
+.grant.changed { border-color: var(--focus); box-shadow: inset 3px 0 0 var(--focus); }
+.grant legend { padding: 0 .25rem; }
+/* Three radio buttons drawn as one segmented control: still real radios for the keyboard. */
+.segmented { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; }
+.segmented label { display: block; font-weight: 600; position: relative; }
+.segmented input { position: absolute; opacity: 0; inset: 0; margin: 0; min-height: 0; cursor: pointer; }
+.segmented span { display: grid; place-items: center; min-height: 34px; padding: 0 .3rem; font-size: 13px; color: var(--muted); border-left: 1px solid var(--border); }
+.segmented label:first-child span { border-left: 0; }
+.segmented input:checked + span { background: var(--primary-bg); color: var(--primary-ink); }
+.segmented input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: -3px; }
+.no-account { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 2px .75rem; }
+.no-account li { display: flex; justify-content: space-between; align-items: center; gap: .5rem; border-bottom: 1px solid var(--border); }
+
+.save-bar {
+  position: sticky; bottom: .75rem; z-index: 5; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: .75rem;
+  padding: .75rem .9rem; border-radius: 8px; background: var(--surface); border: 2px solid var(--focus); box-shadow: 0 6px 20px rgba(0, 0, 0, .25);
+}
+.save-bar ul { margin: .25rem 0; padding-left: 1.1rem; }
+.save-bar p { margin: 0; max-width: 70ch; }
+.save-bar-actions { display: flex; gap: .5rem; }
+
+.departments { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.department-row { display: grid; grid-template-columns: minmax(200px, 16rem) 1fr; gap: .5rem 1rem; align-items: center; padding: .6rem .75rem; background: var(--surface); border: 1px solid var(--border); border-left: 6px solid var(--dept); border-radius: 8px; }
+.department-name { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.department-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: var(--dept); background: var(--dept-tint); flex: none; }
+.swatches { margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.swatch { position: relative; width: 34px; height: 34px; border-radius: 50%; background: var(--dept); border: 3px solid var(--surface); box-shadow: 0 0 0 1px var(--border-strong); cursor: pointer; display: block; }
+.swatch input { position: absolute; inset: 0; opacity: 0; margin: 0; min-height: 0; cursor: pointer; }
+.swatch:has(input:checked) { box-shadow: 0 0 0 3px var(--text); }
+.swatch:has(input:checked)::before { content: "✓"; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-weight: 700; pointer-events: none; }
+.swatch:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 3px; }
+.swatch-taken { position: absolute; right: -3px; bottom: -3px; width: 11px; height: 11px; border-radius: 50%; background: var(--surface); border: 2px solid var(--border-strong); pointer-events: none; }
+.department-warning { grid-column: 1 / -1; margin: 0; color: var(--warn-ink); font-weight: 600; }
+
+@media (max-width: 767px) {
+  .admin-frame { grid-template-columns: 1fr; }
+  .admin-nav { position: static; display: flex; overflow-x: auto; padding: .25rem; }
+  .admin-nav a { white-space: nowrap; }
+  .admin-nav a.active { box-shadow: inset 0 -3px 0 var(--focus); }
+  .form-2col { grid-template-columns: 1fr; }
+  .department-row { grid-template-columns: 1fr; }
+  .save-bar { bottom: 4.75rem; }
+  /* Employees table -> one card per row. */
+  .admin-table, .admin-table tbody, .admin-table tr, .admin-table th, .admin-table td { display: block; }
+  .admin-table thead { display: none; }
+  .admin-table tr { padding: .5rem .75rem; border-bottom: 1px solid var(--border); }
+  .admin-table th, .admin-table td { padding: .15rem 0; border: 0; }
+  .admin-table td[data-label]::before { content: attr(data-label) " : "; color: var(--muted); font-size: 12px; }
+  .admin-table td.actions { text-align: left; }
+}
+
+/* ---------- Store opening on public holidays ---------- */
+.store-openings { width: 100%; max-width: 720px; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+.store-openings th, .store-openings td { text-align: left; padding: .5rem .75rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.store-openings thead th { font-size: 13px; color: var(--muted); }
+.store-openings tbody th { font-weight: 500; }
+.opening-hours { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+/* Big enough to hit with a finger or a quick click (WCAG target size: 24 px minimum). */
+.store-openings input[type="checkbox"] { width: 1.5rem; height: 1.5rem; margin: 0; accent-color: var(--focus); cursor: pointer; }

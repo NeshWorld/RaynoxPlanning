@@ -52,3 +52,10 @@ export function contractAlert(employeeId: string, weekStartDate: string, deltaMi
     employeeId, date: weekStartDate, details: { deltaMinutes, contractMinutes },
   };
 }
+
+/** Shift ids grouped by work date: ONE alert per day, even with a split shift (two slots). */
+export function shiftIdsByDay(shifts: { id: string; workDate: string }[]): Map<string, string[]> {
+  const days = new Map<string, string[]>();
+  for (const s of shifts) days.set(s.workDate, [...(days.get(s.workDate) ?? []), s.id]);
+  return days;
+}

@@ -67,7 +67,13 @@ export function EditableCell({ week, index, employeeId, homeDepartmentId, date, 
           placeholder="9-12 16-20"
           onChange={(e) => { setTyping(e.target.value); setError(null); }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') { e.preventDefault(); submit(); }
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              // IME (Japanese, Chinese...): Enter confirms a character, it must not submit.
+              // keyCode 229 covers Safari, where isComposing is already false here.
+              if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+              submit();
+            }
             if (e.key === 'Escape') { e.preventDefault(); stopTyping(); }
           }}
           onBlur={stopTyping}

@@ -6,6 +6,9 @@ import { formatDuration, timeToMinutes } from '../../lib/durations';
 import { Duration } from '../common';
 import type { WeekIndex } from './weekIndex';
 
+/** Alerts that describe a real conflict (two places at once, work during an absence), not a mere warning. */
+const CONFLICT_CODES = new Set(['SHIFT_OVERLAP_OTHER_DEPARTMENT', 'SHIFT_DURING_ABSENCE', 'EMPLOYEE_INACTIVE_SHIFT']);
+
 interface Props {
   week: WeekView;
   index: WeekIndex;
@@ -30,6 +33,8 @@ export function DayCell({ week, index, employeeId, homeDepartmentId, date, onShi
   const shifts = index.shiftsOn(employeeId, date);
   const external = index.externalOn(employeeId, date);
   const alerts = index.alertsOn(employeeId, date).filter(isCellAlert);
+  // Display only: the "calm" look tints a cell that holds a real conflict (see styles/calm.css).
+  const hasConflict = alerts.some((a) => CONFLICT_CODES.has(a.code));
   const day = week.employees.find((e) => e.id === employeeId)?.days.find((d) => d.date === date);
   const name = index.nameOf(employeeId);
   const planningDept = week.department;
@@ -39,7 +44,7 @@ export function DayCell({ week, index, employeeId, homeDepartmentId, date, onShi
   }
 
   return (
-    <div className="cell">
+    <div className={hasConflict ? 'cell has-conflict' : 'cell'}>
       <span className="sr-only">{name}, {formatDayLong(date)} :</span>
       {absence && (
         <span className={`absence absence-${absence.kind.toLowerCase()}`}>
@@ -53,7 +58,7 @@ export function DayCell({ week, index, employeeId, homeDepartmentId, date, onShi
           // (sinon ils ouvriraient aussi le panneau ou la saisie rapide).
           // name commun : le navigateur n'en laisse qu'une ouverte à la fois (accordéon exclusif).
           <details key={i} name="alerte" className="alert-pop" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-            <summary className={`alert-badge ${a.severity === 'INFO' ? 'info' : ''} ${a.code === 'SHORT_NOTICE_CHANGE' ? 'clock' : ''}`}>
+            <summary className={`alert-badge ${a.severity === 'INFO' ? 'info' : ''} ${CONFLICT_CODES.has(a.code) ? 'conflict' : ''} ${a.code === 'SHORT_NOTICE_CHANGE' ? 'clock' : ''}`}>
               <span aria-hidden="true">{a.code === 'SHORT_NOTICE_CHANGE' ? '◷' : a.severity === 'INFO' ? 'ⓘ' : '⚠'}</span> {alertShort(a)}
             </summary>
             <div className="alert-pop-body" role="note">

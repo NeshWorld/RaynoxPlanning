@@ -3,6 +3,7 @@ import { isSimulation } from '../api';
 import { useMe, useSession } from '../app/session';
 import { ThemeToggle } from './ThemeToggle';
 import { ServerBanner } from './WakeGate';
+import { NavIcon, type NavIconName } from './NavIcon';
 
 /** Cadre : en-tête, navigation (onglets en bas sur téléphone), bandeaux (L08 §14 AppShell). */
 export function AppShell() {
@@ -14,12 +15,12 @@ export function AppShell() {
   const role = me.capabilities.isSuperAdmin ? 'Administrateur' : editsSomewhere ? 'Manager' : 'Salarié';
 
   const links = [
-    hasPlanning && { to: '/planning', label: 'Planning', icon: '▦' },
-    me.user.employeeId && { to: '/mon-planning', label: 'Mon planning', icon: '◷' },
-    { to: '/permanences', label: 'Permanences', icon: '☎' },
-    hasPlanning && { to: '/absences', label: 'Absences', icon: '▨' },
-    me.capabilities.administration && { to: '/admin', label: 'Administration', icon: '⚙' },
-  ].filter(Boolean) as { to: string; label: string; icon: string }[];
+    hasPlanning && { to: '/planning', label: 'Planning', icon: 'planning' },
+    me.user.employeeId && { to: '/mon-planning', label: 'Mon planning', icon: 'mine' },
+    { to: '/permanences', label: 'Permanences', icon: 'oncall' },
+    hasPlanning && { to: '/absences', label: 'Absences', icon: 'absences' },
+    me.capabilities.administration && { to: '/admin', label: 'Administration', icon: 'admin' },
+  ].filter(Boolean) as { to: string; label: string; icon: NavIconName }[];
 
   return (
     <div className="app">
@@ -50,7 +51,7 @@ export function AppShell() {
       <nav className="nav-phone" aria-label="Navigation principale">
         {links.map((l) => (
           <NavLink key={l.to} to={l.to}>
-            <span aria-hidden="true">{l.icon}</span>
+            <NavIcon name={l.icon} />
             {l.label}
           </NavLink>
         ))}

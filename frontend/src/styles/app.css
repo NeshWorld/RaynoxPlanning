@@ -1,10 +1,24 @@
 *, *::before, *::after { box-sizing: border-box; }
 
 html, body { margin: 0; }
+/* Satoshi (Indian Type Foundry, fontshare.com): ITF Free Font License, see assets/fonts/Satoshi-LICENSE-FFL.txt.
+   Self-hosting for our own app is allowed; the files must stay unmodified and must not be redistributed
+   (no public repository). Variable font: every weight from 300 to 900 in one file. */
+@font-face {
+  font-family: "Satoshi";
+  src: url("../assets/fonts/Satoshi-Variable.woff2") format("woff2");
+  font-weight: 300 900; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "Satoshi";
+  src: url("../assets/fonts/Satoshi-VariableItalic.woff2") format("woff2");
+  font-weight: 300 900; font-style: italic; font-display: swap;
+}
+
 body {
   background: var(--bg);
   color: var(--text);
-  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 14px/1.45 "Satoshi", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 h1 { font-size: 1.35rem; margin: 0 0 .75rem; }
 h2 { font-size: 1.1rem; margin: .75rem 0 .5rem; }
@@ -198,7 +212,8 @@ input {
 
 /* ---------- Grille semaine ---------- */
 .grid-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
-.week-grid { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 1050px; }
+/* Fixed layout: the 7 days share the width equally, whatever their content (auto layout widened the busiest day). */
+.week-grid { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 1050px; table-layout: fixed; }
 .week-grid th, .week-grid td { border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); padding: 6px; vertical-align: top; text-align: left; }
 .week-grid thead th { background: var(--surface-2); font-weight: 700; position: sticky; top: 0; }
 .week-grid .emp-col { position: sticky; left: 0; z-index: 1; background: var(--surface); width: 230px; min-width: 230px; }
@@ -242,21 +257,16 @@ input {
 .absence-absent { border: 2px dashed var(--border-strong); background-image: repeating-linear-gradient(45deg, var(--hatch) 0 4px, transparent 4px 8px); }
 
 /* ---------- Édition (L08 §4) ---------- */
-.edit-help {
-  display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; margin: 0 0 .75rem;
-  padding: .5rem .75rem; font-size: 14px; border-radius: 8px;
-  background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--focus);
+/* Editing tips: a button in the toolbar opens a small native popover. */
+.help-trigger { display: inline-flex; align-items: center; gap: .35rem; }
+.edit-help-pop {
+  padding: .75rem 1rem; font-size: 14px; color: var(--text); background: var(--surface);
+  border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / .25);
 }
-.edit-help ul { display: flex; flex-wrap: wrap; gap: .3rem 1.1rem; margin: 0; padding: 0; list-style: none; }
-.edit-help li { white-space: nowrap; }
-/* « Hé, j'existe ! » : l'icône pulse trois fois à l'arrivée, puis se calme. */
-.edit-help-icon {
-  display: inline-grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 50%;
-  background: var(--focus); color: var(--surface); animation: help-pulse 1.4s ease-out 3;
-}
-@keyframes help-pulse {
-  0% { box-shadow: 0 0 0 0 var(--focus); }
-  100% { box-shadow: 0 0 0 10px transparent; }
+.edit-help-pop ul { margin: .4rem 0 0; padding: 0; list-style: none; display: grid; gap: .3rem; }
+/* Tethered under the button where anchor positioning exists; elsewhere the browser centres it. */
+@supports (position-area: block-end) {
+  .edit-help-pop { inset: auto; margin: .35rem 0 0; position-area: block-end span-inline-start; position-try-fallbacks: flip-block, flip-inline; }
 }
 kbd { font: 12px/1 ui-monospace, monospace; padding: 2px 4px; border: 1px solid var(--border-strong); border-radius: 3px; background: var(--surface); color: var(--text); }
 .unsaved-count { font-size: 13px; font-weight: 600; }
@@ -378,7 +388,7 @@ kbd { font: 12px/1 ui-monospace, monospace; padding: 2px 4px; border: 1px solid 
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .progress::after, .skeleton, .edit-help-icon, .icon-carousel-item, .raynox-logo.drawing path { animation: none; }
+  .progress::after, .skeleton, .icon-carousel-item, .raynox-logo.drawing path { animation: none; }
   .theme-toggle * { transition: none !important; }
 }
 
@@ -408,3 +418,18 @@ kbd { font: 12px/1 ui-monospace, monospace; padding: 2px 4px; border: 1px solid 
 @media (max-width: 640px) {
   .on-call-table th, .on-call-table td { padding: .4rem .4rem; }
 }
+/* "Afficher les mots de passe": box and text on one line, unlike the stacked fields above. */
+.login .inline-check { display: flex; align-items: center; gap: .5rem; font-weight: 400; }
+.login .inline-check input { width: 1.25rem; height: 1.25rem; padding: 0; margin: 0; flex: none; accent-color: var(--focus); }
+
+/* ---------- Absence in one click (D-012) ---------- */
+/* Day panel (A): a wide button, with a one-line reminder of when to use it. */
+.absent-today { display: grid; justify-items: start; gap: 0; width: 100%; padding: .5rem .8rem; text-align: left; font-weight: 600; }
+/* Absence mode (C): the whole cell is the target; days being dragged are highlighted. */
+.absence-pick { height: 100%; min-height: 3rem; padding: 6px; cursor: cell; user-select: none; touch-action: none; }
+.absence-pick:hover { background: var(--surface-2); }
+.week-grid td.picking .absence-pick { background: var(--error-bg); outline: 2px dashed var(--error-ink); outline-offset: -3px; }
+.absence-mode-hint { margin: 0 0 .75rem; }
+
+/* Phone tab bar icons: thin outline, like the department icons (option A). */
+.nav-icon { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }

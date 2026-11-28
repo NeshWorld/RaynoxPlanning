@@ -38,7 +38,8 @@ export function parseTime(text: string): number | null {
  * Les créneaux de nuit (fin le lendemain) ne sont pas gérés par la saisie rapide.
  */
 export function parseQuickEntry(text: string): QuickEntryResult {
-  const tokens = text.trim().split(/[\s,;]+/).filter(Boolean);
+  // "9 - 12" is a natural way to type it: glue the spaces around a dash before splitting into slots.
+  const tokens = text.trim().replace(/\s*([-–])\s*/g, '$1').split(/[\s,;]+/).filter(Boolean);
   const ranges: { start: number; end: number }[] = [];
   for (const token of tokens) {
     const parts = token.split(/[-–]/);

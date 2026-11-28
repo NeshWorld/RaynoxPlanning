@@ -1,0 +1,115 @@
+/* "Calm" look (trial, 2026-11-27): light mode inspired by Things, dark mode by Mercury.
+   Active only when <html data-look="calm"> (build with VITE_LOOK=calm). Remove the import in
+   main.tsx to drop it entirely: nothing else depends on this file.
+   Rules: one vivid colour (the main action), near-grey neutrals, hierarchy by font weight,
+   few borders, and alerts coloured by severity (conflict > warning > info). */
+
+/* ---------- Tokens: light (Things) ---------- */
+html[data-look="calm"] {
+  --bg: #f2f5f7; --surface: #ffffff; --surface-2: #f5f7f9; --border: #e3e7ec; --border-strong: #c5ccd4;
+  --text: #303336; --muted: #6b7178; --focus: #1b7cf4;
+  --primary-bg: #1b7cf4; --primary-ink: #ffffff;
+  --warn-bg: #fff6e5; --warn-ink: #9a5a00; --warn-line: #e8b04a;
+  --ok-ink: #2f8a5b; --info-ink: #6b7178;
+  --error-bg: #fdeeec; --error-ink: #b9372a;
+  --hatch: rgba(48, 51, 54, .06);
+  --draft-ink: #6b7178; --pub-ink: #2f8a5b;
+  --banner-bg: #303336; --banner-ink: #f2f5f7;
+  --shift-bg: #f2f5f7;
+  --radius: 14px;
+  --lift: 0 1px 2px rgb(16 24 40 / .05), 0 8px 24px rgb(16 24 40 / .06);
+}
+/* ---------- Tokens: dark (Mercury). Both blocks must stay identical. ---------- */
+@media (prefers-color-scheme: dark) {
+  html[data-look="calm"]:not([data-theme="light"]) {
+    --bg: #171721; --surface: #1f1f2b; --surface-2: #262634; --border: #2d2d3c; --border-strong: #4a4a5c;
+    --text: #ecebe6; --muted: #9c9cab; --focus: #7d8cf2;
+    --primary-bg: #5266eb; --primary-ink: #ffffff;
+    --warn-bg: #2e2614; --warn-ink: #e8b45a; --warn-line: #8a6a2a;
+    --ok-ink: #6fc29a; --info-ink: #9c9cab;
+    --error-bg: #3a1d1f; --error-ink: #ff8a7d;
+    --hatch: rgba(236, 235, 230, .05);
+    --draft-ink: #9c9cab; --pub-ink: #6fc29a;
+    --banner-bg: #262634; --banner-ink: #ecebe6;
+    --shift-bg: #262634;
+    --lift: none;
+  }
+}
+html[data-look="calm"][data-theme="dark"] {
+  --bg: #171721; --surface: #1f1f2b; --surface-2: #262634; --border: #2d2d3c; --border-strong: #4a4a5c;
+  --text: #ecebe6; --muted: #9c9cab; --focus: #7d8cf2;
+  --primary-bg: #5266eb; --primary-ink: #ffffff;
+  --warn-bg: #2e2614; --warn-ink: #e8b45a; --warn-line: #8a6a2a;
+  --ok-ink: #6fc29a; --info-ink: #9c9cab;
+  --error-bg: #3a1d1f; --error-ink: #ff8a7d;
+  --hatch: rgba(236, 235, 230, .05);
+  --draft-ink: #9c9cab; --pub-ink: #6fc29a;
+  --banner-bg: #262634; --banner-ink: #ecebe6;
+  --shift-bg: #262634;
+  --lift: none;
+}
+
+/* ---------- Frame and buttons ---------- */
+html[data-look="calm"] .topbar { border-bottom-color: var(--border); }
+html[data-look="calm"] .nav-desktop a { font-weight: 500; }
+html[data-look="calm"] .nav-desktop a.active { background: transparent; color: var(--text); font-weight: 600; }
+html[data-look="calm"] .btn { border-radius: 999px; border-color: var(--border); font-weight: 500; }
+html[data-look="calm"] .btn-primary { font-weight: 600; }
+html[data-look="calm"] .btn-quiet { border-color: transparent; }
+html[data-look="calm"] .toolbar .week-nav { border-bottom-color: var(--border); }
+html[data-look="calm"] .toolbar .week-title strong { font-weight: 500; letter-spacing: -.02em; }
+html[data-look="calm"] .toolbar .week-nav .btn-icon { border-color: var(--border); }
+/* Department icons stay as they are for now (Alex is trying something else): only lighter rings. */
+html[data-look="calm"] .dept-icons a { border-width: 1px; border-color: var(--border); }
+
+/* ---------- Statuses: plain words instead of boxed capitals ---------- */
+html[data-look="calm"] .status { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 500; padding: 0; border: 0; background: none; }
+html[data-look="calm"] .status-draft { color: var(--draft-ink); }
+html[data-look="calm"] .status-published { color: var(--pub-ink); }
+html[data-look="calm"] .status-changes { color: var(--text); background: none; font-weight: 600; }
+
+/* ---------- Grid ---------- */
+html[data-look="calm"] .grid-scroll { border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--lift); }
+html[data-look="calm"] .week-grid th, html[data-look="calm"] .week-grid td { border-right-color: transparent; border-bottom-color: var(--border); }
+html[data-look="calm"] .week-grid thead th { background: var(--surface); color: var(--muted); font-weight: 500; }
+html[data-look="calm"] .week-grid thead .emp-col { background: var(--surface); }
+html[data-look="calm"] .week-grid tfoot td, html[data-look="calm"] .week-grid tfoot th { background: var(--surface); }
+html[data-look="calm"] .pill { border-color: var(--border); background: var(--surface-2); font-weight: 500; }
+
+/* Shifts: a soft neutral pill, no coloured side bar; the hours carry the weight. */
+html[data-look="calm"] .shift {
+  border-left: 0; background: var(--shift-bg); color: var(--text); border-radius: 8px; padding: 3px 8px;
+}
+html[data-look="calm"] .shift .time { font-size: 13.5px; font-weight: 600; }
+html[data-look="calm"] .shift.reinforcement, html[data-look="calm"] .shift.external {
+  border: 1px dashed var(--border-strong); border-left: 1px dashed var(--border-strong);
+}
+html[data-look="calm"] .shift.neutralized { opacity: 1; color: var(--muted); }
+html[data-look="calm"] .shift-tag { font-weight: 500; color: var(--muted); }
+/* Breaks and daily totals stay, quieter. */
+html[data-look="calm"] .cell-foot { color: var(--muted); }
+html[data-look="calm"] .cell-foot strong { font-weight: 600; }
+/* "Modifié": a thin accent outline instead of a dark capital label. */
+html[data-look="calm"] .modified {
+  text-transform: none; letter-spacing: 0; font-size: 11.5px; font-weight: 600; color: var(--focus);
+  background: none; padding: 0; margin-left: 0;
+}
+/* Absences: plain italic words. */
+html[data-look="calm"] .absence { text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 500; font-style: italic; color: var(--muted); padding: 0; }
+html[data-look="calm"] .absence-leave, html[data-look="calm"] .absence-absent { border: 0; background: none; }
+
+/* ---------- Alerts by severity (option B) ---------- */
+/* Summary above the grid: soft but still a band, so it is never missed. */
+html[data-look="calm"] .alert-summary { background: var(--warn-bg); border: 0; border-radius: 10px; color: var(--warn-ink); }
+/* Warning (rest, notice, contract): a dot and amber text, no box. */
+html[data-look="calm"] .alert-badge {
+  background: none; border: 0; padding: 0; font-size: 12px; font-weight: 600; color: var(--warn-ink);
+}
+html[data-look="calm"] .alert-badge > span[aria-hidden="true"] { display: inline-block; width: 7px; height: 7px; margin-right: 2px; border-radius: 50%; background: currentColor; font-size: 0; vertical-align: 1px; }
+/* Info (public holiday...): grey. */
+html[data-look="calm"] .alert-badge.info { color: var(--info-ink); background: none; border: 0; font-weight: 500; }
+/* Conflict (overlap, shift during an absence, inactive employee): red, and the whole cell is tinted. */
+html[data-look="calm"] .alert-badge.conflict { color: var(--error-ink); }
+html[data-look="calm"] .cell.has-conflict { background: var(--error-bg); border-radius: 8px; padding: 4px; margin: -4px; }
+html[data-look="calm"] .alert-pop-body { border-color: var(--border); border-radius: 10px; }
+html[data-look="calm"] .alert-count { background: none; padding: 0; }

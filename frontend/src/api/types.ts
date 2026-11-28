@@ -136,6 +136,14 @@ export interface Absence {
   endDate: string;
 }
 
+/** POST /absences body (contracts §3.7). No reason field, ever (L04 §3.3). */
+export interface AbsenceCreateInput {
+  employeeId: string;
+  kind: AbsenceKind;
+  startDate: string;
+  endDate: string;
+}
+
 export interface DayNote {
   id: string;
   date: string;
@@ -289,6 +297,90 @@ export interface MySchedule {
   hasEmployeeProfile: boolean;
   employee?: { id: string; displayName: string; homeDepartment: DepartmentRef };
   weeks: MyScheduleWeek[];
+}
+
+// ---------- §3.9 Administration (SUPER_ADMIN only) ----------
+
+export interface AdminEmployee {
+  id: string;
+  firstName: string;
+  lastName: string;
+  homeDepartmentId: string;
+  isActive: boolean;
+  hasAccount: boolean;
+  /** null: the employee record exists but no contract was entered yet. */
+  currentContract: { weeklyMinutes: number; validFrom: string; validTo: string | null } | null;
+}
+
+export interface EmployeeCreateInput {
+  firstName: string;
+  lastName: string;
+  homeDepartmentId: string;
+}
+
+export interface ContractCreateInput {
+  /** Between 60 and 2,880 minutes (CHECK in L03 §2.7). */
+  weeklyMinutes: number;
+  validFrom: string;
+  /** Last day INCLUDED (fixed-term contract); absent or null = no end date. Never before validFrom. */
+  validTo?: string | null;
+}
+
+export interface AdminUser {
+  id: string;
+  username: string;
+  displayName: string;
+  employeeId: string | null;
+  globalRole: GlobalRole;
+  isActive: boolean;
+  mfaEnrolled: boolean;
+  lastLogin: string | null;
+  mustChangePassword: boolean;
+}
+
+/** "None" = no row in the database (L03 §2.6): NONE only exists in requests. */
+export type GrantLevel = Level | 'NONE';
+
+export interface Grant {
+  departmentId: string;
+  level: Level;
+}
+
+export interface AdminPermissions {
+  users: { id: string; displayName: string }[];
+  departments: DepartmentRef[];
+  grants: (Grant & { userId: string; grantedAt: string })[];
+}
+
+export interface UserCreateInput {
+  username: string;
+  displayName?: string;
+  employeeId?: string;
+  permissions?: Grant[];
+}
+
+/** Temporary passphrase: shown ONCE, valid for 72 h (L05 §4.8 bis). */
+export interface TemporaryPassword {
+  temporaryPassword: string;
+  expiresAt: string;
+}
+
+export interface UserCreated extends TemporaryPassword {
+  user: AdminUser;
+}
+
+/** A day the store might close (public holiday). Closed: no hours. Open: hours "HH:MM", opensAt < closesAt. */
+export interface StoreOpeningDay {
+  date: string;
+  label: string;
+  open: boolean;
+  opensAt: string | null;
+  closesAt: string | null;
+}
+
+export interface AdminDepartment extends DepartmentRef {
+  sortOrder: number;
+  isActive: boolean;
 }
 
 // ---------- Permanences du magasin (L11 F-8, ajout du 2026-11-11, à reporter dans les contrats) ----------

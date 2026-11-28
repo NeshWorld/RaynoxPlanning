@@ -17,6 +17,8 @@
 [build.environment]
   NODE_VERSION = "22"
   VITE_API_MODE = "mock"
+  # Look "calme" (Things en clair, Mercury en sombre), adopté le 2026-11-27.
+  VITE_LOOK = "calm"
 
 # Appli d'une seule page : toute adresse (/planning/...) renvoie index.html,
 # puis React affiche la bonne page. Sans ça, recharger une page donnerait une erreur 404.

@@ -34,13 +34,17 @@ export function useDraftEditor(
   // Même clé pour un réessai de la même sauvegarde ; nouvelle clé dès que l'écran change (contrats §4.3).
   const idempotencyKey = useRef<string | null>(null);
 
-  // Nouvelle donnée du serveur (autre semaine, ou réponse d'une sauvegarde) : on repart d'elle.
+  // Another week, another mode, or a saved draft (new version): start again from the server.
+  // A same-version refresh (an absence just declared) keeps the unsaved edits on screen.
+  const draftKey = serverWeek
+    ? `${serverWeek.department.id}|${serverWeek.week.isoWeek}|${serverWeek.mode}|${serverWeek.planning.draftVersion ?? 0}`
+    : '';
   useEffect(() => {
     setLocal(null);
     setHistory([]);
     setSaveError(null);
     idempotencyKey.current = null;
-  }, [serverWeek]);
+  }, [draftKey]);
   useEffect(() => {
     if (!enabled) setSelected(null);
   }, [enabled]);

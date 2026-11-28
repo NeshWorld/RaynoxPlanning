@@ -35,3 +35,12 @@ describe('parseQuickEntry', () => {
     expect(parseQuickEntry(formatQuickEntry(ranges))).toEqual({ ok: true, ranges });
   });
 });
+
+describe('parseQuickEntry, spaces around the dash', () => {
+  it('reads "9 - 12" like "9-12", and keeps two slots apart', () => {
+    expect(parseQuickEntry('9 - 12')).toEqual({ ok: true, ranges: [{ start: '09:00', end: '12:00' }] });
+    expect(parseQuickEntry('9 -12  16- 20')).toEqual({
+      ok: true, ranges: [{ start: '09:00', end: '12:00' }, { start: '16:00', end: '20:00' }],
+    });
+  });
+});

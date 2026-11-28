@@ -18,6 +18,10 @@ const week = (n: number) => shiftIsoWeek(BASE_WEEK, n);
 
 /** Build « exercice » (VITE_EQUIPE=exercice) : autre équipe, planning vide (data-exercice.ts). */
 const EXERCICE = import.meta.env.VITE_EQUIPE === 'exercice';
+/** Build « surcharge » (VITE_SCENARIO=surcharge) : erreurs métier volontaires dans les brouillons. */
+const SURCHARGE = import.meta.env.VITE_SCENARIO === 'surcharge';
+/** Jour i (0 = lundi) de la semaine n (0 = semaine en cours). */
+const dayOf = (n: number, i: number) => addDays(weekStart(week(n)), i);
 
 export interface MockDepartment {
   id: string;
@@ -33,6 +37,10 @@ export interface MockEmployee {
   lastName: string;
   homeDepartmentId: string;
   weeklyContractMinutes: number;
+  /** Simulated administration: false once deactivated (absent = active). */
+  isActive?: boolean;
+  contractValidFrom?: string;
+  contractValidTo?: string;
 }
 
 export interface MockUser {
@@ -44,6 +52,15 @@ export interface MockUser {
   levels: Record<string, Level>; // rayon -> niveau (D-015)
   /** Droit « gérer les permanences » : UNE seule personne en plus du propriétaire (L11 F-8). */
   manageOnCall?: true;
+  // Simulated administration (absent = the default value).
+  isActive?: boolean;
+  mfaEnrolled?: boolean;
+  mustChangePassword?: boolean;
+  lastLogin?: string;
+  // Simulation only, in memory: the real server stores an Argon2 hash, never the text.
+  temporaryPassword?: string;
+  temporaryPasswordExpiresAt?: number;
+  password?: string;
 }
 
 /** [début, fin] pour un jour ; un jour peut avoir plusieurs créneaux (journée coupée). */
@@ -166,8 +183,35 @@ export const draftOverrides: Record<string, Record<string, Record<string, DayTem
       [`e-noe|${at('2026-10-31')}`]: d('06:00-13:00'), // samedi : repos de 9 h après vendredi 21:00
       [`e-yas|${at('2026-10-28')}`]: d('10:00-18:00'), // mercredi : +1 h au-dessus du contrat
     },
+    ...(SURCHARGE ? surchargeOverrides() : {}),
   },
 };
+
+/** Scénario « surcharge » : une faute de planning MÉTIER de chaque sorte, sur les semaines à venir. */
+function surchargeOverrides(): Record<string, Record<string, DayTemplate>> {
+  return {
+    [week(1)]: {
+      [`e-noe|${dayOf(1, 5)}`]: d('06:00-13:00'),            // samedi 6 h après vendredi 21 h : repos trop court
+      [`e-theo|${dayOf(1, 0)}`]: d('08:00-20:00'),           // lundi 12 h d'affilée : contrat dépassé
+      [`e-theo|${dayOf(1, 2)}`]: d('08:00-20:00'),
+      [`e-yas|${dayOf(1, 3)}`]: d('08:00-14:00'),            // chevauche son renfort Fruits et légumes (7 h-10 h)
+      [`e-sarah|${dayOf(1, 0)}`]: off,                       // deux jours retirés : sous le contrat
+      [`e-sarah|${dayOf(1, 2)}`]: off,
+    },
+    [week(2)]: {
+      [`e-noe|${dayOf(2, 1)}`]: d('05:00-12:00'),            // mardi 5 h après lundi 20 h : repos trop court
+      [`e-yas|${dayOf(2, 5)}`]: d('06:00-22:00'),            // samedi 16 h dans la journée
+      [`e-theo|${dayOf(2, 3)}`]: d('09:00-12:00', '11:00-20:00'), // deux créneaux qui se chevauchent
+    },
+    [week(3)]: {
+      [`e-ines|${dayOf(3, 5)}`]: d('08:00-15:00'),           // travaille le samedi aussi : 6 jours d'affilée
+      [`e-ines|${dayOf(3, 6)}`]: d('08:00-15:00'),           // et le dimanche : 7 jours sans repos
+      [`e-sarah|${dayOf(3, 4)}`]: d('06:00-21:00'),          // vendredi 15 h
+    },
+    [week(4)]: Object.fromEntries(['e-noe', 'e-theo', 'e-ines', 'e-yas', 'e-sarah'].flatMap((id) =>
+      [0, 1, 2, 3, 4].map((i) => [`${id}|${dayOf(4, i)}`, d('07:00-19:00')]))), // toute l'équipe à 60 h
+  };
+}
 
 /** La plus tardive de deux semaines « YYYY-Www » (elles se comparent comme des chaînes). */
 const later = (a: string, b: string) => (a > b ? a : b);
@@ -203,6 +247,11 @@ export const absences: { id: string; employeeId: string; kind: AbsenceKind; star
   { id: 'a-7', employeeId: 'e-karim', kind: 'LEAVE', startDate: '2026-12-28', endDate: '2027-01-03' },
   { id: 'a-8', employeeId: 'e-louis', kind: 'LEAVE', startDate: '2026-12-07', endDate: '2026-12-12' },
   { id: 'a-9', employeeId: 'e-lina', kind: 'ABSENT', startDate: '2026-12-09', endDate: '2026-12-09' },
+  // Scénario « surcharge » : absences imprévues sur des jours planifiés (créneau neutralisé + alerte).
+  ...(SURCHARGE ? [
+    { id: 'a-s1', employeeId: 'e-ines', kind: 'ABSENT' as AbsenceKind, startDate: dayOf(2, 1), endDate: dayOf(2, 2) },
+    { id: 'a-s2', employeeId: 'e-yas', kind: 'ABSENT' as AbsenceKind, startDate: dayOf(1, 0), endDate: dayOf(1, 0) },
+  ] : []),
 ];
 
 export const notes: { id: string; date: string; departmentId: string | null; body: string }[] = EXERCICE ? exerciceNotes : [

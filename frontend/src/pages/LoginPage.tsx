@@ -52,6 +52,7 @@ export function LoginPage() {
               <li><code>h.perrin</code> : responsable Boucherie</li>
               <li><code>t.bellanger</code> : salarié, Lecture sur Caisses</li>
             </ul>
+            Un compte créé dans l’Administration se connecte avec sa phrase provisoire.
           </aside>
         )}
       </form>

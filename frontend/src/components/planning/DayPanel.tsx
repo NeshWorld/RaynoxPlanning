@@ -15,10 +15,12 @@ interface Props {
   onDelete: (id: string) => void;
   onAdd: () => void;
   onClose: () => void;
+  /** Present when the user may manage absences: "the employee just called in". */
+  onDeclareAbsent?: () => void;
 }
 
 /** Panneau « journée » (L08 §3.4, option A) : les créneaux d'un salarié pour un jour. */
-export function DayPanel({ employeeId, date, shifts, index, breakMinutesPerHour, onChange, onDelete, onAdd, onClose }: Props) {
+export function DayPanel({ employeeId, date, shifts, index, breakMinutesPerHour, onChange, onDelete, onAdd, onClose, onDeclareAbsent }: Props) {
   const panel = useRef<HTMLElement>(null);
   const name = index.nameOf(employeeId);
   const absence = index.absenceOn(employeeId, date);
@@ -52,6 +54,12 @@ export function DayPanel({ employeeId, date, shifts, index, breakMinutesPerHour,
         <button className="btn btn-quiet btn-icon" onClick={onClose} aria-label="Fermer le panneau">×</button>
       </header>
 
+      {!absence && onDeclareAbsent && (
+        <button className="btn absent-today" onClick={onDeclareAbsent}>
+          Absent ce jour
+          <span className="small muted">le salarié a prévenu qu’il ne viendra pas</span>
+        </button>
+      )}
       {absence && (
         <p className="info-banner small">
           {absence.kind === 'LEAVE' ? 'En congés' : 'Absent'} ce jour : un créneau sera affiché mais pas compté.

@@ -11,12 +11,16 @@
 import type { ApiClient } from '../client';
 import { ApiError, ServerUnavailableError } from '../errors';
 import type {
-  Absence, Alert, DayNote, DraftSaveRequest, DraftSaveResponse, ExternalShift, Level, Me, MySchedule,
-  MyScheduleWeek, OnCallMonth, OnCallPerson, OnCallSlot, Shift, ShiftInput, WeekDay, WeekEmployee, WeekMode, WeekView,
+  Absence, AdminDepartment, AdminEmployee, AdminPermissions, AdminUser, Alert, ContractCreateInput, DayNote,
+  DraftSaveRequest, DraftSaveResponse, EmployeeCreateInput, ExternalShift, Grant, GrantLevel, Level, Me, MySchedule,
+  MyScheduleWeek, OnCallMonth, OnCallPerson, OnCallSlot, PaletteColor, Shift, ShiftInput, TemporaryPassword,
+  UserCreated, UserCreateInput, WeekDay, WeekEmployee, WeekMode, WeekView,
+  StoreOpeningDay, AbsenceCreateInput,
 } from '../types';
+import * as admin from './admin';
 import { addDays, daysBetween, isValidIsoWeek, todayInParis, weekDates, weekStart } from '../../lib/dates';
 import { shiftMinutes } from '../../lib/durations';
-import { contractAlert, restAlerts as sharedRestAlerts, type TimedEntry } from '../../lib/rules';
+import { contractAlert, restAlerts as sharedRestAlerts, shiftIdsByDay, type TimedEntry } from '../../lib/rules';
 import {
   BASE_WEEK, SETTINGS, absences as allAbsences, departments, draftOverrides, employees, holidays,
   lastPublishedWeek, lastSavedWeek, notes as allNotes, rotatingEmployees, templates, users,
@@ -55,10 +59,14 @@ export class MockApiClient implements ApiClient {
     }
   }
 
-  private currentUser(): MockUser {
+  /** allowPendingPassword: only /me and the password change itself work before the first password (contracts §324). */
+  private currentUser(allowPendingPassword = false): MockUser {
     const id = sessionStorage.getItem(SESSION_KEY);
     const user = users.find((u) => u.id === id);
     if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Vous devez vous connecter.', { reason: 'NO_SESSION' });
+    if (user.mustChangePassword && !allowPendingPassword) {
+      throw new ApiError(403, 'PASSWORD_CHANGE_REQUIRED', 'Choisissez votre mot de passe avant de continuer.');
+    }
     return user;
   }
 
@@ -72,17 +80,32 @@ export class MockApiClient implements ApiClient {
 
   async me(): Promise<Me> {
     await this.network();
-    return buildMe(this.currentUser());
+    return buildMe(this.currentUser(true));
   }
 
   async login(username: string, password: string) {
     await this.network();
     const user = users.find((u) => u.username === username.trim().toLowerCase());
-    // Même message que le compte existe ou non (L05 §4.7).
-    if (!user || password.length === 0) {
+    // Même message que le compte existe ou non (L05 §4.7). A deactivated account cannot log in.
+    if (!user || user.isActive === false || !admin.passwordMatches(user, password)) {
       throw new ApiError(400, 'INVALID_CREDENTIALS', 'Identifiant ou mot de passe incorrect.');
     }
     sessionStorage.setItem(SESSION_KEY, user.id);
+  }
+
+  async changePassword(currentPassword: string, newPassword: string) {
+    await this.network();
+    admin.changeOwnPassword(this.currentUser(true), currentPassword, newPassword);
+  }
+
+  async createAbsence(input: AbsenceCreateInput, idempotencyKey: string): Promise<Absence> {
+    await this.network();
+    return createAbsence(this.currentUser(), input, idempotencyKey);
+  }
+
+  async deleteAbsence(absenceId: string): Promise<void> {
+    await this.network();
+    deleteAbsence(this.currentUser(), absenceId);
   }
 
   async logout() {
@@ -114,11 +137,132 @@ export class MockApiClient implements ApiClient {
     await this.network();
     return setOnCall(this.currentUser(), date, slot, userId);
   }
+
+  // ----- Administration (simulated in admin.ts) -----
+
+  async reauthenticate(password: string): Promise<void> {
+    await this.network();
+    this.currentUser();
+    admin.reauthenticate(password);
+  }
+
+  async adminListEmployees(): Promise<AdminEmployee[]> {
+    await this.network();
+    return admin.listEmployees(this.currentUser());
+  }
+
+  async adminCreateEmployee(input: EmployeeCreateInput, idempotencyKey: string): Promise<AdminEmployee> {
+    await this.network();
+    return admin.createEmployee(this.currentUser(), input, idempotencyKey);
+  }
+
+  async adminCreateContract(employeeId: string, input: ContractCreateInput, idempotencyKey: string): Promise<AdminEmployee> {
+    await this.network();
+    return admin.createContract(this.currentUser(), employeeId, input, idempotencyKey);
+  }
+
+  async adminSetEmployeeActive(employeeId: string, active: boolean): Promise<AdminEmployee> {
+    await this.network();
+    return admin.setEmployeeActive(this.currentUser(), employeeId, active);
+  }
+
+  async adminListUsers(): Promise<AdminUser[]> {
+    await this.network();
+    return admin.listUsers(this.currentUser());
+  }
+
+  async adminCreateUser(input: UserCreateInput, idempotencyKey: string): Promise<UserCreated> {
+    await this.network();
+    return admin.createUser(this.currentUser(), input, idempotencyKey);
+  }
+
+  async adminResetPassword(userId: string): Promise<TemporaryPassword> {
+    await this.network();
+    return admin.resetPassword(this.currentUser(), userId);
+  }
+
+  async adminSetUserActive(userId: string, active: boolean): Promise<AdminUser> {
+    await this.network();
+    return admin.setUserActive(this.currentUser(), userId, active);
+  }
+
+  async adminGetPermissions(): Promise<AdminPermissions> {
+    await this.network();
+    return admin.getPermissions(this.currentUser());
+  }
+
+  async adminSaveUserPermissions(
+    userId: string, expected: Grant[], grants: { departmentId: string; level: GrantLevel }[],
+  ): Promise<Grant[]> {
+    await this.network();
+    return admin.saveUserPermissions(this.currentUser(), userId, expected, grants);
+  }
+
+  async adminListDepartments(): Promise<AdminDepartment[]> {
+    await this.network();
+    return admin.listDepartments(this.currentUser());
+  }
+
+  async adminUpdateDepartment(departmentId: string, patch: { paletteColor: PaletteColor }): Promise<AdminDepartment> {
+    await this.network();
+    return admin.updateDepartment(this.currentUser(), departmentId, patch.paletteColor);
+  }
+
+  async adminListStoreOpenings(): Promise<StoreOpeningDay[]> {
+    await this.network();
+    return admin.listStoreOpenings(this.currentUser());
+  }
+
+  async adminSaveStoreOpening(day: StoreOpeningDay): Promise<StoreOpeningDay> {
+    await this.network();
+    return admin.saveStoreOpening(this.currentUser(), day);
+  }
 }
 
 // ---------------------------------------------------------------------------
 // Droits
 // ---------------------------------------------------------------------------
+
+// ---------- Absences (§3.7) ----------
+
+const absenceAnswers = new Map<string, Absence>();
+let absenceCount = 0;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Who may declare: SA, or Edit on the employee's home department. Unknown or invisible employee: 404. */
+function absenceEmployee(user: MockUser, employeeId: string): MockEmployee {
+  const employee = employees.find((e) => e.id === employeeId);
+  if (!employee || !levelOn(user, employee.homeDepartmentId)) throw new ApiError(404, 'NOT_FOUND', 'Salarié introuvable.');
+  if (levelOn(user, employee.homeDepartmentId) !== 'EDIT') {
+    throw new ApiError(403, 'FORBIDDEN_DEPARTMENT', 'Seul un éditeur du rayon peut déclarer une absence.');
+  }
+  return employee;
+}
+
+function createAbsence(user: MockUser, input: AbsenceCreateInput, idempotencyKey: string): Absence {
+  const known = absenceAnswers.get(idempotencyKey);
+  if (known) return known; // a retry of the same declaration never creates a second one
+  const employee = absenceEmployee(user, input.employeeId);
+  const invalidField = (path: string, message: string) =>
+    new ApiError(422, 'VALIDATION_ERROR', message, { fields: [{ path, code: 'INVALID' }] });
+  if (input.kind !== 'ABSENT' && input.kind !== 'LEAVE') throw invalidField('kind', 'Type d’absence inconnu.');
+  if (!ISO_DATE.test(input.startDate) || !ISO_DATE.test(input.endDate)) throw invalidField('startDate', 'Date invalide.');
+  if (input.endDate < input.startDate) throw invalidField('endDate', 'La fin est avant le début.');
+  if (daysBetween(input.startDate, input.endDate) > 366) throw invalidField('endDate', 'Une absence dure au plus 366 jours.');
+  const overlap = allAbsences.some((a) => a.employeeId === employee.id && a.startDate <= input.endDate && input.startDate <= a.endDate);
+  if (overlap) throw new ApiError(422, 'ABSENCE_OVERLAP', 'Une absence est déjà notée sur ces dates.');
+  const absence: Absence = { id: `a-new-${++absenceCount}`, employeeId: employee.id, kind: input.kind, startDate: input.startDate, endDate: input.endDate };
+  allAbsences.push(absence);
+  absenceAnswers.set(idempotencyKey, absence);
+  return absence;
+}
+
+function deleteAbsence(user: MockUser, absenceId: string): void {
+  const i = allAbsences.findIndex((a) => a.id === absenceId);
+  if (i < 0) throw new ApiError(404, 'NOT_FOUND', 'Cette absence n’existe plus.');
+  absenceEmployee(user, allAbsences[i]!.employeeId);
+  allAbsences.splice(i, 1);
+}
 
 function levelOn(user: MockUser, departmentId: string): Level | null {
   if (user.globalRole === 'SUPER_ADMIN') return 'EDIT';
@@ -135,7 +279,7 @@ function buildMe(user: MockUser): Me {
   return {
     user: {
       id: user.id, username: user.username, displayName: user.displayName,
-      globalRole: user.globalRole, employeeId: user.employeeId, mustChangePassword: false,
+      globalRole: user.globalRole, employeeId: user.employeeId, mustChangePassword: user.mustChangePassword === true,
     },
     security: {
       mfaRequired: isSA || Object.values(user.levels).includes('EDIT'),
@@ -308,7 +452,8 @@ function buildWeek(user: MockUser, departmentId: string, isoWeek: string, reques
   const publishedShifts = planningShifts(departmentId, isoWeek, 'published');
 
   // Salariés : rayon habituel = R, plus les renforts entrants (D-010).
-  const listedIds = new Set(employees.filter((e) => e.homeDepartmentId === departmentId).map((e) => e.id));
+  // A deactivated employee leaves the list, unless shifts still point to them.
+  const listedIds = new Set(employees.filter((e) => e.homeDepartmentId === departmentId && e.isActive !== false).map((e) => e.id));
   shifts.forEach((s) => listedIds.add(s.employeeId));
   const listed = employees.filter((e) => listedIds.has(e.id));
 
@@ -349,10 +494,10 @@ function buildWeek(user: MockUser, departmentId: string, isoWeek: string, reques
     const hasAbsence = weekAbsences.some((a) => a.employeeId === e.id);
 
     alerts.push(...restAlerts(e.id, [...here, ...elsewhere], dates));
-    shifts.filter((s) => s.employeeId === e.id && s.neutralized).forEach((s) =>
-      alerts.push({ code: 'SHIFT_DURING_ABSENCE', severity: 'WARNING', employeeId: e.id, date: s.workDate, shiftIds: [s.id], details: {} }));
-    shifts.filter((s) => s.employeeId === e.id && holidays[s.workDate]).forEach((s) =>
-      alerts.push({ code: 'HOLIDAY_WORKED', severity: 'INFO', employeeId: e.id, date: s.workDate, shiftIds: [s.id], details: { label: holidays[s.workDate] } }));
+    shiftIdsByDay(shifts.filter((s) => s.employeeId === e.id && s.neutralized)).forEach((ids, date) =>
+      alerts.push({ code: 'SHIFT_DURING_ABSENCE', severity: 'WARNING', employeeId: e.id, date, shiftIds: ids, details: {} }));
+    shiftIdsByDay(shifts.filter((s) => s.employeeId === e.id && holidays[s.workDate])).forEach((ids, date) =>
+      alerts.push({ code: 'HOLIDAY_WORKED', severity: 'INFO', employeeId: e.id, date, shiftIds: ids, details: { label: holidays[date] } }));
 
     const delta = workedAll - e.weeklyContractMinutes;
     if (membership === 'MEMBER') {

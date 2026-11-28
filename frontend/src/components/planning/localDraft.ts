@@ -5,7 +5,7 @@ import type { Alert, DraftSaveRequest, Shift, WeekView } from '../../api';
 import { daysBetween } from '../../lib/dates';
 import { shiftMinutes } from '../../lib/durations';
 import type { TimeRange } from '../../lib/quickEntry';
-import { contractAlert, restAlerts, type TimedEntry } from '../../lib/rules';
+import { contractAlert, restAlerts, shiftIdsByDay, type TimedEntry } from '../../lib/rules';
 
 let tmpCount = 0;
 /** Les créneaux pas encore sauvegardés ont un identifiant provisoire « tmp-… » (le `ref` du contrat). */
@@ -85,10 +85,10 @@ function localAlerts(week: WeekView, shifts: Shift[], employees: WeekView['emplo
       ...week.externalShifts.filter((x) => x.employeeId === e.id).map((x) => ({ date: x.workDate, start: x.start, end: x.end, counted: true })),
     ];
     alerts.push(...restAlerts(e.id, entries, dates, week.settings.minDailyRestMinutes));
-    mine.filter((s) => s.neutralized).forEach((s) =>
-      alerts.push({ code: 'SHIFT_DURING_ABSENCE', severity: 'WARNING', employeeId: e.id, date: s.workDate, shiftIds: [s.id], details: {} }));
-    mine.filter((s) => holidays.has(s.workDate)).forEach((s) =>
-      alerts.push({ code: 'HOLIDAY_WORKED', severity: 'INFO', employeeId: e.id, date: s.workDate, shiftIds: [s.id], details: { label: holidays.get(s.workDate) } }));
+    shiftIdsByDay(mine.filter((s) => s.neutralized)).forEach((ids, date) =>
+      alerts.push({ code: 'SHIFT_DURING_ABSENCE', severity: 'WARNING', employeeId: e.id, date, shiftIds: ids, details: {} }));
+    shiftIdsByDay(mine.filter((s) => holidays.has(s.workDate))).forEach((ids, date) =>
+      alerts.push({ code: 'HOLIDAY_WORKED', severity: 'INFO', employeeId: e.id, date, shiftIds: ids, details: { label: holidays.get(date) } }));
     if (e.membership === 'MEMBER' && e.weeklyContractMinutes !== undefined && e.totals.contractDeltaMinutes !== undefined) {
       const alert = contractAlert(e.id, dates[0]!, e.totals.contractDeltaMinutes, e.weeklyContractMinutes);
       if (alert) alerts.push(alert);

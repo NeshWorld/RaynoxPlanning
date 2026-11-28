@@ -1,5 +1,6 @@
+import { useEffect, useState } from 'react';
 import type { WeekView } from '../../api';
-import { formatDayShort, formatWeekTitle } from '../../lib/dates';
+import { formatDayLong, formatDayShort, formatWeekTitle } from '../../lib/dates';
 import { Duration } from '../common';
 import { DayCell } from './DayCell';
 import { EditableCell, type CellEditor } from './EditableCell';
@@ -10,8 +11,32 @@ import type { WeekIndex } from './weekIndex';
  * Grille salariés × jours, ordinateur (L08 §2). Un vrai <table> pour les lecteurs d'écran (§13).
  * Avec `editor`, les cases deviennent modifiables (L08 §4).
  */
-export function WeekGrid({ week, index, editor }: { week: WeekView; index: WeekIndex; editor?: CellEditor }) {
+/** "Absence mode": a click marks one day, a drag along one employee's row marks several days. */
+export interface AbsencePicker {
+  onPick: (employeeId: string, from: string, to: string) => void;
+}
+
+export function WeekGrid({ week, index, editor, absencePicker }: {
+  week: WeekView; index: WeekIndex; editor?: CellEditor; absencePicker?: AbsencePicker;
+}) {
   const days = week.week.days;
+  // Drag in progress: one employee, from the day pressed to the day under the pointer.
+  const [drag, setDrag] = useState<{ employeeId: string; anchor: string; current: string } | null>(null);
+  useEffect(() => {
+    if (!drag || !absencePicker) return;
+    const finish = () => {
+      const [from, to] = [drag.anchor, drag.current].sort();
+      absencePicker.onPick(drag.employeeId, from!, to!);
+      setDrag(null);
+    };
+    window.addEventListener('pointerup', finish, { once: true });
+    return () => window.removeEventListener('pointerup', finish);
+  }, [drag, absencePicker]);
+  const inDrag = (employeeId: string, date: string) => {
+    if (!drag || drag.employeeId !== employeeId) return false;
+    const [from, to] = [drag.anchor, drag.current].sort();
+    return from! <= date && date <= to!;
+  };
   if (week.employees.length === 0) {
     return <div className="empty-state"><p>Aucun salarié rattaché à ce rayon.</p></div>;
   }
@@ -45,8 +70,29 @@ export function WeekGrid({ week, index, editor }: { week: WeekView; index: WeekI
                 <EmployeeHeader employee={e} index={index} />
               </th>
               {days.map((d) => (
-                <td key={d.date} className={[d.holiday && 'holiday', editor && 'editable'].filter(Boolean).join(' ') || undefined}>
-                  {editor
+                <td key={d.date} className={[d.holiday && 'holiday', (editor || absencePicker) && 'editable', inDrag(e.id, d.date) && 'picking'].filter(Boolean).join(' ') || undefined}>
+                  {absencePicker ? (
+                    <div
+                      className="absence-pick"
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Déclarer ${index.nameOf(e.id)} absent le ${formatDayLong(d.date)}`}
+                      onPointerDown={(ev) => {
+                        ev.preventDefault();
+                        // Touch screens capture the pointer on the first cell: release it so the drag can cross cells.
+                        ev.currentTarget.releasePointerCapture?.(ev.pointerId);
+                        setDrag({ employeeId: e.id, anchor: d.date, current: d.date });
+                      }}
+                      onPointerEnter={() => drag?.employeeId === e.id && setDrag({ ...drag, current: d.date })}
+                      onKeyDown={(ev) => {
+                        if (ev.key !== 'Enter' && ev.key !== ' ') return;
+                        ev.preventDefault();
+                        absencePicker.onPick(e.id, d.date, d.date);
+                      }}
+                    >
+                      <DayCell week={week} index={index} employeeId={e.id} homeDepartmentId={e.homeDepartmentId} date={d.date} />
+                    </div>
+                  ) : editor
                     ? <EditableCell week={week} index={index} employeeId={e.id} homeDepartmentId={e.homeDepartmentId} date={d.date} editor={editor} />
                     : <DayCell week={week} index={index} employeeId={e.id} homeDepartmentId={e.homeDepartmentId} date={d.date} />}
                 </td>

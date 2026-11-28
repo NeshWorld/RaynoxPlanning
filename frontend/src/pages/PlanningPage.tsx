@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../api';
 import { useMe } from '../app/session';
@@ -11,7 +11,8 @@ import { useDraftEditor } from '../components/planning/useDraftEditor';
 import { WeekGrid } from '../components/planning/WeekGrid';
 import { indexWeek } from '../components/planning/weekIndex';
 import { WeekNavigator } from '../components/WeekNavigator';
-import { isoWeekOf, todayInParis } from '../lib/dates';
+import { formatDayShort, isoWeekOf, todayInParis } from '../lib/dates';
+import { newIdempotencyKey } from './admin/shared';
 import { useAsync } from '../lib/useAsync';
 import { useIsPhone } from '../lib/useMediaQuery';
 
@@ -45,6 +46,40 @@ export function PlanningPage() {
   const week = editor.displayWeek;
   const index = useMemo(() => week && indexWeek(week, me.departments), [week, me.departments]);
   const hrefFor = useCallback((w: string) => `/planning/${departmentId}/${w}`, [departmentId]);
+  // ---------- Absence in one click (D-012): button in the day panel (A) and "absence mode" (C) ----------
+  const canDeclare = editable && (serverWeek?.permissions.canManageAbsences ?? false);
+  const [absenceMode, setAbsenceMode] = useState(false);
+  const [absenceNotice, setAbsenceNotice] = useState<{ text: string; absenceId?: string } | null>(null);
+  // Leave the mode only when declaring becomes impossible, not during the reload that follows each absence.
+  const mayDeclare = isEditor && !isPhone && !teamView && (serverWeek?.permissions.canManageAbsences ?? false);
+  useEffect(() => { if (!mayDeclare) setAbsenceMode(false); }, [mayDeclare]);
+  useEffect(() => {
+    if (!absenceMode) return;
+    const leave = (e: KeyboardEvent) => e.key === 'Escape' && setAbsenceMode(false);
+    window.addEventListener('keydown', leave);
+    return () => window.removeEventListener('keydown', leave);
+  }, [absenceMode]);
+  const declareAbsence = useCallback(async (employeeId: string, from: string, to: string) => {
+    const name = index?.nameOf(employeeId) ?? 'Le salarié';
+    const when = from === to ? formatDayShort(from) : `${formatDayShort(from)} → ${formatDayShort(to)}`;
+    try {
+      const absence = await api.createAbsence({ employeeId, kind: 'ABSENT', startDate: from, endDate: to }, newIdempotencyKey());
+      retry(); // the server recomputes neutralized shifts and alerts; unsaved edits stay on screen
+      setAbsenceNotice({ text: `${name} noté absent : ${when}. Ses créneaux ne sont plus comptés.`, absenceId: absence.id });
+    } catch (err) {
+      setAbsenceNotice({ text: err instanceof ApiError ? err.message : 'Le serveur ne répond pas. Réessayez.' });
+    }
+  }, [index, retry]);
+  const undoAbsence = async (absenceId: string) => {
+    try {
+      await api.deleteAbsence(absenceId);
+    } catch (err) {
+      if (!(err instanceof ApiError && err.status === 404)) { setAbsenceNotice({ text: 'Annulation impossible pour le moment.' }); return; }
+    }
+    retry();
+    setAbsenceNotice({ text: 'Absence annulée.' });
+  };
+
   const toggleTeamView = () => {
     if (editor.changeCount > 0 && !window.confirm('Vos modifications non sauvegardées seront perdues. Continuer ?')) return;
     setSearch(teamView ? {} : { vue: 'equipe' });
@@ -112,6 +147,17 @@ export function PlanningPage() {
         )}
         {isEditor && !isPhone && !teamView && (
           <div className="toolbar-actions">
+            {canDeclare && (
+              <button
+                className={`btn ${absenceMode ? 'btn-primary' : ''}`}
+                aria-pressed={absenceMode}
+                onClick={() => { setAbsenceMode((on) => !on); editor.closePanel(); }}
+                title="Cliquer un jour, ou glisser sur plusieurs jours d’un même salarié (Échap pour sortir)"
+              >
+                {absenceMode ? 'Terminer les absences' : 'Absence'}
+              </button>
+            )}
+            {editable && <EditHelp />}
             <button className="btn" onClick={editor.undo} disabled={!editor.canUndo} title="Annuler (Ctrl+Z)" aria-label="Annuler la dernière modification">↶ Annuler</button>
             <button className="btn" onClick={() => void editor.save()} disabled={editor.changeCount === 0 || editor.saving} title="Ctrl+S">
               {editor.saving ? 'Sauvegarde…' : 'Sauvegarder'}
@@ -122,25 +168,6 @@ export function PlanningPage() {
       </div>
 
       {teamView && <p className="info-banner">Vous voyez la version publiée, telle que l’équipe la voit.</p>}
-      {editable && (
-        <div className="edit-help" role="note" aria-label="Astuces pour modifier le planning">
-          <span className="edit-help-icon" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24">
-              <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3Z"
-                fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </span>
-          <strong>Astuces</strong>
-          <ul>
-            <li><b>Clic</b> sur une case : détail du jour</li>
-            <li><b>Double-clic</b> : saisie rapide <kbd>9-12 16-20</kbd></li>
-            <li><b>Glisser</b> un créneau : le déplacer (<kbd>Ctrl</kbd> : copier)</li>
-            <li><kbd>Suppr</kbd> : vider la case</li>
-            <li><kbd>Ctrl+Z</kbd> : annuler</li>
-            <li><kbd>Ctrl+S</kbd> : sauvegarder</li>
-          </ul>
-        </div>
-      )}
       {editor.saveError != null && (
         <div className="save-error" role="alert">
           <span>
@@ -168,9 +195,15 @@ export function PlanningPage() {
             <DayView key={week.week.isoWeek} week={week} index={index} />
           ) : (
             <div className={editor.selected ? 'grid-with-panel' : undefined}>
+              {absenceMode && (
+                <p className="info-banner absence-mode-hint" role="status">
+                  <strong>Mode absence.</strong> Cliquez sur le jour où le salarié sera absent, ou glissez sur plusieurs jours de sa ligne. Échap pour terminer.
+                </p>
+              )}
               <WeekGrid
                 week={week}
                 index={index}
+                absencePicker={absenceMode ? { onPick: (id, from, to) => void declareAbsence(id, from, to) } : undefined}
                 editor={editable ? {
                   selectedKey: editor.selectedKey,
                   unsaved: editor.unsaved,
@@ -190,10 +223,18 @@ export function PlanningPage() {
                   onDelete={editor.remove}
                   onAdd={() => editor.add(editor.selected!.employeeId, editor.selected!.date)}
                   onClose={editor.closePanel}
+                  onDeclareAbsent={canDeclare ? () => void declareAbsence(editor.selected!.employeeId, editor.selected!.date, editor.selected!.date) : undefined}
                 />
               )}
             </div>
           )}
+        </div>
+      )}
+      {absenceNotice && (
+        <div className="toast" role="status">
+          {absenceNotice.text}
+          {absenceNotice.absenceId && <button className="link" onClick={() => void undoAbsence(absenceNotice.absenceId!)}>Annuler</button>}
+          <button className="btn-quiet toast-close" onClick={() => setAbsenceNotice(null)} aria-label="Fermer le message">×</button>
         </div>
       )}
       {editor.toast && (
@@ -204,5 +245,31 @@ export function PlanningPage() {
         </div>
       )}
     </section>
+  );
+}
+
+/** Editing tips, behind a small button: a native popover (closes on outside click or Escape). */
+function EditHelp() {
+  return (
+    <>
+      <button className="btn help-trigger" popoverTarget="edit-help" aria-label="Astuces pour modifier le planning">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3Z"
+            fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        Astuces
+      </button>
+      <div id="edit-help" popover="auto" className="edit-help-pop">
+        <strong>Astuces</strong>
+        <ul>
+          <li><b>Clic</b> sur une case : détail du jour</li>
+          <li><b>Double-clic</b> : saisie rapide <kbd>9-12 16-20</kbd></li>
+          <li><b>Glisser</b> un créneau : le déplacer (<kbd>Ctrl</kbd> : copier)</li>
+          <li><kbd>Suppr</kbd> : vider la case</li>
+          <li><kbd>Ctrl+Z</kbd> : annuler</li>
+          <li><kbd>Ctrl+S</kbd> : sauvegarder</li>
+        </ul>
+      </div>
+    </>
   );
 }
