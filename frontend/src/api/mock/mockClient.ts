@@ -396,7 +396,7 @@ function buildWeek(user: MockUser, departmentId: string, isoWeek: string, reques
     ? {
         number: departmentId === 'd-cai' && isoWeek === '2026-W44' ? 2 : 1,
         publishedAt: fakePublishedAt(isoWeek),
-        publishedBy: { displayName: 'Claire Montel' },
+        publishedBy: { displayName: 'Camille Rolland' },
       }
     : undefined;
   const hasChanges = changedDays.length > 0;
@@ -433,7 +433,7 @@ function buildWeek(user: MockUser, departmentId: string, isoWeek: string, reques
   if (isEditor) {
     Object.assign(view.planning, {
       draftVersion, notesVersion: 1,
-      ...(info.saved && { draftUpdatedAt: `${addDays(today, -1)}T08:51:00Z`, draftUpdatedBy: { displayName: 'Claire Montel' } }),
+      ...(info.saved && { draftUpdatedAt: `${addDays(today, -1)}T08:51:00Z`, draftUpdatedBy: { displayName: 'Camille Rolland' } }),
     });
     if (publication) {
       view.planning.lastPublication = { ...publication, sourceDraftVersion: 5, sourceNotesVersion: 1 };

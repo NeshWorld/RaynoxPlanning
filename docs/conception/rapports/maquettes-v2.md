@@ -6,7 +6,7 @@ Date : 2026-10-23. Prend en compte les décisions D-009 à D-021 du cadrage. Fic
 
 | Fichier | Contenu |
 |---|---|
-| `maquettes/planning-semaine-v2.html` | Planning semaine 44, avec un sélecteur de démonstration (bandeau du haut) pour trois points de vue : **Édition** (Claire Montel, manager), **Lecture seule** (Sarah Lemonnier, salariée), **SUPER_ADMIN « Voir en tant que… »** |
+| `maquettes/planning-semaine-v2.html` | Planning semaine 44, avec un sélecteur de démonstration (bandeau du haut) pour trois points de vue : **Édition** (Camille Rolland, manager), **Lecture seule** (Sarah Lemonnier, salariée), **SUPER_ADMIN « Voir en tant que… »** |
 | `maquettes/admin-droits.html` | Personnes × rayons (Aucun / Lecture / Édition), rattachement à un autre rayon pour une période, création d'un compte de test avec phrase de passe affichée une seule fois + Copier, réinitialisation d'un mot de passe |
 | `maquettes/demarrage-connexion.html` | Écran « Démarrage du serveur… » (réveil simulé, réessai automatique), connexion, erreur de connexion, code MFA pour le SUPER_ADMIN, démarrage trop long |
 
