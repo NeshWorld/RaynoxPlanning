@@ -134,7 +134,7 @@ td.emp{padding:8px 12px;background:var(--bg)}
 .cur[data-k=text] svg{transform-origin:11px 11px}
 button:focus-visible,a:focus-visible{outline:2px solid #9aa6f5;outline-offset:2px}
 /* --- scroll story: the section locks on screen and the device follows the scroll, step by step --- */
-.scrolly{position:relative;height:460vh;margin-top:64px}
+.scrolly{position:relative;height:580vh;margin-top:64px}
 .lock{position:sticky;top:0;height:100vh;max-width:1180px;margin:0 auto;padding:0 16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:48px;align-items:center}
 .texts{position:relative;height:340px}
 .chap{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:14px;will-change:opacity,transform}
@@ -208,10 +208,13 @@ button:focus-visible,a:focus-visible{outline:2px solid #9aa6f5;outline-offset:2p
 #swarm2{overflow:hidden}
 @media (prefers-reduced-motion:reduce){.intro{height:auto}.ipin{position:static;height:auto}}
 h1 span{display:inline-block;will-change:transform}
-.ptr{position:absolute;left:0;top:0;will-change:transform,opacity;transition:opacity .35s}
-.ptr svg{display:block;transition:transform .08s;transform-origin:3px 2px}
+.ptr{position:absolute;left:0;top:0;z-index:2;will-change:transform,opacity;transition:opacity .35s;filter:drop-shadow(0 3px 6px rgba(0,0,0,.55))}
+.ptr svg{display:block;transition:transform .08s;transform-origin:4px 3px}
 .ptr.down svg{transform:scale(.85)}
-.ptr span{position:absolute;left:14px;top:17px;font-size:11px;font-weight:700;color:#14141c;padding:2px 7px;border-radius:6px;white-space:nowrap}
+.rip{position:absolute;left:0;top:0;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:2.5px solid;opacity:0;pointer-events:none;z-index:1}
+#rows td{position:relative;transition:box-shadow .15s,background .15s}
+.seltag{position:absolute;top:-9px;left:6px;z-index:3;font-size:10.5px;font-weight:800;color:#14141c;padding:1px 6px;border-radius:5px;white-space:nowrap;opacity:0;transition:opacity .15s}
+.ptr span{position:absolute;left:18px;top:22px;font-size:12px;font-weight:700;color:#14141c;padding:3px 8px;box-shadow:0 2px 6px rgba(0,0,0,.4);border-radius:6px;white-space:nowrap}
 .cell.popin{animation:pop .3s ease-out}
 footer{max-width:1180px;margin:80px auto 0;padding:28px 16px 40px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;color:var(--mute);font-size:14px}
 footer a{color:var(--ink)}
@@ -583,8 +586,10 @@ class Pointer {
   constructor(i, layer = swarm, name = NAMES[i]) {
     const c = HUES[i % HUES.length];
     this.el = document.createElement('div'); this.el.className = 'ptr';
-    this.el.innerHTML = `<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 2v14l3.6-3.3 2.4 5.4 2.4-1-2.4-5.4H14z" fill="${c}" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/></svg><span style="background:${c}">${name}</span>`;
-    layer.appendChild(this.el);
+    this.c = c; this.name = name;
+    this.el.innerHTML = `<svg width="26" height="26" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 2v14l3.6-3.3 2.4 5.4 2.4-1-2.4-5.4H14z" fill="${c}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg><span style="background:${c}">${name}</span>`;
+    this.rip = document.createElement('div'); this.rip.className = 'rip'; this.rip.style.borderColor = c;
+    layer.appendChild(this.rip); layer.appendChild(this.el);
     this.side = Math.floor(rnd(0, 4)); this.r1 = Math.random(); this.r2 = Math.random();
   }
   plan(w, h) { // start just outside the screen, on its own side
@@ -623,6 +628,10 @@ class Pointer {
     const q = this.at(p), pressed = q.d || this.clicks.some((c) => p >= c && p < c + .006);
     this.el.style.transform = `translate(${q.x}px,${q.y}px)`;
     this.el.classList.toggle('down', pressed);
+    // a ring in the pointer's colour grows from each click, so the eye finds the action
+    const c = this.clicks.find((t) => p >= t && p < t + .022);
+    if (c === undefined) this.rip.style.opacity = 0;
+    else { const t = (p - c) / .022; this.rip.style.opacity = 1 - t; this.rip.style.transform = `translate(${q.x + 4}px,${q.y + 3}px) scale(${mx(.25, 1.7, t)})`; }
     return q;
   }
 }
@@ -634,6 +643,9 @@ function layout() {
   fitwrap.style.maxWidth = '1180px';
   const room = innerHeight - rel(fitwrap).y - 14;
   fitwrap.style.maxWidth = Math.max(320, Math.min(1180, room / H * W + 32)) + 'px';
+  // scale the app window now, not later: the cells must be measured at their final size
+  const s = Math.min(1, fit.clientWidth / W);
+  stage.style.transform = `scale(${s})`; fit.style.height = H * s + 'px';
   requestAnimationFrame(planAll);
 }
 function planAll() {
@@ -642,25 +654,27 @@ function planAll() {
   const S = rel(site), T = rel(h1), U = rel(subEl), D = rel(tiny), F = rel(fit), C = rel(cta);
   cells = [...document.querySelectorAll('#rows .cell')].filter((c) => c.querySelector('.sh, .abs'));
   const P = PTR.map((p) => p.plan(w, h)), sy = S.y + S.h / 2, fcx = F.x + F.w / 2, fcy = F.y + F.h / 2;
-  // 1. the top bar unfolds from the middle (0.06 to 0.20), then the button is clicked in
-  P[0].to(.04, .12, S.x + S.w / 2 - 6, sy).to(.12, .20, S.x + 2, sy, true);
-  P[1].to(.05, .12, S.x + S.w / 2 + 6, sy).to(.12, .20, S.x + S.w - 2, sy, true).to(.20, .25, C.x + C.w / 2, C.y + C.h / 2).click(.25);
+  // 1. the top bar unfolds from the middle, then the button is clicked in
+  P[0].to(.02, .07, S.x + S.w / 2 - 6, sy).to(.07, .13, S.x + 2, sy, true);
+  P[1].to(.03, .07, S.x + S.w / 2 + 6, sy).to(.07, .13, S.x + S.w - 2, sy, true).to(.13, .16, C.x + C.w / 2, C.y + C.h / 2).click(.16);
   // 2. the subtitle is pulled open, the demo line set
-  P[5].to(.16, .23, U.x, U.y + U.h / 2).to(.23, .33, U.x + U.w + 4, U.y + U.h / 2, true);
-  P[6].to(.27, .33, D.x + D.w / 2, D.y + D.h / 2).click(.335);
+  P[5].to(.10, .15, U.x, U.y + U.h / 2).to(.15, .22, U.x + U.w + 4, U.y + U.h / 2, true);
+  P[6].to(.18, .22, D.x + D.w / 2, D.y + D.h / 2).click(.225);
   // 3. the app window is stretched by two corners
-  P[7].to(.31, .38, fcx - 8, fcy - 4).to(.38, .54, F.x, F.y, true);
-  P[8].to(.32, .38, fcx + 8, fcy + 4).to(.38, .55, F.x + F.w, F.y + F.h, true);
-  // 4. everyone fills the week; each pointer takes one or two cells
-  const crowd = P.slice(9).concat(P.slice(2, 9), P.slice(0, 2));
+  P[7].to(.20, .25, fcx - 8, fcy - 4).to(.25, .37, F.x, F.y, true);
+  P[8].to(.21, .25, fcx + 8, fcy + 4).to(.25, .38, F.x + F.w, F.y + F.h, true);
+  // 4. half of the scroll goes to the week: waves of five people, each one frames
+  //    the cell in their colour, pauses on it, then clicks
+  const crowd = P.slice(9).concat(P.slice(2, 9), P.slice(0, 2)), WAVE = 5;
+  const waves = Math.ceil(cells.length / WAVE), span = (.88 - .40) / waves;
   cellAt = cells.map((c, i) => {
-    const r = rel(c), p = crowd[i % crowd.length], round = Math.floor(i / crowd.length);
-    const start = .55 + round * .12 + (i % crowd.length) / crowd.length * .07, end = start + .06;
-    p.to(start, end, r.x + r.w * (.35 + p.r1 * .3), r.y + r.h * (.3 + p.r2 * .25)).click(end + .008);
-    return end + .008;
+    const r = rel(c), p = crowd[i % crowd.length];
+    const start = .40 + Math.floor(i / WAVE) * span + (i % WAVE) * .014, arrive = start + .035, click = arrive + .018;
+    p.to(start, arrive, r.x + r.w * (.35 + p.r1 * .3), r.y + r.h * (.3 + p.r2 * .25)).click(click);
+    return { arrive, click, who: p };
   });
   // 5. they all leave
-  P.forEach((p, i) => { const last = p.k[p.k.length - 1]; p.to(Math.max(last.p, .86 + i * .002), .95, last.x < w / 2 ? -130 : w + 30, last.y + (p.r2 - .5) * 120); });
+  P.forEach((p, i) => { const last = p.k[p.k.length - 1]; p.to(Math.max(last.p, .90 + i * .001), .96, last.x < w / 2 ? -130 : w + 30, last.y + (p.r2 - .5) * 120); });
   plan = { S, T, U, F, h, big: Math.min(1.25, (w - 32) / T.w) }; // the big title never overflows the screen
   drawOpening(oShown);
 }
@@ -668,24 +682,31 @@ function drawOpening(p) {
   if (!plan) return;
   const { S, T, U, F, h, big } = plan;
   // the title starts alone, big, in the middle of the screen, then rises to its place
-  const t = sm(sp(p, .02, .2));
+  const t = sm(sp(p, .01, .12));
   h1.style.transform = `translateY(${mx(h / 2 - (T.y + T.h / 2), 0, t)}px) scale(${mx(big, 1, t)})`;
   const q = PTR.map((ptr) => ptr.draw(p));
   const a = q[0], b = q[1];
-  site.style.clipPath = p < .12 ? 'inset(0 50% 0 50%)' : p >= .2 ? 'none' : `inset(0 ${cl(S.x + S.w - b.x, 0, S.w)}px 0 ${cl(a.x - S.x, 0, S.w)}px)`;
-  cta.style.transform = `scale(${p >= .25 ? 1 : 0})`;
-  subEl.style.clipPath = p < .23 ? 'inset(0 100% 0 0)' : p >= .33 ? 'none' : `inset(0 ${cl(U.x + U.w - q[5].x, 0, U.w)}px 0 0)`;
-  tiny.style.opacity = p >= .335 ? 1 : 0;
+  site.style.clipPath = p < .07 ? 'inset(0 50% 0 50%)' : p >= .13 ? 'none' : `inset(0 ${cl(S.x + S.w - b.x, 0, S.w)}px 0 ${cl(a.x - S.x, 0, S.w)}px)`;
+  cta.style.transform = `scale(${p >= .16 ? 1 : 0})`;
+  subEl.style.clipPath = p < .15 ? 'inset(0 100% 0 0)' : p >= .22 ? 'none' : `inset(0 ${cl(U.x + U.w - q[5].x, 0, U.w)}px 0 0)`;
+  tiny.style.opacity = p >= .225 ? 1 : 0;
   const c1 = q[7], c2 = q[8];
-  fit.style.clipPath = p < .38 ? 'inset(50% 50% 50% 50% round 16px)' : p >= .55 ? 'none'
+  fit.style.clipPath = p < .25 ? 'inset(50% 50% 50% 50% round 16px)' : p >= .38 ? 'none'
     : `inset(${cl(c1.y - F.y, 0, F.h)}px ${cl(F.x + F.w - c2.x, 0, F.w)}px ${cl(F.y + F.h - c2.y, 0, F.h)}px ${cl(c1.x - F.x, 0, F.w)}px round 16px)`;
   cells.forEach((c, i) => {
-    const on = p >= cellAt[i];
+    const { arrive, click, who } = cellAt[i], on = p >= click, td = c.parentElement;
     if (on && c.style.visibility === 'hidden') { c.classList.remove('popin'); void c.offsetWidth; c.classList.add('popin'); }
     c.style.visibility = on ? 'visible' : 'hidden';
+    // the cell takes the colour of whoever is working on it, with their name, like a shared sheet
+    const busy = p >= arrive - .004 && p < click + .03;
+    let tag = td.querySelector('.seltag');
+    if (!tag) { tag = document.createElement('span'); tag.className = 'seltag'; td.appendChild(tag); }
+    tag.textContent = who.name; tag.style.background = who.c; tag.style.opacity = busy ? 1 : 0;
+    td.style.boxShadow = busy ? `inset 0 0 0 2px ${who.c}` : '';
+    td.style.background = busy ? `${who.c}1f` : '';
   });
   // the single pointer takes over once everything is built
-  if (p >= .97 && !introDone) { introDone = true; cur.style.transition = 'opacity .4s'; cur.style.opacity = 1; start(); }
+  if (p >= .975 && !introDone) { introDone = true; cur.style.transition = 'opacity .4s'; cur.style.opacity = 1; start(); }
 }
 function readOpening() {
   if (introDone) return;
@@ -825,6 +846,10 @@ function planStory() {
 }
 function drawStoryPtrs(p) {
   if (!storyReady) return;
+  // Hugo's colour frames the Saturday while he fixes it
+  const hugo = SP[6], busy = p >= .49 && p < .585;
+  $('fixc').style.boxShadow = busy ? `inset 0 0 0 2px ${hugo.c}` : '';
+  $('fixc').style.background = busy ? `${hugo.c}33` : '';
   SP.forEach((ptr) => {
     const q = ptr.draw(p);
     if (ptr.grab && p >= ptr.grab[0] && p <= ptr.grab[1]) { // holding a corner: stick to it while it moves
