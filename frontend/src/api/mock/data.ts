@@ -57,7 +57,7 @@ export const users: MockUser[] = [
     employeeId: null, levels: {},
   },
   {
-    id: 'u-claire', username: 'c.montel', displayName: 'Claire Montel', globalRole: 'STANDARD',
+    id: 'u-camille', username: 'c.rolland', displayName: 'Camille Rolland', globalRole: 'STANDARD',
     employeeId: null, levels: { 'd-cai': 'EDIT', 'd-fl': 'READ' },
   },
   {

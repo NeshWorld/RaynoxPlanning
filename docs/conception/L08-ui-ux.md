@@ -78,7 +78,7 @@ Petit lexique pour ce document :
 ┌────────────────────────────────────────────────────────────────────────────────────────────────┐
 │ Maquette — données fictives                                                                     │
 ├────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ RaynoxPlanning   [Planning] Congés et absences  Équipe                 (CM) Claire Montel       │
+│ RaynoxPlanning   [Planning] Congés et absences  Équipe                 (CR) Camille Rolland     │
 │                                                                              Manager · Caisses  │
 ├────────────────────────────────────────────────────────────────────────────────────────────────┤
 │ [‹] Semaine 44 · 2026 [›] [Cette semaine]   ┆BROUILLON┆ Caisses · non visible   [↶][↷] │ [Dupliquer…] [Sauvegarder] [■ Publier…] │
@@ -253,7 +253,7 @@ L'indicateur se trouve dans la barre d'outils, toujours visible, à gauche des b
 |---|---|---|
 | Jamais sauvegardé (`NEVER_SAVED`) | Grille vide + encart « Aucun créneau pour la semaine 45 » | Éditeurs du rayon, SUPER_ADMIN |
 | Brouillon jamais publié (`DRAFT_ONLY`) | Pastille **BROUILLON** à bordure pointillée + « non visible des salariés » | Éditeurs du rayon, SUPER_ADMIN |
-| Publié, identique au brouillon (`PUBLISHED`) | Pastille **PUBLIÉ** à bordure pleine + coche + « le 21 oct. à 17:05 par C. Montel » | Tous ceux qui ont le droit de voir |
+| Publié, identique au brouillon (`PUBLISHED`) | Pastille **PUBLIÉ** à bordure pleine + coche + « le 21 oct. à 17:05 par C. Rolland » | Tous ceux qui ont le droit de voir |
 | Publié puis modifié (`PUBLISHED_WITH_CHANGES`, D-009) | Pastilles **PUBLIÉ 23 OCT.** + **3 MODIFICATIONS NON PUBLIÉES** (inversée, sombre ; jamais ambre, couleur réservée aux alertes) + « L'équipe voit encore la version du 23 oct. » + lien « Voir ce que voit l'équipe » (`mode=published`) ; étiquette « modifié » sur les cellules concernées | Éditeurs, SUPER_ADMIN. Un lecteur ne voit que la version publiée et l'état `NOT_PUBLISHED` ou `PUBLISHED` |
 
 Indépendamment : **modifications non sauvegardées** (« ● 2 modifications non sauvegardées · dernière sauvegarde 10:42 »). Si on quitte la page ou change de semaine avec des modifications non sauvegardées : boîte « Sauvegarder avant de quitter ? [Sauvegarder] [Quitter sans sauvegarder] [Rester] ».
@@ -366,7 +366,7 @@ Règles :
 ```
 ┌──────────────────────────────┐
 │ Maquette — données fictives  │
-│ RaynoxPlanning   Claire M.   │
+│ RaynoxPlanning   Camille R.  │
 │ ┆BROUILLON┆ Caisses · lecture│
 ├──────────────────────────────┤
 │ ‹ [L][M][M][J][V][S][D] ›    │  ← bande des jours (collante en haut)
