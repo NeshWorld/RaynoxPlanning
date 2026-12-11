@@ -562,7 +562,7 @@ function buildWeek(user: MockUser, departmentId: string, isoWeek: string, reques
     ? {
         number: departmentId === 'd-cai' && isoWeek === BASE_WEEK ? 2 : 1,
         publishedAt: fakePublishedAt(isoWeek),
-        publishedBy: { displayName: 'Claire Montel' },
+        publishedBy: { displayName: 'Camille Rolland' },
       }
     : undefined;
   const hasChanges = changedDays.length > 0;
@@ -602,7 +602,7 @@ function buildWeek(user: MockUser, departmentId: string, isoWeek: string, reques
       draftVersion, notesVersion: 1,
       ...(info.saved && {
         draftUpdatedAt: saved?.updatedAt ?? `${addDays(today, -1)}T08:51:00Z`,
-        draftUpdatedBy: { displayName: saved?.updatedBy ?? 'Claire Montel' },
+        draftUpdatedBy: { displayName: saved?.updatedBy ?? 'Camille Rolland' },
       }),
     });
     if (publication) {

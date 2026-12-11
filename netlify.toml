@@ -20,6 +20,15 @@
   # Look "calme" (Things en clair, Mercury en sombre), adopté le 2026-11-27.
   VITE_LOOK = "calm"
 
+# Page d'accueil : l'adresse racine "/" affiche la vitrine (frontend/public/accueil/).
+# "force" est nécessaire, sinon Netlify servirait index.html, qui existe à la racine.
+# Cette règle doit rester AVANT la suivante : Netlify applique la première qui correspond.
+[[redirects]]
+  from = "/"
+  to = "/accueil/index.html"
+  status = 200
+  force = true
+
 # Appli d'une seule page : toute adresse (/planning/...) renvoie index.html,
 # puis React affiche la bonne page. Sans ça, recharger une page donnerait une erreur 404.
 [[redirects]]

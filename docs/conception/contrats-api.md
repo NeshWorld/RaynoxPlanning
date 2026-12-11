@@ -265,7 +265,7 @@ Pendant un **aperçu**, la lecture et la révocation de **ses** sessions sont re
 ```json
 {
   "user": {
-    "id": "…", "username": "c.montel", "displayName": "Claire Montel",
+    "id": "…", "username": "c.rolland", "displayName": "Camille Rolland",
     "globalRole": "STANDARD", "employeeId": "…", "mustChangePassword": false
   },
   "security": {
@@ -429,7 +429,7 @@ Une semaine jamais sauvegardée renvoie **200** avec des listes vides et `planni
     "draftUpdatedBy": { "displayName": "Marc Ferrandi" },
     "lastPublication": {
       "number": 2, "publishedAt": "2026-10-22T15:05:00Z",
-      "publishedBy": { "displayName": "Claire Montel" }, "sourceDraftVersion": 5, "sourceNotesVersion": 1
+      "publishedBy": { "displayName": "Camille Rolland" }, "sourceDraftVersion": 5, "sourceNotesVersion": 1
     },
     "unpublishedChanges": { "changedShiftCount": 3, "affectedEmployeeIds": ["…", "…"],
                             "changedDays": [ { "employeeId": "…", "date": "2026-10-30" }, { "employeeId": "…", "date": "2026-10-31" } ],

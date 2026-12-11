@@ -42,7 +42,7 @@ export interface ApiClient {
   /**
    * PUT /api/v1/on-call/{date}/{slot} : `userId` null = « à pourvoir ». Renvoie le mois recalculé.
    * 403 sans le droit « gérer les permanences ». Pas de clé d'idempotence : un PUT envoie la valeur
-   * FINALE (« Claire le matin du 12 »), le rejouer donne le même résultat.
+   * FINALE (« Camille le matin du 12 »), le rejouer donne le même résultat.
    */
   setOnCall(date: string, slot: OnCallSlot, userId: string | null): Promise<OnCallMonth>;
 

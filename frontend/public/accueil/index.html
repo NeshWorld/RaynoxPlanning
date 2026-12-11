@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RaynoxPlanning</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#171721;--surf:#1f1f2b;--surf2:#262634;--line:#2d2d3c;--ink:#ecebe6;--mute:#9c9cab;--pri:#5266eb;--pri2:#7d8cf2;--warn:#e8b45a;--warnbg:#2e2614;--ok:#6fc29a;--blue:#6ea8ee;--bluebg:#1b2b42;--green:#7cc48f;--greenbg:#1d3324}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--ink)}
+.site{max-width:1180px;margin:0 auto;padding:20px 16px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
+.site strong{font-size:18px;font-weight:800}
+.site nav{display:flex;gap:20px;align-items:center;font-size:14px;font-weight:600}
+.site nav a{text-decoration:none}
+.cta{display:inline-flex;align-items:center;text-decoration:none;font-weight:700;color:#fff;background:var(--pri);padding:12px 22px;border-radius:999px;min-height:44px}
+.hero{max-width:900px;margin:0 auto;padding:44px 16px 32px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:18px}
+h1{margin:0;font-size:clamp(44px,8vw,84px);line-height:1;font-weight:800;letter-spacing:-.035em}
+.sub{margin:0;font-size:18px;color:var(--mute);max-width:560px}
+.tiny{margin:0;font-size:13px;color:var(--mute)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+#fit{position:relative;width:100%;overflow:hidden;border-radius:16px}
+#stage{position:absolute;left:0;top:0;width:1180px;height:640px;transform-origin:0 0;font-size:14px;line-height:1.4}
+/* --- app replica --- */
+.app{position:absolute;inset:0;background:var(--bg);border:1px solid var(--line);border-radius:16px;overflow:hidden;transition:opacity .45s}
+.app.fade{opacity:.15}
+.bar{display:flex;align-items:center;gap:24px;background:var(--surf);padding:0 16px;height:46px;font-size:13.5px}
+.bar b{font-weight:800}
+.bar .on{font-weight:600}.bar .off{color:var(--mute)}
+.who{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12.5px}
+.av{width:28px;height:28px;border-radius:50%;background:var(--pri);color:#fff;font-weight:700;font-size:11px;display:grid;place-items:center}
+.who small{display:block;color:var(--mute);font-size:11px;line-height:1.1}
+.out{color:var(--mute);font-size:12.5px;margin-left:16px}
+.body{padding:12px 16px}
+.weeknav{display:flex;justify-content:center;align-items:center;gap:18px}
+.arrow{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;color:var(--mute);font-size:15px}
+.wt{text-align:center;font-size:21px;font-weight:600;line-height:1.15}
+.wt small{display:block;font-size:12px;color:var(--mute);font-weight:400}
+.line2{display:flex;align-items:center;gap:14px;margin-top:6px}
+.dep{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center}
+.dep svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.dep.b{background:var(--bluebg);color:var(--blue);box-shadow:0 0 0 2px var(--blue) inset}.dep.g{background:var(--greenbg);color:var(--green)}
+.status{font-size:12.5px;color:var(--mute)}
+.status .pub{color:var(--ok);font-weight:500}.status .chg{color:var(--ink);font-weight:600}
+.tools{display:flex;justify-content:flex-end;gap:8px;margin-top:2px}
+.tb{justify-content:center;font:600 12.5px/1 Manrope,sans-serif;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:999px;padding:0 13px;height:32px;display:inline-flex;align-items:center;gap:6px;transition:background .15s,transform .08s}
+.tb.dim{color:var(--mute)}
+.tb.pri{background:var(--pri);color:#fff;border-color:var(--pri)}
+.tb.act{background:#2b2f4a;border-color:var(--pri2);color:#dfe3ff}
+.tb.press,.dbtn.press{transform:scale(.95)}
+.alerts{margin-top:10px;background:var(--warnbg);color:var(--warn);border-radius:10px;padding:7px 14px;font-size:13px;transition:opacity .3s}
+.alerts u{margin-left:6px}
+.alerts.none{background:#1c2a23;color:var(--ok)}
+.hint{margin-top:10px;background:#232845;color:#c9cffb;border-radius:10px;padding:7px 14px;font-size:13px;display:none}
+.hint.on{display:block}
+table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:10px;background:var(--surf);border-radius:12px;overflow:hidden;font-size:13px}
+th{background:var(--surf);color:var(--mute);font-weight:500;text-align:left;padding:7px 6px;font-size:12.5px;border-bottom:1px solid var(--line)}
+th:first-child{width:210px;padding-left:12px}
+td{vertical-align:top;border-bottom:1px solid var(--line);padding:5px;height:84px;background:var(--bg)}
+tr:last-child td{border-bottom:0}
+td.emp{padding:8px 12px;background:var(--bg)}
+.en{font-weight:700;font-size:13.5px}
+.ac{color:var(--warn);font-size:11.5px;font-weight:700;margin-left:5px}
+.es{font-size:11.5px;color:var(--mute);line-height:1.5}
+.es i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--blue);margin-right:4px;vertical-align:0}
+.es .t{color:var(--blue);font-style:normal}
+.es b{color:var(--ink)}.es .okk{color:var(--ok);font-weight:700}.es .ovr{color:var(--warn);font-weight:700}
+.cell{border-radius:8px;padding:3px;height:100%;transition:background .12s,box-shadow .12s}
+.cell.hov{background:rgba(125,140,242,.08)}
+.cell.sel{box-shadow:0 0 0 2px var(--pri2) inset}
+.cell.pick{background:#2b2f4a}
+.sh{display:block;background:var(--surf2);border-radius:8px;padding:3px 8px;margin-bottom:4px;font-weight:500;white-space:nowrap;transition:opacity .2s}
+.sh.ghosted{opacity:.3}
+.sh.new{animation:pop .35s ease-out}
+@keyframes pop{from{transform:scale(.75);opacity:0}to{transform:none;opacity:1}}
+.ft{font-size:11.5px;color:var(--mute)}.ft b{color:var(--ink)}
+.mod{font-size:11px;font-weight:600;color:var(--pri2);display:block}
+.emp-dash{color:var(--mute)}
+.abs{color:var(--mute);font-style:italic;font-weight:500;font-size:12.5px}
+.wb{display:block;color:var(--warn);font-weight:600;font-size:11.5px;margin-bottom:3px}
+.wb::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--warn);margin-right:5px;vertical-align:1px}
+.qe input{width:100%;font:14px Manrope,sans-serif;color:var(--ink);background:var(--surf);border:2px solid var(--pri2);border-radius:4px;padding:4px 6px;outline:none}
+.qe input::placeholder{color:#6b6b7c}
+.qe .sel{background:#3b4a8a}
+.qe span{display:block;font-size:10.5px;color:var(--mute);margin-top:3px;line-height:1.3}
+.caret{display:inline-block;width:1.5px;height:15px;background:var(--ink);vertical-align:-3px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.fakein{font:14px Manrope,sans-serif;background:var(--surf);border:2px solid var(--pri2);border-radius:4px;padding:4px 6px;white-space:nowrap;overflow:hidden;min-height:31px}
+.fakein .ph{color:#6b6b7c}
+.pop{position:absolute;width:300px;background:var(--surf);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:12.5px;box-shadow:0 18px 40px rgba(0,0,0,.5);opacity:0;transform:translateY(4px);transition:opacity .2s,transform .2s;pointer-events:none}
+.pop.on{opacity:1;transform:none}
+.pop p{margin:0 0 6px}.pop .m{color:var(--mute)}
+.dlg{position:absolute;left:50%;top:250px;width:340px;margin-left:-170px;background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 30px 70px rgba(0,0,0,.6);opacity:0;transform:scale(.96);transition:opacity .2s,transform .2s;pointer-events:none}
+.dlg.on{opacity:1;transform:none}
+.dlg b{font-size:16px}.dlg p{margin:6px 0 14px;color:var(--mute);font-size:13px}
+.dlg div{display:flex;justify-content:flex-end;gap:8px}
+.dbtn{display:inline-flex;align-items:center;justify-content:center;line-height:1;font:600 13px/1 Manrope,sans-serif;border-radius:999px;padding:0 16px;height:34px;border:1px solid var(--line);background:transparent;color:var(--ink);transition:transform .08s}
+.dbtn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+.veil{position:absolute;inset:0;background:rgba(10,10,16,.45);opacity:0;transition:opacity .2s;pointer-events:none}
+.veil.on{opacity:1}
+.ghost{position:absolute;left:0;top:0;background:var(--surf2);border:1px solid var(--pri2);border-radius:8px;padding:3px 8px;font-weight:500;font-size:13px;white-space:nowrap;box-shadow:0 10px 24px rgba(0,0,0,.5);pointer-events:none;opacity:0;z-index:8}
+.notice{position:absolute;left:50%;bottom:16px;transform:translate(-50%,10px);background:#203a2e;color:var(--ok);font-weight:700;font-size:13px;padding:8px 14px;border-radius:9px;opacity:0;transition:opacity .25s,transform .25s;white-space:nowrap}
+.notice.on{opacity:1;transform:translate(-50%,0)}
+/* --- phone --- */
+.phone{position:absolute;right:40px;top:110px;width:238px;height:500px;background:#0c0c11;border:1px solid #3c3c4e;border-radius:42px;padding:10px;box-shadow:0 40px 80px rgba(0,0,0,.7);transform:translateY(620px) rotate(4deg);transition:transform .6s cubic-bezier(.2,.8,.2,1);z-index:7}
+.phone.in{transform:translateY(0) rotate(-2deg)}
+.scr{position:relative;height:100%;border-radius:33px;overflow:hidden;background:linear-gradient(160deg,#252a4d,#171721 60%)}
+.isl{position:absolute;top:11px;left:50%;width:70px;height:21px;margin-left:-35px;background:#000;border-radius:999px;z-index:3}
+.hb{position:absolute;bottom:7px;left:50%;width:80px;height:4px;margin-left:-40px;background:#8a8aa0;border-radius:999px;z-index:3}
+.clock{position:absolute;top:70px;left:0;right:0;text-align:center;font-size:52px;font-weight:300;letter-spacing:-.02em;transition:opacity .3s}
+.clock small{display:block;font-size:13px;font-weight:500;color:#c7c7d1;letter-spacing:0}
+.notif{position:absolute;left:10px;right:10px;top:200px;background:rgba(40,40,58,.92);border-radius:18px;padding:10px 12px;font-size:12px;line-height:1.35;opacity:0;transform:translateY(-14px) scale(.96);transition:opacity .35s,transform .35s}
+.notif.on{opacity:1;transform:none}
+.notif .h{display:flex;align-items:center;gap:6px;font-size:11px;color:#c7c7d1;margin-bottom:3px}
+.notif .ic{width:18px;height:18px;border-radius:5px;background:var(--pri);color:#fff;font-weight:800;font-size:11px;display:grid;place-items:center}
+.notif .h span:last-child{margin-left:auto}
+.inapp{position:absolute;inset:0;background:var(--surf);padding:44px 12px 14px;display:flex;flex-direction:column;gap:6px;opacity:0;transform:scale(1.04);transition:opacity .35s,transform .35s}
+.inapp.on{opacity:1;transform:none}
+.inapp b{font-size:16px}
+.inapp .w{font-size:11.5px;color:var(--mute);margin:-4px 0 4px}
+.day{display:flex;justify-content:space-between;gap:6px;font-size:11.5px;padding:8px 10px;background:var(--surf2);border-radius:11px;transition:background .5s,box-shadow .5s}
+.day span:first-child{font-weight:700}
+.day .v{color:#c9cffb;text-align:right}.day .v.r{color:var(--mute)}.day .v.a{color:var(--mute);font-style:italic}
+.day.hl{background:#2f3560;box-shadow:0 0 0 1.5px var(--pri2) inset}
+/* --- cursor --- */
+.cur{position:absolute;left:0;top:0;width:24px;height:24px;pointer-events:none;z-index:9;will-change:transform}
+.cur svg{position:absolute;left:0;top:0;display:none;transition:transform .08s;transform-origin:4px 3px}
+.cur.press svg{transform:scale(.86)}
+.cur[data-k=arrow] .ka,.cur[data-k=hand] .kh,.cur[data-k=text] .kt{display:block}
+.cur[data-k=text] svg{transform-origin:11px 11px}
+button:focus-visible,a:focus-visible{outline:2px solid #9aa6f5;outline-offset:2px}
+/* --- scroll story: the section locks on screen and the device follows the scroll, step by step --- */
+.scrolly{position:relative;height:460vh;margin-top:64px}
+.lock{position:sticky;top:0;height:100vh;max-width:1180px;margin:0 auto;padding:0 16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:48px;align-items:center}
+.texts{position:relative;height:340px}
+.chap{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:14px;will-change:opacity,transform}
+.chap .k{margin:0;font-size:14px;font-weight:700;color:var(--pri2)}
+.chap h2{margin:0;font-size:clamp(30px,3.6vw,46px);line-height:1.06}
+.chap p{margin:0;font-size:17px;color:#c7c7d1;max-width:460px}
+.chap .was{font-size:15px;color:var(--mute)}
+.rail{display:flex;gap:18px;margin-top:6px;font-size:13px;font-weight:600;color:var(--mute)}
+.rail span{position:relative;padding-top:10px}
+.rail span i{position:absolute;left:0;top:0;height:3px;border-radius:3px;background:var(--line);width:100%}
+.rail span i b{display:block;height:100%;border-radius:3px;background:var(--pri2);width:0}
+.rail span.on{color:var(--ink)}
+.stagebox{position:relative;height:540px;display:grid;place-items:center}
+.dev{position:relative;background:var(--surf);border:1px solid #3a3a4c;overflow:hidden;box-shadow:0 40px 80px rgba(0,0,0,.55);font-size:13px;will-change:width,height}
+.dev .chrome{position:absolute;left:0;right:0;top:0;height:34px;display:flex;align-items:center;gap:6px;padding:0 12px;background:#1a1a24;border-bottom:1px solid var(--line)}
+.dev .chrome i{width:10px;height:10px;border-radius:50%;background:#3a3a4c}
+.dev .chrome span{margin-left:12px;font-size:11.5px;color:var(--mute)}
+.isl2{position:absolute;top:9px;left:50%;width:68px;height:20px;margin-left:-34px;background:#000;border-radius:999px;z-index:4}
+.lay{position:absolute;left:0;right:0;top:34px;bottom:0;padding:14px}
+.v0{display:flex;gap:14px}
+.aside{flex:0 0 150px;display:flex;flex-direction:column;gap:4px;font-size:12px;color:#c7c7d1}
+.aside b{font-size:13px;margin-bottom:6px;color:var(--ink)}
+.aside span{padding:6px 8px;border-radius:8px}.aside .on{background:#2b2f4a;color:#dfe3ff;font-weight:700}
+.amain{flex:1;display:flex;flex-direction:column;gap:6px}
+.amain>b{font-size:14px;margin-bottom:4px}
+.arow{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px;align-items:center;padding:6px 8px;background:var(--bg);border-radius:8px;font-size:12px}
+.arow.h{background:none;color:var(--mute);font-size:11px;padding-block:0}
+.chip{justify-self:start;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px}
+.chip.e{background:#2b2f4a;color:#c9cffb}.chip.l{background:#1c2a23;color:var(--ok)}.chip.n{background:var(--surf2);color:var(--mute)}
+.who2{font-size:11.5px;color:var(--mute);margin-top:auto}
+.v1{display:flex;flex-direction:column;gap:10px}
+.mtop{display:flex;align-items:center;justify-content:center;gap:14px;font-size:14px}
+.mtop span{color:var(--mute)}.mtop em{position:absolute;right:14px;top:14px;font-style:normal;font-size:11.5px;font-weight:700;background:var(--pri);color:#fff;border-radius:999px;padding:4px 10px}
+.mgrid{display:grid;grid-template-columns:58px repeat(6,minmax(0,1fr));gap:4px;font-size:11px}
+.mgrid>span{position:relative;padding:6px 3px;border-radius:7px;color:var(--mute);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mgrid .hd{padding-block:0}.mgrid .nm{text-align:left;color:var(--ink);font-weight:700}
+.mgrid .s{background:var(--surf2);color:var(--ink);font-weight:600}.mgrid .a{font-style:italic}
+.mgrid .fix{box-shadow:0 0 0 1.5px var(--warn) inset}
+.mgrid .fix .o,.mgrid .fix .n{position:absolute;inset:0;display:grid;place-items:center}
+.mal{display:flex;gap:8px;align-items:center;font-size:12px;border-radius:9px;padding:8px 10px;background:var(--warnbg);color:var(--warn);position:relative}
+.mal .ok2{position:absolute;inset:0;border-radius:9px;padding:8px 10px;background:#1c2a23;color:var(--ok)}
+.v2{top:0;padding:42px 12px 14px;display:flex;flex-direction:column;gap:6px}
+.v2 b{font-size:17px}.pw{font-size:11.5px;color:var(--mute);margin:-4px 0 6px}
+.pd{display:flex;justify-content:space-between;font-size:12px;padding:9px 11px;background:var(--surf2);border-radius:12px}
+.pd span:first-child{font-weight:700}.pd span:last-child{color:#c9cffb}.pd.r span:last-child{color:var(--mute)}
+.pd.hl{box-shadow:0 0 0 1.5px var(--pri2) inset}
+.lockscr{top:0;padding:0;background:linear-gradient(160deg,#252a4d,#171721 60%)}
+.lockscr .clk{position:absolute;top:70px;left:0;right:0;text-align:center;font-size:50px;font-weight:300}
+.lockscr .clk small{display:block;font-size:12.5px;font-weight:500;color:#c7c7d1}
+.lockscr .nf{position:absolute;left:10px;right:10px;top:190px;background:rgba(40,40,58,.94);border-radius:18px;padding:10px 12px;font-size:12px;line-height:1.35}
+.nf .h{display:flex;align-items:center;gap:6px;font-size:11px;color:#c7c7d1;margin-bottom:3px}
+.nf .ic{width:18px;height:18px;border-radius:5px;background:var(--pri);color:#fff;font-weight:800;font-size:11px;display:grid;place-items:center}
+.nf .h span:last-child{margin-left:auto}
+@media (max-width:860px){
+.scrolly{height:420vh}
+.lock{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;gap:14px;align-content:center}
+.stagebox{grid-row:1;height:330px}
+.texts{grid-row:2;height:230px}
+.chap h2{font-size:26px}.chap p{font-size:15px}
+.aside{display:none}
+}
+@media (prefers-reduced-motion:reduce){.scrolly{height:auto}.lock{position:static;height:auto;padding-block:40px}}
+/* --- opening: a crowd of named pointers builds the top of the page --- */
+.intro{position:relative;height:720vh}
+.ipin{position:sticky;top:0;height:100vh;overflow:hidden;display:flex;flex-direction:column}
+.ipin .site{width:100%}
+.ipin .hero{padding:20px 16px 22px;gap:12px}
+.ipin .hero h1{position:relative;z-index:2}
+#fitwrap{width:100%}
+#swarm,#swarm2{position:absolute;inset:0;pointer-events:none;z-index:20}
+#swarm2{overflow:hidden}
+@media (prefers-reduced-motion:reduce){.intro{height:auto}.ipin{position:static;height:auto}}
+h1 span{display:inline-block;will-change:transform}
+.ptr{position:absolute;left:0;top:0;will-change:transform,opacity;transition:opacity .35s}
+.ptr svg{display:block;transition:transform .08s;transform-origin:3px 2px}
+.ptr.down svg{transform:scale(.85)}
+.ptr span{position:absolute;left:14px;top:17px;font-size:11px;font-weight:700;color:#14141c;padding:2px 7px;border-radius:6px;white-space:nowrap}
+.cell.popin{animation:pop .3s ease-out}
+footer{max-width:1180px;margin:80px auto 0;padding:28px 16px 40px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;color:var(--mute);font-size:14px}
+footer a{color:var(--ink)}
+@media (prefers-reduced-motion:reduce){.phone,.notif,.inapp,.pop,.dlg{transition:none}}
+</style>
+</head>
+<body>
+<section class="intro" id="intro"><div class="ipin" id="ipin">
+<div id="swarm"></div>
+<header class="site">
+<strong>RaynoxPlanning</strong>
+<nav><a href="https://github.com/NeshWorld/RaynoxPlanning">GitHub</a><a class="cta" href="/planning">Accéder au planning</a></nav>
+</header>
+
+<section class="hero">
+<h1 id="h1"><span>Chaque</span> <span>heure</span> <span>compte.</span></h1>
+<p class="sub">Construisez la semaine en quelques minutes. Vos équipes la consultent partout.</p>
+<p class="tiny">Version démo : données fictives</p>
+</section>
+
+<div class="wrap" id="fitwrap">
+<div id="fit">
+<div id="stage" role="img" aria-label="Animation : une responsable modifie le planning de la semaine 50, publie, puis le salarié concerné reçoit la notification sur son téléphone.">
+<div class="app" id="app">
+<div class="bar"><b>RaynoxPlanning</b><span class="on">Planning</span><span class="off">Permanences</span><span class="off">Absences</span>
+<span class="who"><span class="av">CR</span><span>Camille Rolland<small>Manager</small></span></span><span class="out">Se déconnecter</span></div>
+<div class="body">
+<div class="weeknav"><span class="arrow">‹</span><div class="wt">Semaine 50 · 2026<small>lun. 7 déc. → dim. 13 déc.</small></div><span class="arrow">›</span></div>
+<div class="line2">
+<span class="dep b"><svg viewBox="0 0 24 24"><ellipse cx="8.5" cy="6.5" rx="5.5" ry="2.2"/><path d="M3 6.5v7c0 1.2 2.5 2.2 5.5 2.2M3 10c0 1.2 2.5 2.2 5.5 2.2M14 6.5v3"/><circle cx="15.5" cy="15.5" r="5.5"/><circle cx="15.5" cy="15.5" r="2.6"/></svg></span>
+<span class="dep g"><svg viewBox="0 0 24 24"><path d="M4 10.5c1 8 13 10.5 16-1.5l-.3-2.5C17.5 12.5 12.5 14.5 7.5 12.5 6 12 5 11.3 4 10.5ZM19.7 6.5l.8-2.7M8 14.6c3 1.4 7 1.2 10-1.6M4 10.5l-.8 1"/></svg></span>
+<span class="status" id="status"></span>
+</div>
+<div class="tools">
+<span class="tb" id="bAbs">Absence</span><span class="tb">Astuces</span><span class="tb dim">↶ Annuler</span><span class="tb dim">Sauvegarder</span><span class="tb pri" id="bPub">Publier…</span>
+</div>
+<div class="alerts" id="alerts"></div>
+<div class="hint" id="hint">Mode absence : cliquez sur un jour, ou glissez sur plusieurs jours · Échap pour terminer</div>
+<table><thead><tr><th>Salarié</th><th>Lun. 7</th><th>Mar. 8</th><th>Mer. 9</th><th>Jeu. 10</th><th>Ven. 11</th><th>Sam. 12</th><th>Dim. 13</th></tr></thead><tbody id="rows"></tbody></table>
+</div>
+<div class="veil" id="veil"></div>
+<div class="dlg" id="dlg"><b>Publier la semaine 50 ?</b><p>Les salariés concernés seront prévenus sur leur téléphone.</p><div><span class="dbtn">Annuler</span><span class="dbtn pri" id="dOk">Publier</span></div></div>
+<div class="pop" id="pop"></div>
+<div class="notice" id="notice"></div>
+</div>
+<div class="ghost" id="ghost"></div>
+<div class="phone" id="phone"><div class="scr">
+<div class="isl"></div>
+<div class="clock" id="clock">14:32<small>vendredi 4 décembre</small></div>
+<div class="notif" id="notif"><div class="h"><span class="ic">R</span><span>RaynoxPlanning</span><span>maintenant</span></div><b id="nT"></b><div id="nB"></div></div>
+<div class="inapp" id="inapp"><b>Mon planning</b><div class="w" id="pW"></div><div id="pDays" style="display:flex;flex-direction:column;gap:5px"></div></div>
+<div class="hb"></div>
+</div></div>
+<div class="cur" id="cur" data-k="arrow">
+<svg class="ka" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.5v16.2l4.1-3.8 2.7 6.2 2.8-1.2-2.7-6.1H16z" fill="#fff" stroke="#000" stroke-width="1.2" stroke-linejoin="round"/></svg>
+<svg class="kh" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.2 10.3V4.1a1.5 1.5 0 0 1 3 0v5.5l.3-1.4a1.4 1.4 0 0 1 2.8.3l-.1 1.3.3-.8a1.4 1.4 0 0 1 2.7.6l-.2 1.1.2-.3a1.4 1.4 0 0 1 2.6 1l-1 5.7c-.4 2.4-2.5 4.1-4.9 4.1h-1.7c-1.7 0-3.3-.9-4.3-2.3l-3.5-4.9a1.4 1.4 0 0 1 2.2-1.7z" fill="#fff" stroke="#000" stroke-width="1.1" stroke-linejoin="round"/></svg>
+<svg class="kt" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 3.5h2.3c.5 0 .9.4.9.9v15.2c0 .5-.4.9-.9.9H8.5M15.5 3.5h-2.3c-.5 0-.9.4-.9.9v15.2c0 .5.4.9.9.9h2.3" fill="none" stroke="#000" stroke-width="3.2" stroke-linecap="round"/><path d="M8.5 3.5h2.3c.5 0 .9.4.9.9v15.2c0 .5-.4.9-.9.9H8.5M15.5 3.5h-2.3c-.5 0-.9.4-.9.9v15.2c0 .5.4.9.9.9h2.3" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/></svg>
+</div>
+</div>
+</div>
+</div></div></section>
+
+<section class="scrolly" id="scrolly" aria-label="Trois rôles, un seul planning">
+<div class="lock" id="lock">
+<div id="swarm2"></div>
+<div>
+<div class="texts">
+<div class="chap" data-c="0"><p class="k">Administration</p><h2>Chaque responsable gère son rayon</h2><p>Les droits se donnent rayon par rayon : chacun modifie le sien et consulte les autres, en même temps.</p><p class="was">Fini le planning qu'une seule personne peut modifier à la fois.</p></div>
+<div class="chap" data-c="1"><p class="k">Responsable</p><h2>Les erreurs se voient avant de publier</h2><p>Repos de moins de 11 h, contrat dépassé, créneau pendant une absence : une alerte, jamais un blocage.</p><p class="was">Fini l'erreur découverte le jour même.</p></div>
+<div class="chap" data-c="2"><p class="k">Salarié</p><h2>La dernière version, sur le téléphone de chacun</h2><p>Dès la publication, chaque salarié retrouve ses horaires et son total de la semaine.</p><p class="was">Fini le planning affiché au mur, déjà périmé.</p></div>
+</div>
+<div class="rail" aria-hidden="true"><span id="rail0"><i><b></b></i>Administration</span><span id="rail1"><i><b></b></i>Responsable</span><span id="rail2"><i><b></b></i>Salarié</span></div>
+</div>
+<div class="stagebox" id="stagebox">
+<div class="dev" id="dev" role="img" aria-label="Un même écran : l'administration donne les droits, le responsable corrige une alerte, puis le salarié reçoit le planning sur son téléphone.">
+<div class="chrome" id="chrome"><i></i><i></i><i></i><span id="url">raynox · administration</span></div>
+<div class="isl2" id="isl"></div>
+<div class="lay v0" id="L0">
+<div class="aside"><b>Administration</b><span class="on">Comptes et droits</span><span>Salariés et contrats</span><span>Rayons</span><span>Ouverture du magasin</span></div>
+<div class="amain"><b>Comptes et droits</b>
+<div class="arow h"><span>Compte</span><span>Caisses</span><span>Fruits et légumes</span></div>
+<div class="arow"><span>Camille Rolland</span><span class="chip e" data-g="0">Édition</span><span class="chip l" data-g="1">Lecture</span></div>
+<div class="arow"><span>Hugo Perrin</span><span class="chip l" data-g="2">Lecture</span><span class="chip e" data-g="3">Édition</span></div>
+<div class="arow"><span>Théo Bellanger</span><span class="chip l" data-g="4">Lecture</span><span class="chip n" data-g="5">Aucun</span></div>
+<div class="arow"><span>Sarah Lemonnier</span><span class="chip l" data-g="6">Lecture</span><span class="chip n" data-g="7">Aucun</span></div>
+<span class="who2">Deux responsables, deux rayons, en même temps</span>
+</div>
+</div>
+<div class="lay v1" id="L1">
+<div class="mtop"><span>‹</span><b>Semaine 50 · 2026</b><span>›</span><em>Publier…</em></div>
+<div class="mgrid">
+<span class="hd">Salarié</span><span class="hd">Lun</span><span class="hd">Mar</span><span class="hd">Mer</span><span class="hd">Jeu</span><span class="hd">Ven</span><span class="hd">Sam</span>
+<span class="nm">Noé</span><span class="s">13–20</span><span>—</span><span class="s">13–20</span><span class="s">13–20</span><span class="s">14–21</span><span class="s fix" id="fixc"><span class="o" id="fo">6–13</span><span class="n" id="fn">8–15</span></span>
+<span class="nm">Théo</span><span>—</span><span class="s">9–12 · 16–20</span><span>—</span><span class="s">9–12 · 16–20</span><span>—</span><span class="s">12–18</span>
+<span class="nm">Inès</span><span class="a">Congés</span><span class="a">Congés</span><span class="a">Congés</span><span class="a">Congés</span><span class="a">Congés</span><span class="a">Congés</span>
+<span class="nm">Sarah</span><span class="s">6–13</span><span class="s">6–13</span><span>—</span><span>—</span><span class="s">6–13</span><span class="s">6–13</span>
+</div>
+<div class="mal" id="mal">Noé : 9 h de repos entre vendredi 21:00 et samedi 06:00<span class="ok2" id="ok2">✓ Corrigé : 11 h de repos, aucune alerte</span></div>
+</div>
+<div class="lay lockscr" id="L2"><div class="clk">14:32<small>vendredi 4 décembre</small></div>
+<div class="nf" id="nf"><div class="h"><span class="ic">R</span><span>RaynoxPlanning</span><span>maintenant</span></div><b>Planning de la semaine 50 publié</b><div>Samedi 12 : 08:00 – 15:00</div></div></div>
+<div class="lay v2" id="L3"><b>Mon planning</b><span class="pw">Noé Garnier · 35 h / 35 h</span>
+<div class="pd"><span>Lun 7</span><span>13–20</span></div><div class="pd r"><span>Mar 8</span><span>Repos</span></div><div class="pd"><span>Mer 9</span><span>13–20</span></div><div class="pd"><span>Jeu 10</span><span>13–20</span></div><div class="pd"><span>Ven 11</span><span>14–21</span></div><div class="pd" id="psat"><span>Sam 12</span><span>8–15</span></div><div class="pd r"><span>Dim 13</span><span>Repos</span></div>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<footer><span>RaynoxPlanning · projet personnel</span><a href="https://github.com/NeshWorld/RaynoxPlanning">Code source sur GitHub</a></footer>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const stage = $('stage'), fit = $('fit'), cur = $('cur');
+const W = 1180, H = 640;
+
+/* ---------- data: the week as the real demo shows it ---------- */
+const BASE = [
+  { n: 'Noé Garnier', k: 35, d: [['13:00–20:00'], [], ['13:00–20:00'], ['13:00–20:00'], ['14:00–21:00'], ['06:00–13:00'], []], w: { 5: 'Repos 9 h' } },
+  { n: 'Théo Bellanger', k: 24, d: [[], ['09:00–12:00', '16:00–20:00'], [], ['09:00–12:00', '16:00–20:00'], [], ['12:00–18:00'], []], w: {} },
+  { n: 'Inès Valadier', k: 35, d: [['@Congés'], ['@Congés'], ['@Congés'], ['@Congés'], ['@Congés'], ['@Congés'], []], w: {} },
+  { n: 'Sarah Lemonnier', k: 28, d: [['06:00–13:00'], ['06:00–13:00'], [], [], ['06:00–13:00'], ['06:00–13:00'], []], w: {} },
+];
+const DAYS = ['Lun 7', 'Mar 8', 'Mer 9', 'Jeu 10', 'Ven 11', 'Sam 12', 'Dim 13'];
+let S, mods;
+const mins = (s) => { const [a, b] = s.split('–').map((t) => { const [h, m] = t.split(':'); return +h * 60 + +m; }); return b - a; };
+const dayMin = (c) => c.filter((x) => x[0] !== '@').reduce((t, x) => t + mins(x), 0);
+const fmtH = (m) => (m % 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m / 60} h`);
+function cellHTML(r, j) {
+  const c = S[r].d[j], w = S[r].w[j], m = S[r].m && S[r].m[j];
+  if (c.length && c[0][0] === '@') return `<div class="cell" id="c${r}-${j}"><span class="abs">${c[0].slice(1)}</span></div>`;
+  if (!c.length) return `<div class="cell" id="c${r}-${j}"><span class="emp-dash">—</span></div>`;
+  const t = dayMin(c);
+  return `<div class="cell" id="c${r}-${j}">${w ? `<span class="wb" id="w${r}-${j}">${w}</span>` : ''}` +
+    c.map((x, i) => `<span class="sh${m === 'new' ? ' new' : ''}" id="s${r}-${j}-${i}">${x}</span>`).join('') +
+    `<span class="ft"><b>${fmtH(t)}</b> · pause ${Math.round(t / 60 * 3)} min</span>${m ? '<span class="mod">modifié</span>' : ''}</div>`;
+}
+function empHTML(r) {
+  const e = S[r], tot = e.d.reduce((t, c) => t + dayMin(c), 0), al = Object.keys(e.w).length, leave = e.d.some((c) => c[0] === '@Congés');
+  const diff = tot - e.k * 60;
+  const tail = leave ? ' · congés' : diff === 0 ? '<span class="okk"> · ✓ = contrat</span>' : `<span class="ovr"> · ${diff > 0 ? '+' : '−'}${fmtH(Math.abs(diff))}</span>`;
+  return `<td class="emp"><span class="en">${e.n}</span>${al ? `<span class="ac">⚠ ${al}</span>` : ''}<div class="es"><i></i><span class="t">Caisses</span> · contrat ${e.k} h</div><div class="es">Planifié <b>${fmtH(tot)}</b>${tail}</div></td>`;
+}
+function drawRow(r) { $('r' + r).innerHTML = empHTML(r) + S[r].d.map((_, j) => `<td>${cellHTML(r, j)}</td>`).join(''); }
+function drawStatus() {
+  $('status').innerHTML = `<span class="pub">✓ Publié</span>` + (mods ? ` · <span class="chg">${mods} modification${mods > 1 ? 's' : ''} non publiée${mods > 1 ? 's' : ''}</span>` : ' · <span>l\'équipe voit la dernière version</span>');
+  const n = S.reduce((t, e) => t + Object.keys(e.w).length, 0);
+  $('alerts').className = 'alerts' + (n ? '' : ' none');
+  $('alerts').innerHTML = n ? `▸ ⚠ ${n} alerte${n > 1 ? 's' : ''} à vérifier (non bloquante${n > 1 ? 's' : ''})<u>Afficher</u>` : '✓ Aucune alerte cette semaine';
+}
+function reset() {
+  S = BASE.map((e) => ({ n: e.n, k: e.k, d: e.d.map((c) => c.slice()), w: { ...e.w }, m: {} }));
+  mods = 0;
+  $('rows').innerHTML = S.map((_, r) => `<tr id="r${r}"></tr>`).join('');
+  S.forEach((_, r) => drawRow(r));
+  drawStatus();
+  ['veil', 'dlg', 'pop', 'notice', 'hint', 'notif', 'inapp'].forEach((id) => $(id).classList.remove('on'));
+  $('bAbs').className = 'tb'; $('bAbs').textContent = 'Absence';
+  $('phone').classList.remove('in'); $('clock').style.opacity = 1;
+  $('ghost').style.opacity = 0;
+}
+
+/* ---------- fit the fixed-size stage to the width ---------- */
+const ro = new ResizeObserver(() => { const s = Math.min(1, fit.clientWidth / W); stage.style.transform = `scale(${s})`; fit.style.height = H * s + 'px'; });
+ro.observe(fit);
+
+/* ---------- human-like pointer ---------- */
+let SPEED = 1, run = 0;
+const pos = { x: 760, y: 700 };
+const rnd = (a, b) => a + Math.random() * (b - a);
+// A stopped scenario never wakes up again, so it cannot draw over the next one.
+const sleep = (ms) => { const my = run; return new Promise((r) => setTimeout(() => { if (my === run) r(); }, ms * SPEED)); };
+const ease = (t) => t * t * t * (10 + t * (-15 + 6 * t)); // minimum-jerk: speed rises then falls, like a real hand
+const place = () => { cur.style.transform = `translate(${pos.x}px,${pos.y}px)`; };
+let follow = null;
+function at(el, fx = rnd(.35, .65), fy = rnd(.38, .62)) {
+  const s = stage.getBoundingClientRect(), r = el.getBoundingClientRect(), k = s.width / W;
+  return { x: (r.left - s.left + r.width * fx) / k, y: (r.top - s.top + r.height * fy) / k, w: r.width / k };
+}
+function seg(tx, ty, ms, tk) {
+  const sx = pos.x, sy = pos.y, dx = tx - sx, dy = ty - sy, d = Math.hypot(dx, dy) || 1;
+  const nx = -dy / d, ny = dx / d, bend = d * rnd(.05, .15) * (Math.random() < .5 ? -1 : 1);
+  const a = { x: sx + dx * .3 + nx * bend, y: sy + dy * .3 + ny * bend }, b = { x: sx + dx * .75 + nx * bend * .35, y: sy + dy * .75 + ny * bend * .35 };
+  return new Promise((done) => {
+    const t0 = performance.now(), dur = ms * SPEED;
+    const step = (now) => {
+      if (tk !== run) return; // stopped: stay pending forever
+      const t = Math.min(1, (now - t0) / dur), e = ease(t), u = 1 - e;
+      pos.x = u * u * u * sx + 3 * u * u * e * a.x + 3 * u * e * e * b.x + e * e * e * tx;
+      pos.y = u * u * u * sy + 3 * u * u * e * a.y + 3 * u * e * e * b.y + e * e * e * ty;
+      place(); if (follow) follow();
+      t < 1 ? requestAnimationFrame(step) : done();
+    };
+    requestAnimationFrame(step);
+  });
+}
+async function go(p, tk) {
+  const d = Math.hypot(p.x - pos.x, p.y - pos.y);
+  const ms = (90 + 120 * Math.log2(d / Math.max(p.w || 30, 24) + 1)) * rnd(.9, 1.15); // Fitts's law
+  if (d > 220) {
+    const o = rnd(.04, .08);
+    await seg(p.x + (p.x - pos.x) * o + rnd(-5, 5), p.y + (p.y - pos.y) * o + rnd(-5, 5), ms, tk);
+    await sleep(rnd(30, 70));
+    await seg(p.x, p.y, rnd(110, 170), tk); // corrective sub-movement
+  } else await seg(p.x, p.y, ms, tk);
+}
+const moveTo = (el, tk, fx, fy) => go(at(el, fx, fy), tk);
+async function click(el) {
+  cur.classList.add('press'); if (el) el.classList.add('press');
+  await sleep(rnd(70, 110));
+  cur.classList.remove('press'); if (el) el.classList.remove('press');
+}
+async function typeInto(box, text, tk, typo) {
+  const span = box.querySelector('.tx');
+  for (let i = 0; i < text.length; i++) {
+    if (tk !== run) return;
+    span.textContent += text[i];
+    await sleep(rnd(55, 140) + (text[i] === ' ' ? rnd(80, 160) : 0));
+    if (typo && i === typo.at) {
+      span.textContent += typo.wrong; await sleep(rnd(240, 340));
+      span.textContent = span.textContent.slice(0, -1); await sleep(rnd(110, 170));
+    }
+  }
+}
+const quick = (r, j, pre = '') => { $(`c${r}-${j}`).innerHTML = `<div class="qe"><div class="fakein">${pre ? `<span class="tx sel">${pre}</span>` : '<span class="tx"></span>'}<span class="caret"></span>${pre ? '' : '<span class="ph" id="ph">9-12 16-20</span>'}</div><span>Entrée : valider · Échap : annuler</span></div>`; };
+const drift = (tk) => seg(pos.x + rnd(-90, -40), pos.y + rnd(30, 70), rnd(350, 480), tk);
+
+async function publish(tk) {
+  await sleep(rnd(400, 600)); cur.dataset.k = 'arrow';
+  await moveTo($('bPub'), tk); if (tk !== run) return false;
+  cur.dataset.k = 'hand'; await sleep(rnd(120, 240)); await click($('bPub'));
+  $('veil').classList.add('on'); $('dlg').classList.add('on'); cur.dataset.k = 'arrow';
+  await sleep(rnd(500, 750)); if (tk !== run) return false;
+  await moveTo($('dOk'), tk); if (tk !== run) return false;
+  cur.dataset.k = 'hand'; await sleep(rnd(150, 260)); await click($('dOk'));
+  $('veil').classList.remove('on'); $('dlg').classList.remove('on');
+  mods = 0; S.forEach((e) => { e.m = {}; }); S.forEach((_, r) => drawRow(r)); drawStatus();
+  cur.dataset.k = 'arrow'; await drift(tk);
+  return tk === run;
+}
+async function phone(who, title, body, hl, tk) {
+  const e = S[who], tot = e.d.reduce((t, c) => t + dayMin(c), 0);
+  $('nT').textContent = title; $('nB').textContent = body;
+  $('pW').textContent = `${e.n} · semaine 50 · ${fmtH(tot)}`;
+  $('pDays').innerHTML = e.d.map((c, j) => {
+    const v = c.length ? (c[0][0] === '@' ? `<span class="v a">${c[0].slice(1)}</span>` : `<span class="v">${c.map((x) => x.replace(/:00/g, '')).join(' · ')}</span>`) : '<span class="v r">Repos</span>';
+    return `<div class="day" id="pd${j}"><span>${DAYS[j]}</span>${v}</div>`;
+  }).join('');
+  await sleep(500); if (tk !== run) return;
+  $('phone').classList.add('in'); await sleep(900); if (tk !== run) return;
+  $('notif').classList.add('on'); await sleep(1700); if (tk !== run) return;
+  $('notif').classList.remove('on'); $('clock').style.opacity = 0; $('inapp').classList.add('on');
+  await sleep(500); hl.forEach((j) => $('pd' + j).classList.add('hl'));
+  await sleep(2800); if (tk !== run) return;
+  $('phone').classList.remove('in'); await sleep(800);
+}
+
+/* ---------- the four scenarios ---------- */
+async function sQuick(tk) { // Théo, Monday: types "9-13" with a typo, Enter
+  const cell = $('c1-0');
+  await moveTo(cell, tk, rnd(.3, .6), rnd(.25, .45)); if (tk !== run) return;
+  cell.classList.add('hov'); await sleep(rnd(160, 300)); await click(); cell.classList.remove('hov'); cell.classList.add('sel');
+  await sleep(rnd(200, 320)); quick(1, 0); cur.dataset.k = 'text';
+  await sleep(rnd(220, 360)); $('ph').remove();
+  await typeInto($('c1-0'), '9-13', tk, { at: 2, wrong: '4' }); if (tk !== run) return;
+  await sleep(rnd(260, 380));
+  S[1].d[0] = ['09:00–13:00']; S[1].m[0] = 'new'; mods++; drawRow(1); drawStatus();
+  if (!(await publish(tk))) return;
+  await phone(1, 'Planning de la semaine 50 publié', 'Lundi 7 : 09:00 – 13:00', [0], tk);
+}
+async function sDrag(tk) { // Sarah: Tuesday shift dragged to Wednesday
+  const pill = $('s3-1-0');
+  await moveTo(pill, tk, rnd(.35, .7)); if (tk !== run) return;
+  cur.dataset.k = 'hand'; await sleep(rnd(180, 300));
+  cur.classList.add('press'); await sleep(rnd(120, 180));
+  const g = $('ghost'), p0 = at(pill, 0, 0), off = { x: pos.x - p0.x, y: pos.y - p0.y };
+  g.textContent = pill.textContent; pill.classList.add('ghosted');
+  follow = () => { g.style.transform = `translate(${pos.x - off.x + 4}px,${pos.y - off.y + 4}px) rotate(-1.5deg)`; };
+  follow(); g.style.opacity = 1;
+  const dst = $('c3-2');
+  await go(at(dst, rnd(.25, .45), rnd(.18, .3)), tk); if (tk !== run) return;
+  dst.classList.add('hov'); await sleep(rnd(150, 260));
+  cur.classList.remove('press'); follow = null; g.style.opacity = 0; cur.dataset.k = 'arrow';
+  S[3].d[2] = S[3].d[1]; S[3].d[1] = []; S[3].m[2] = 'new'; mods++; drawRow(3); drawStatus();
+  if (!(await publish(tk))) return;
+  await phone(3, 'Planning de la semaine 50 publié', 'Changement : mercredi 9, 06:00 – 13:00', [1, 2], tk);
+}
+async function sAbsence(tk) { // Théo absent Wednesday to Friday, by dragging across the days
+  await moveTo($('bAbs'), tk); if (tk !== run) return;
+  cur.dataset.k = 'hand'; await sleep(rnd(140, 240)); await click($('bAbs'));
+  $('bAbs').className = 'tb act'; $('bAbs').textContent = 'Terminer les absences'; $('hint').classList.add('on');
+  cur.dataset.k = 'arrow'; await sleep(rnd(500, 700)); if (tk !== run) return;
+  const a = $('c1-2'), b = $('c1-4');
+  await moveTo(a, tk); if (tk !== run) return;
+  await sleep(rnd(150, 260)); cur.classList.add('press'); a.classList.add('pick');
+  const c = $('c1-3');
+  const mid = at(c); await seg(mid.x, mid.y + rnd(-6, 6), rnd(220, 300), tk); c.classList.add('pick');
+  await go(at(b), tk); b.classList.add('pick'); await sleep(rnd(120, 200));
+  cur.classList.remove('press');
+  [2, 3, 4].forEach((j) => { S[1].d[j] = ['@Absent']; }); drawRow(1);
+  $('notice').textContent = 'Absence enregistrée · mer. 9 → ven. 11'; $('notice').classList.add('on');
+  await sleep(rnd(700, 900)); if (tk !== run) return;
+  await moveTo($('bAbs'), tk); cur.dataset.k = 'hand'; await sleep(rnd(130, 220)); await click($('bAbs'));
+  $('bAbs').className = 'tb'; $('bAbs').textContent = 'Absence'; $('hint').classList.remove('on');
+  cur.dataset.k = 'arrow'; await drift(tk);
+  await sleep(600); $('notice').classList.remove('on'); if (tk !== run) return;
+  await phone(1, 'Absence enregistrée', 'Mercredi 9 au vendredi 11', [2, 3, 4], tk);
+}
+async function sAlert(tk) { // Noé, Saturday: reads the alert, then moves the shift to 08:00
+  const badge = $('w0-5');
+  await moveTo(badge, tk, rnd(.3, .6)); if (tk !== run) return;
+  cur.dataset.k = 'hand'; await sleep(rnd(150, 260)); await click();
+  const pop = $('pop'), p = at(badge, 0, 1);
+  pop.innerHTML = '<p><b>Noé Garnier : 9 h de repos</b> entre ven. 11 21:00 et sam. 12 06:00 (référence 11 h).</p><p class="m">Que faire ? Décaler le début du samedi, ou la fin du vendredi.</p>';
+  pop.style.left = Math.min(p.x - 120, W - 320) + 'px'; pop.style.top = p.y + 8 + 'px'; pop.classList.add('on');
+  cur.dataset.k = 'arrow'; await sleep(rnd(1500, 1900)); if (tk !== run) return;
+  pop.classList.remove('on');
+  const sh = $('s0-5-0');
+  await moveTo(sh, tk); if (tk !== run) return;
+  await sleep(rnd(160, 260)); await click(); await sleep(rnd(200, 300));
+  quick(0, 5, '06:00-13:00'); cur.dataset.k = 'text';
+  await sleep(rnd(450, 650)); if (tk !== run) return;
+  const box = $('c0-5'), tx = box.querySelector('.tx'); tx.textContent = ''; tx.classList.remove('sel');
+  await typeInto(box, '8-15', tk); if (tk !== run) return;
+  await sleep(rnd(260, 380));
+  S[0].d[5] = ['08:00–15:00']; delete S[0].w[5]; S[0].m[5] = 'new'; mods++; drawRow(0); drawStatus();
+  if (!(await publish(tk))) return;
+  await phone(0, 'Planning de la semaine 50 publié', 'Changement : samedi 12, 08:00 – 15:00', [5], tk);
+}
+const SCN = [sQuick, sDrag, sAbsence, sAlert];
+
+/* ---------- loop: a random scenario each time, never twice in a row ---------- */
+let forced = -1, last = -1;
+async function loop(tk) {
+  while (tk === run) {
+    reset(); cur.dataset.k = 'arrow';
+    let i = forced;
+    if (i < 0) { do { i = Math.floor(Math.random() * SCN.length); } while (i === last && SCN.length > 1); }
+    last = i;
+    await sleep(800); if (tk !== run) return;
+    await SCN[i](tk);
+    if (tk !== run) return;
+    $('app').classList.add('fade'); await sleep(450); $('app').classList.remove('fade');
+  }
+}
+function start() {
+  run++; follow = null;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { reset(); cur.style.display = 'none'; return; }
+  place(); loop(run);
+}
+
+/* ---------- opening, driven by the scroll: the top of the page locks, only the title is there,
+   and two dozen named pointers build the rest as you scroll; scrolling back undoes it ---------- */
+const ipin = $('ipin'), swarm = $('swarm'), fitwrap = $('fitwrap');
+const site = document.querySelector('.site'), cta = site.querySelector('.cta'), h1 = $('h1');
+const subEl = document.querySelector('.hero .sub'), tiny = document.querySelector('.hero .tiny');
+const NAMES = ['Camille', 'Hugo', 'Théo', 'Inès', 'Sarah', 'Noé', 'Yasmine', 'Lucas', 'Emma', 'Jade', 'Louis', 'Léa', 'Adam', 'Chloé', 'Malo', 'Lina', 'Nathan', 'Rose', 'Sacha', 'Zoé', 'Gabin', 'Mila', 'Tom', 'Alice'];
+const HUES = ['#7d8cf2', '#6fc29a', '#e8b45a', '#ef8a8a', '#6ea8ee', '#c18cf0', '#5cc8c8', '#f0a35b'];
+const cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const sp = (p, a, b) => cl((p - a) / (b - a));
+const sm = (t) => t * t * (3 - 2 * t);
+const mx = (a, b, t) => a + (b - a) * t;
+const rel = (el) => { const r = el.getBoundingClientRect(), q = ipin.getBoundingClientRect(); return { x: r.left - q.left, y: r.top - q.top, w: r.width, h: r.height }; };
+
+/* A pointer's whole trip is planned in advance as keyframes on the 0..1 scroll progress,
+   so any scroll position gives one exact place: scroll back and it walks back. */
+class Pointer {
+  constructor(i, layer = swarm, name = NAMES[i]) {
+    const c = HUES[i % HUES.length];
+    this.el = document.createElement('div'); this.el.className = 'ptr';
+    this.el.innerHTML = `<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 2v14l3.6-3.3 2.4 5.4 2.4-1-2.4-5.4H14z" fill="${c}" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/></svg><span style="background:${c}">${name}</span>`;
+    layer.appendChild(this.el);
+    this.side = Math.floor(rnd(0, 4)); this.r1 = Math.random(); this.r2 = Math.random();
+  }
+  plan(w, h) { // start just outside the screen, on its own side
+    const s = this.side;
+    // far enough outside that the name tag is hidden too
+    this.k = [{ p: 0, x: s === 0 ? -130 : s === 1 ? w + 30 : this.r1 * w, y: s === 2 ? -60 : s === 3 ? h + 30 : this.r1 * h, d: false, bend: 0 }];
+    this.clicks = [];
+    return this;
+  }
+  to(p0, p1, x, y, down = false) {
+    const last = this.k[this.k.length - 1];
+    if (last.p < p0) this.k.push({ ...last, p: p0, bend: 0 });
+    const dist = Math.hypot(x - last.x, y - last.y), bend = dist * (.05 + this.r2 * .09) * (this.r1 < .5 ? -1 : 1);
+    if (dist > 200 && !down) { // overshoot a little, then correct, like a real hand
+      const o = .03 + this.r2 * .04;
+      this.k.push({ p: p0 + (p1 - p0) * .84, x: x + (x - last.x) * o, y: y + (y - last.y) * o, d: down, bend });
+      this.k.push({ p: p1, x, y, d: down, bend: 0 });
+    } else this.k.push({ p: p1, x, y, d: down, bend: down ? bend * .2 : bend });
+    return this;
+  }
+  click(p) { this.clicks.push(p); return this; }
+  at(p) {
+    const k = this.k;
+    if (p <= k[0].p) return k[0];
+    for (let i = 1; i < k.length; i++) {
+      if (p <= k[i].p) {
+        const a = k[i - 1], b = k[i], t = ease(sp(p, a.p, b.p)), u = 1 - t;
+        const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, nx = -dy / d * b.bend, ny = dx / d * b.bend;
+        const c1 = { x: a.x + dx * .3 + nx, y: a.y + dy * .3 + ny }, c2 = { x: a.x + dx * .75 + nx * .35, y: a.y + dy * .75 + ny * .35 };
+        return { x: u * u * u * a.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * b.x, y: u * u * u * a.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * b.y, d: b.d };
+      }
+    }
+    return k[k.length - 1];
+  }
+  draw(p) {
+    const q = this.at(p), pressed = q.d || this.clicks.some((c) => p >= c && p < c + .006);
+    this.el.style.transform = `translate(${q.x}px,${q.y}px)`;
+    this.el.classList.toggle('down', pressed);
+    return q;
+  }
+}
+const PTR = NAMES.map((_, i) => new Pointer(i));
+let cells = [], cellAt = [], plan = null, introDone = false, oTarget = 0, oShown = 0, oTicking = false;
+
+function layout() {
+  // the app window takes the room left under the title, without overflowing the screen
+  fitwrap.style.maxWidth = '1180px';
+  const room = innerHeight - rel(fitwrap).y - 14;
+  fitwrap.style.maxWidth = Math.max(320, Math.min(1180, room / H * W + 32)) + 'px';
+  requestAnimationFrame(planAll);
+}
+function planAll() {
+  const w = ipin.clientWidth, h = ipin.clientHeight;
+  h1.style.transform = ''; site.style.clipPath = subEl.style.clipPath = fit.style.clipPath = 'none';
+  const S = rel(site), T = rel(h1), U = rel(subEl), D = rel(tiny), F = rel(fit), C = rel(cta);
+  cells = [...document.querySelectorAll('#rows .cell')].filter((c) => c.querySelector('.sh, .abs'));
+  const P = PTR.map((p) => p.plan(w, h)), sy = S.y + S.h / 2, fcx = F.x + F.w / 2, fcy = F.y + F.h / 2;
+  // 1. the top bar unfolds from the middle (0.06 to 0.20), then the button is clicked in
+  P[0].to(.04, .12, S.x + S.w / 2 - 6, sy).to(.12, .20, S.x + 2, sy, true);
+  P[1].to(.05, .12, S.x + S.w / 2 + 6, sy).to(.12, .20, S.x + S.w - 2, sy, true).to(.20, .25, C.x + C.w / 2, C.y + C.h / 2).click(.25);
+  // 2. the subtitle is pulled open, the demo line set
+  P[5].to(.16, .23, U.x, U.y + U.h / 2).to(.23, .33, U.x + U.w + 4, U.y + U.h / 2, true);
+  P[6].to(.27, .33, D.x + D.w / 2, D.y + D.h / 2).click(.335);
+  // 3. the app window is stretched by two corners
+  P[7].to(.31, .38, fcx - 8, fcy - 4).to(.38, .54, F.x, F.y, true);
+  P[8].to(.32, .38, fcx + 8, fcy + 4).to(.38, .55, F.x + F.w, F.y + F.h, true);
+  // 4. everyone fills the week; each pointer takes one or two cells
+  const crowd = P.slice(9).concat(P.slice(2, 9), P.slice(0, 2));
+  cellAt = cells.map((c, i) => {
+    const r = rel(c), p = crowd[i % crowd.length], round = Math.floor(i / crowd.length);
+    const start = .55 + round * .12 + (i % crowd.length) / crowd.length * .07, end = start + .06;
+    p.to(start, end, r.x + r.w * (.35 + p.r1 * .3), r.y + r.h * (.3 + p.r2 * .25)).click(end + .008);
+    return end + .008;
+  });
+  // 5. they all leave
+  P.forEach((p, i) => { const last = p.k[p.k.length - 1]; p.to(Math.max(last.p, .86 + i * .002), .95, last.x < w / 2 ? -130 : w + 30, last.y + (p.r2 - .5) * 120); });
+  plan = { S, T, U, F, h, big: Math.min(1.25, (w - 32) / T.w) }; // the big title never overflows the screen
+  drawOpening(oShown);
+}
+function drawOpening(p) {
+  if (!plan) return;
+  const { S, T, U, F, h, big } = plan;
+  // the title starts alone, big, in the middle of the screen, then rises to its place
+  const t = sm(sp(p, .02, .2));
+  h1.style.transform = `translateY(${mx(h / 2 - (T.y + T.h / 2), 0, t)}px) scale(${mx(big, 1, t)})`;
+  const q = PTR.map((ptr) => ptr.draw(p));
+  const a = q[0], b = q[1];
+  site.style.clipPath = p < .12 ? 'inset(0 50% 0 50%)' : p >= .2 ? 'none' : `inset(0 ${cl(S.x + S.w - b.x, 0, S.w)}px 0 ${cl(a.x - S.x, 0, S.w)}px)`;
+  cta.style.transform = `scale(${p >= .25 ? 1 : 0})`;
+  subEl.style.clipPath = p < .23 ? 'inset(0 100% 0 0)' : p >= .33 ? 'none' : `inset(0 ${cl(U.x + U.w - q[5].x, 0, U.w)}px 0 0)`;
+  tiny.style.opacity = p >= .335 ? 1 : 0;
+  const c1 = q[7], c2 = q[8];
+  fit.style.clipPath = p < .38 ? 'inset(50% 50% 50% 50% round 16px)' : p >= .55 ? 'none'
+    : `inset(${cl(c1.y - F.y, 0, F.h)}px ${cl(F.x + F.w - c2.x, 0, F.w)}px ${cl(F.y + F.h - c2.y, 0, F.h)}px ${cl(c1.x - F.x, 0, F.w)}px round 16px)`;
+  cells.forEach((c, i) => {
+    const on = p >= cellAt[i];
+    if (on && c.style.visibility === 'hidden') { c.classList.remove('popin'); void c.offsetWidth; c.classList.add('popin'); }
+    c.style.visibility = on ? 'visible' : 'hidden';
+  });
+  // the single pointer takes over once everything is built
+  if (p >= .97 && !introDone) { introDone = true; cur.style.transition = 'opacity .4s'; cur.style.opacity = 1; start(); }
+}
+function readOpening() {
+  if (introDone) return;
+  const r = $('intro').getBoundingClientRect(), total = $('intro').offsetHeight - innerHeight;
+  oTarget = cl(-r.top / total);
+  if (!oTicking) { oTicking = true; requestAnimationFrame(tickOpening); }
+}
+function tickOpening() {
+  oShown += (oTarget - oShown) * .09; // trails the scroll a little, for the "follow" feeling
+  if (Math.abs(oTarget - oShown) < .0004) oShown = oTarget;
+  drawOpening(oShown);
+  if (oShown !== oTarget && !introDone) requestAnimationFrame(tickOpening); else oTicking = false;
+}
+function replayOpening() {
+  run++; introDone = false; oShown = oTarget = 0; cur.style.opacity = 0;
+  reset(); window.scrollTo(0, 0); layout();
+}
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  PTR.forEach((p) => p.el.remove()); start();
+} else {
+  cur.style.opacity = 0; reset();
+  addEventListener('scroll', readOpening, { passive: true });
+  addEventListener('resize', () => { if (!introDone) layout(); });
+  document.fonts.ready.then(() => { layout(); readOpening(); });
+}
+
+/* ---------- scroll story: progress follows the scroll, smoothed so it trails a little ---------- */
+const sc = $('scrolly'), dev = $('dev'), box = $('stagebox');
+const L = [0, 1, 2, 3].map((i) => $('L' + i)), chaps = document.querySelectorAll('.chap');
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const span = (p, a, b) => clamp((p - a) / (b - a)); // 0 before a, 1 after b
+const smooth = (t) => t * t * (3 - 2 * t);
+const mix = (a, b, t) => a + (b - a) * t;
+const show = (el, o, dy = 0) => { el.style.opacity = o; el.style.transform = dy ? `translateY(${dy}px)` : ''; el.style.visibility = o < .01 ? 'hidden' : 'visible'; };
+let target = 0, shown = 0, ticking = false;
+function readScroll() {
+  const r = sc.getBoundingClientRect(), total = sc.offsetHeight - innerHeight;
+  target = clamp(-r.top / total);
+  if (!ticking) { ticking = true; requestAnimationFrame(frame); }
+}
+function frame() {
+  shown += (target - shown) * 0.14; // easing toward the scroll position: the "follow" feeling
+  if (Math.abs(target - shown) < 0.0004) shown = target;
+  draw(shown);
+  if (shown !== target) requestAnimationFrame(frame); else ticking = false;
+}
+function draw(p) {
+  const small = innerWidth <= 860, cw = box.clientWidth;
+  const A = { w: Math.min(cw, 620), h: small ? 300 : 360, r: 14, b: 1 };
+  const P = { w: Math.min(cw, 620), h: small ? 290 : 330, r: 14, b: 1 };
+  const T = { w: small ? 180 : 250, h: small ? 320 : 510, r: small ? 32 : 42, b: small ? 7 : 10 };
+  const m1 = smooth(span(p, .28, .40)), m2 = smooth(span(p, .64, .76));
+  const S = m2 > 0 ? { w: mix(P.w, T.w, m2), h: mix(P.h, T.h, m2), r: mix(P.r, T.r, m2), b: mix(P.b, T.b, m2) }
+                   : { w: mix(A.w, P.w, m1), h: mix(A.h, P.h, m1), r: A.r, b: A.b };
+  const enter = smooth(span(p, 0, .06));
+  dev.style.width = S.w + 'px'; dev.style.height = S.h + 'px'; dev.style.borderRadius = S.r + 'px';
+  dev.style.border = m2 > .5 ? `${S.b}px solid #0c0c11` : `${S.b}px solid #3a3a4c`;
+  dev.style.transform = `scale(${mix(.92, 1, enter)})`; dev.style.opacity = mix(.4, 1, enter);
+  $('chrome').style.opacity = 1 - smooth(span(p, .64, .70));
+  $('isl').style.opacity = smooth(span(p, .72, .76));
+  $('url').textContent = p < .34 ? 'raynox · administration' : 'raynox · planning';
+  // layers: admin, planning, lock screen with notification, phone app
+  show(L[0], 1 - smooth(span(p, .28, .33)));
+  show(L[1], smooth(span(p, .34, .39)) * (1 - smooth(span(p, .64, .68))));
+  show(L[2], smooth(span(p, .72, .76)) * (1 - smooth(span(p, .88, .92))));
+  show(L[3], smooth(span(p, .89, .93)));
+  // admin: rights are handed out one by one
+  document.querySelectorAll('[data-g]').forEach((c) => { const t = smooth(span(p, .07 + c.dataset.g * .022, .1 + c.dataset.g * .022)); c.style.opacity = t; c.style.transform = `scale(${mix(.7, 1, t)})`; });
+  // planning: the alert appears, then the shift is moved and the alert clears
+  const al = smooth(span(p, .42, .46)), fx = smooth(span(p, .52, .57));
+  $('mal').style.opacity = al; $('mal').style.transform = `translateY(${mix(8, 0, al)}px)`;
+  $('fixc').classList.toggle('fix', al > .5 && fx < .5);
+  $('fo').style.opacity = 1 - fx; $('fn').style.opacity = fx; $('ok2').style.opacity = fx;
+  // phone: the notification drops in, then opens on the week
+  const nf = smooth(span(p, .78, .83));
+  $('nf').style.opacity = nf; $('nf').style.transform = `translateY(${mix(-16, 0, nf)}px)`;
+  $('psat').classList.toggle('hl', p > .95);
+  drawStoryPtrs(p);
+  // texts and the progress rail
+  const cIn = [0, .36, .70], cOut = [.32, .66, 2];
+  chaps.forEach((c, i) => {
+    const o = smooth(span(p, cIn[i] - .03, cIn[i] + .02)) * (1 - smooth(span(p, cOut[i] - .02, cOut[i] + .03)));
+    show(c, i === 0 ? (1 - smooth(span(p, cOut[0] - .02, cOut[0] + .03))) : o, mix(18, 0, i === 0 ? 1 : smooth(span(p, cIn[i] - .03, cIn[i] + .02))));
+    const fill = clamp(span(p, cIn[i], Math.min(cOut[i], 1)));
+    $('rail' + i).classList.toggle('on', p >= cIn[i] && p < cOut[i]);
+    $('rail' + i).querySelector('b').style.width = fill * 100 + '%';
+  });
+}
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  addEventListener('scroll', readScroll, { passive: true });
+  addEventListener('resize', readScroll);
+  readScroll();
+} else {
+  draw(.6);
+}
+
+/* ---------- "Trois rôles": the same named pointers now make each change happen ---------- */
+var storyReady = false;
+const lockEl = $('lock'), swarm2 = $('swarm2');
+const relL = (el) => { const r = el.getBoundingClientRect(), q = lockEl.getBoundingClientRect(); return { x: r.left - q.left, y: r.top - q.top, w: r.width, h: r.height }; };
+const SP = ['Camille', 'Adam', 'Lina', 'Tom', 'Emma', 'Jade', 'Hugo', 'Louis', 'Léa', 'Noé'].map((n, i) => new Pointer(i, swarm2, n));
+const corner = (which) => { const r = relL(dev); return which === 'tl' ? { x: r.x + 3, y: r.y + 3 } : { x: r.x + r.w - 3, y: r.y + r.h - 3 }; };
+const centerOf = (el, fx = .5, fy = .5) => { const r = relL(el); return { x: r.x + r.w * fx, y: r.y + r.h * fy }; };
+function planStory() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { SP.forEach((p) => p.el.remove()); return; }
+  storyReady = false;
+  const w = lockEl.clientWidth, h = lockEl.clientHeight, off = (p) => (p.k[p.k.length - 1].x < w / 2 ? -130 : w + 30);
+  SP.forEach((p) => p.plan(w, h));
+  // measure each target in the state the device is in when it is used
+  draw(.2); const chips = [...document.querySelectorAll('[data-g]')].map((c) => centerOf(c, .45, .55));
+  draw(.28); const tl1 = corner('tl'), br1 = corner('br');
+  draw(.40); const tl2 = corner('tl'), br2 = corner('br');
+  draw(.5); const mal = centerOf($('mal'), .3), cell = centerOf($('fixc'));
+  draw(.64); const tl3 = corner('tl'), br3 = corner('br');
+  draw(.76); const tl4 = corner('tl'), br4 = corner('br');
+  draw(.85); const nf = centerOf($('nf'), .5, .4);
+  // 1. Administration: four people hand out the rights, each click makes a chip appear
+  chips.forEach((c, g) => {
+    const p = SP[g % 4], t = .07 + g * .022;
+    p.to(Math.max(.01, t - (g < 4 ? .06 : .04)), t, c.x, c.y).click(t);
+  });
+  for (let i = 0; i < 4; i++) SP[i].to(.27, .31, off(SP[i]), SP[i].k[SP[i].k.length - 1].y + 40);
+  // 2. two people resize the window into the planning
+  SP[4].to(.22, .28, tl1.x, tl1.y).to(.28, .40, tl2.x, tl2.y, true).to(.42, .47, -130, tl2.y - 60);
+  SP[5].to(.22, .28, br1.x, br1.y).to(.28, .40, br2.x, br2.y, true).to(.42, .47, w + 30, br2.y + 60);
+  SP[4].grab = [.28, .40, 'tl']; SP[5].grab = [.28, .40, 'br'];
+  // 3. Hugo reads Noé's alert, then fixes the Saturday
+  SP[6].to(.39, .45, mal.x, mal.y).to(.47, .51, cell.x, cell.y).click(.52).to(.58, .63, w + 30, cell.y + 80);
+  // 4. two people squeeze the window into a phone
+  SP[7].to(.57, .63, tl3.x, tl3.y).to(.64, .76, tl4.x, tl4.y, true).to(.78, .83, -130, tl4.y - 40);
+  SP[8].to(.57, .63, br3.x, br3.y).to(.64, .76, br4.x, br4.y, true).to(.78, .83, w + 30, br4.y + 40);
+  SP[7].grab = [.64, .76, 'tl']; SP[8].grab = [.64, .76, 'br'];
+  // 5. Noé taps the notification and the phone opens on the week
+  SP[9].to(.80, .87, nf.x, nf.y).click(.885).to(.92, .97, w + 30, nf.y + 120);
+  storyReady = true;
+  draw(shown);
+}
+function drawStoryPtrs(p) {
+  if (!storyReady) return;
+  SP.forEach((ptr) => {
+    const q = ptr.draw(p);
+    if (ptr.grab && p >= ptr.grab[0] && p <= ptr.grab[1]) { // holding a corner: stick to it while it moves
+      const c = corner(ptr.grab[2]);
+      ptr.el.style.transform = `translate(${c.x}px,${c.y}px)`; ptr.el.classList.add('down');
+    }
+    return q;
+  });
+}
+document.fonts.ready.then(() => requestAnimationFrame(planStory));
+addEventListener('resize', () => requestAnimationFrame(planStory));
+}
+</script>
+</body>
+</html>
