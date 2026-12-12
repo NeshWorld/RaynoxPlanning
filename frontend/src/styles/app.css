@@ -212,6 +212,11 @@ input {
 
 /* ---------- Grille semaine ---------- */
 .grid-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+/* Wide screens: the grid fits, so no scroll box. Any overflow-x other than "visible" forces
+   overflow-y to "auto": the grid then scrolled vertically and clipped the alert pop-ups. */
+@media (min-width: 1200px) { :not(.grid-with-panel) > .grid-scroll { overflow: visible; } }
+/* With the day panel open, the grid only fits on a wider screen. */
+@media (min-width: 1440px) { .grid-with-panel > .grid-scroll { overflow: visible; } }
 /* Fixed layout: the 7 days share the width equally, whatever their content (auto layout widened the busiest day). */
 .week-grid { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 1050px; table-layout: fixed; }
 .week-grid th, .week-grid td { border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); padding: 6px; vertical-align: top; text-align: left; }

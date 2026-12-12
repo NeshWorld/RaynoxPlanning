@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
-import { api, ApiError } from '../api';
+import { api, ApiError, type Absence } from '../api';
 import { useMe } from '../app/session';
 import { ErrorState, PlanningStatus } from '../components/common';
 import { DepartmentIcon } from '../components/DepartmentIcon';
@@ -78,6 +78,27 @@ export function PlanningPage() {
     }
     retry();
     setAbsenceNotice({ text: 'Absence annulée.' });
+  };
+  const removeAbsence = async (absence: Absence) => {
+    const name = index?.nameOf(absence.employeeId) ?? 'Le salarié';
+    const label = absence.kind === 'LEAVE' ? 'les congés' : 'l’absence';
+    // Several days: the whole absence goes, so say which days before doing it.
+    if (absence.startDate !== absence.endDate) {
+      const days = `du ${formatDayShort(absence.startDate)} au ${formatDayShort(absence.endDate)}`;
+      if (!window.confirm(`Retirer ${label} de ${name} ${days} ? Tous ces jours seront retirés.`)) return;
+    }
+    try {
+      await api.deleteAbsence(absence.id);
+    } catch (err) {
+      // 404: already gone (another tab, a double click). The reload below shows the truth.
+      if (!(err instanceof ApiError && err.status === 404)) {
+        setAbsenceNotice({ text: err instanceof ApiError ? err.message : 'Le serveur ne répond pas. Réessayez.' });
+        return;
+      }
+    }
+    retry();
+    const done = absence.kind === 'LEAVE' ? 'Congés retirés' : 'Absence retirée';
+    setAbsenceNotice({ text: `${done} pour ${name}. Ses créneaux comptent de nouveau.` });
   };
 
   const toggleTeamView = () => {
@@ -224,6 +245,7 @@ export function PlanningPage() {
                   onAdd={() => editor.add(editor.selected!.employeeId, editor.selected!.date)}
                   onClose={editor.closePanel}
                   onDeclareAbsent={canDeclare ? () => void declareAbsence(editor.selected!.employeeId, editor.selected!.date, editor.selected!.date) : undefined}
+                  onRemoveAbsence={canDeclare ? (a) => void removeAbsence(a) : undefined}
                 />
               )}
             </div>

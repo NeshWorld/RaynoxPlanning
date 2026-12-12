@@ -105,7 +105,9 @@ html[data-look="calm"] .alert-summary { background: var(--warn-bg); border: 0; b
 html[data-look="calm"] .alert-badge {
   background: none; border: 0; padding: 0; font-size: 12px; font-weight: 600; color: var(--warn-ink);
 }
-html[data-look="calm"] .alert-badge > span[aria-hidden="true"] { display: inline-block; width: 7px; height: 7px; margin-right: 2px; border-radius: 50%; background: currentColor; font-size: 0; vertical-align: 1px; }
+html[data-look="calm"] .alert-badge { display: inline-flex; align-items: center; gap: 3px; }
+/* The dot is centred on the text by the flex box above (vertical-align sat it on the baseline, too low). */
+html[data-look="calm"] .alert-badge > span[aria-hidden="true"] { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; font-size: 0; }
 /* Info (public holiday...): grey. */
 html[data-look="calm"] .alert-badge.info { color: var(--info-ink); background: none; border: 0; font-weight: 500; }
 /* Conflict (overlap, shift during an absence, inactive employee): red, and the whole cell is tinted. */

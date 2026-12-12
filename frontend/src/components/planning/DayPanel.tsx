@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
-import type { Shift } from '../../api';
-import { formatDayLong } from '../../lib/dates';
+import type { Absence, Shift } from '../../api';
+import { formatDayLong, formatDayShort } from '../../lib/dates';
 import { shiftMinutes } from '../../lib/durations';
 import { Duration } from '../common';
 import type { WeekIndex } from './weekIndex';
@@ -17,10 +17,12 @@ interface Props {
   onClose: () => void;
   /** Present when the user may manage absences: "the employee just called in". */
   onDeclareAbsent?: () => void;
+  /** Present when the user may manage absences: undo an absence entered by mistake. */
+  onRemoveAbsence?: (absence: Absence) => void;
 }
 
 /** Panneau « journée » (L08 §3.4, option A) : les créneaux d'un salarié pour un jour. */
-export function DayPanel({ employeeId, date, shifts, index, breakMinutesPerHour, onChange, onDelete, onAdd, onClose, onDeclareAbsent }: Props) {
+export function DayPanel({ employeeId, date, shifts, index, breakMinutesPerHour, onChange, onDelete, onAdd, onClose, onDeclareAbsent, onRemoveAbsence }: Props) {
   const panel = useRef<HTMLElement>(null);
   const name = index.nameOf(employeeId);
   const absence = index.absenceOn(employeeId, date);
@@ -64,6 +66,12 @@ export function DayPanel({ employeeId, date, shifts, index, breakMinutesPerHour,
         <p className="info-banner small">
           {absence.kind === 'LEAVE' ? 'En congés' : 'Absent'} ce jour : un créneau sera affiché mais pas compté.
         </p>
+      )}
+      {absence && onRemoveAbsence && (
+        <button className="btn" onClick={() => onRemoveAbsence(absence)}>
+          {absence.kind === 'LEAVE' ? 'Retirer les congés' : 'Retirer l’absence'}
+          {absence.startDate !== absence.endDate && ` (${formatDayShort(absence.startDate)} → ${formatDayShort(absence.endDate)})`}
+        </button>
       )}
 
       {sorted.length === 0 && <p className="muted">Repos : aucun créneau.</p>}
