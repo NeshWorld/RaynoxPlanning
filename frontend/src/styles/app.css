@@ -125,16 +125,16 @@ input {
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; margin-bottom: .75rem; }
 .week-nav { display: flex; align-items: center; gap: .5rem; }
 .week-title { display: grid; line-height: 1.2; min-width: 10.5rem; text-align: center; }
-/* Planning : la semaine a sa propre ligne, centrée et en grand (option A, 2026-11-10). */
-.toolbar .week-nav { flex-basis: 100%; justify-content: center; gap: 1rem; padding: .25rem 0 .5rem; border-bottom: 1px solid var(--border); }
-.toolbar .week-title { min-width: 14rem; }
-.toolbar .week-title strong { font-size: 1.5rem; }
-.toolbar .week-title .small { font-size: .95rem; }
-.toolbar .week-nav .btn-icon { flex: none; width: 48px; height: 48px; font-size: 1.75rem; border-radius: 50%; }
+/* Planning et Mon planning : la semaine a sa propre ligne, centrée et en grand (option A, 2026-11-10). */
+:is(.toolbar, .my-schedule) .week-nav { flex-basis: 100%; justify-content: center; gap: 1rem; padding: .25rem 0 .5rem; border-bottom: 1px solid var(--border); }
+:is(.toolbar, .my-schedule) .week-title { min-width: 14rem; }
+:is(.toolbar, .my-schedule) .week-title strong { font-size: 1.5rem; }
+:is(.toolbar, .my-schedule) .week-title .small { font-size: .95rem; }
+:is(.toolbar, .my-schedule) .week-nav .btn-icon { flex: none; width: 48px; height: 48px; font-size: 1.75rem; border-radius: 50%; }
 @media (max-width: 767px) {
-  .toolbar .week-nav { flex-wrap: wrap; gap: .5rem; }
-  .toolbar .week-title { min-width: 0; }
-  .toolbar .week-title strong { font-size: 1.25rem; }
+  :is(.toolbar, .my-schedule) .week-nav { flex-wrap: wrap; gap: .5rem; }
+  :is(.toolbar, .my-schedule) .week-title { min-width: 0; }
+  :is(.toolbar, .my-schedule) .week-title strong { font-size: 1.25rem; }
 }
 .toolbar-status { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .toolbar-actions { display: flex; gap: .5rem; margin-left: auto; }

@@ -56,9 +56,9 @@ html[data-look="calm"] .nav-desktop a.active { background: transparent; color: v
 html[data-look="calm"] .btn { border-radius: 999px; border-color: var(--border); font-weight: 500; }
 html[data-look="calm"] .btn-primary { font-weight: 600; }
 html[data-look="calm"] .btn-quiet { border-color: transparent; }
-html[data-look="calm"] .toolbar .week-nav { border-bottom-color: var(--border); }
-html[data-look="calm"] .toolbar .week-title strong { font-weight: 500; letter-spacing: -.02em; }
-html[data-look="calm"] .toolbar .week-nav .btn-icon { border-color: var(--border); }
+html[data-look="calm"] :is(.toolbar, .my-schedule) .week-nav { border-bottom-color: var(--border); }
+html[data-look="calm"] :is(.toolbar, .my-schedule) .week-title strong { font-weight: 500; letter-spacing: -.02em; }
+html[data-look="calm"] :is(.toolbar, .my-schedule) .week-nav .btn-icon { border-color: var(--border); }
 /* Department icons stay as they are for now (Alex is trying something else): only lighter rings. */
 html[data-look="calm"] .dept-icons a { border-width: 1px; border-color: var(--border); }
 
