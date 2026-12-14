@@ -107,11 +107,21 @@ html[data-look="calm"] .alert-badge {
 }
 html[data-look="calm"] .alert-badge { display: inline-flex; align-items: center; gap: 3px; }
 /* The dot is centred on the text by the flex box above (vertical-align sat it on the baseline, too low). */
-html[data-look="calm"] .alert-badge > span[aria-hidden="true"] { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; font-size: 0; }
-/* Info (public holiday...): grey. */
+/* One shape per severity, so it never relies on colour alone: amber and red look
+   almost the same to deuteranopes (OKLab distance 0.017 in light mode).
+   Warning = triangle, conflict = filled circle, info = hollow ring. */
+html[data-look="calm"] .alert-badge > span[aria-hidden="true"] {
+  display: inline-block; flex: none; width: 9px; height: 8px; background: currentColor; font-size: 0;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+/* Info (public holiday...): grey hollow ring. */
 html[data-look="calm"] .alert-badge.info { color: var(--info-ink); background: none; border: 0; font-weight: 500; }
-/* Conflict (overlap, shift during an absence, inactive employee): red, and the whole cell is tinted. */
+html[data-look="calm"] .alert-badge.info > span[aria-hidden="true"] {
+  width: 7px; height: 7px; clip-path: none; border-radius: 50%; background: none; box-shadow: inset 0 0 0 1.5px currentColor;
+}
+/* Conflict (overlap, shift during an absence, inactive employee): red filled circle, and the whole cell is tinted. */
 html[data-look="calm"] .alert-badge.conflict { color: var(--error-ink); }
+html[data-look="calm"] .alert-badge.conflict > span[aria-hidden="true"] { width: 8px; height: 8px; clip-path: none; border-radius: 50%; }
 html[data-look="calm"] .cell.has-conflict { background: var(--error-bg); border-radius: 8px; padding: 4px; margin: -4px; }
 html[data-look="calm"] .alert-pop-body { border-color: var(--border); border-radius: 10px; }
 html[data-look="calm"] .alert-count { background: none; padding: 0; }
